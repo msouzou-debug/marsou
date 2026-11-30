@@ -116,7 +116,7 @@ def campaign_model(c: dict, accounts: dict, lang: str, today: date) -> dict:
     summary = [L(f"Η εκστρατεία «{name}» έχει φτάσει το {fmt(r['kpiPct'], 'pct')} του στόχου ({fmt(r['kpiVal'], 'int')} από {fmt(c['target'], 'int')}), ενώ έχει περάσει το {fmt(r['timePct'], 'pct')} του χρόνου.",
                  f"The campaign “{name}” has reached {fmt(r['kpiPct'], 'pct')} of its target ({fmt(r['kpiVal'], 'int')} of {fmt(c['target'], 'int')}), with {fmt(r['timePct'], 'pct')} of the time gone."),
                L("Δεν έχει ξεκινήσει ακόμη.", "It has not started yet.") if today < date.fromisoformat(c["start"]) else
-               L("Προχωρά πιο γρήγορα από το χρονοδιάγραμμα." if ahead else "Είναι πίσω από το χρονοδιάγραμμα.", "It is ahead of schedule." if ahead else "It is behind schedule."),
+               L("Προχωρά πιο γρήγορα από το χρονοδιάγραμμα." if ahead else "Προχωρά πιο αργά από το χρονοδιάγραμμα.", "It is ahead of schedule." if ahead else "It is behind schedule."),
                L(f"Έχουν δαπανηθεί {fmt(r['spent'], 'eur')} από {fmt(r['budget'], 'eur')}, με κόστος {fmt(r['cpc'], 'eur2')} ανά κλικ από διαφήμιση.",
                  f"{fmt(r['spent'], 'eur')} of {fmt(r['budget'], 'eur')} has been spent, at {fmt(r['cpc'], 'eur2')} per paid click.")]
     summary, by_ai = _polish(summary, lang)

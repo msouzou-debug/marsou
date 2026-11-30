@@ -28,6 +28,9 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 | Video and HEIC conversion (original kept), video thumbnails | Done, tested |
 | 24-hour reminder for posts due and not approved (background worker) | Done, tested |
 | Calendar month, week and list views; filters by network, hospital, campaign, status, own posts | Done |
+| Post templates (nine generic ones, editable by the administrator); unfilled [brackets] block submission | Done, tested |
+| Reports by e-mail, weekly or monthly, to the Marketing team plus added addresses | Done, tested |
+| 60-day inactive-user flag | Done, tested |
 | Installable on phones (manifest, icons, service worker, offline shell) | Done, tested on emulated Android and iPhone screens |
 | Entra ID sign-in | Written, **not tested** (no tenant access from the build environment) |
 | Claude Gateway assistant | Written behind config, **not tested**; a stub answers until the URL is set |
@@ -63,8 +66,8 @@ so it has to be checked on the QA server with real devices.
 
 ## Not built yet
 
-Scheduled report e-mails and share links, OneDrive/SharePoint/Canva file sources, Teams notices, post templates,
-short links, brand kit per hospital. Phase 2 and 3 items are out of scope.
+Share links for reports, OneDrive/SharePoint/Canva file sources, Teams notices, short links, brand kit per hospital,
+LDAP sign-in (only if IT chooses AD over Entra ID). Phase 2 and 3 items are out of scope.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -78,6 +81,17 @@ short links, brand kit per hospital. Phase 2 and 3 items are out of scope.
    back for approval.
 5. **Deleting a library file** removes it from unpublished posts and returns those posts to the editor.
 6. Contributors see head-office library files as well as their own hospital's.
+
+## Decisions of 30/11/2026
+
+- Training: 2 hours for Marketing, 1 hour for hospital contributors.
+- UAT exit: 95% of v1 scenarios pass and no critical defect is open.
+- Inactive users: flagged at 60 days without sign-in; nothing is switched off automatically.
+- Sample data, manual and UAT use role names ("Συντάκτης 1"), not people's names.
+- Administrator contact in the manual: "admin" for the time being.
+- Reports go to the Marketing team; more addresses are added under Statistics → Reports by e-mail (also in Administration).
+- Phones are personal devices.
+- eSocial goes on the server where eFinance runs.
 
 ## Run it locally
 
@@ -100,19 +114,55 @@ npm run dev                     # http://localhost:5173, proxies /api to :8000
 
 Tests: `cd backend && pytest`. Set `TEST_DATABASE_URL` to run them on PostgreSQL.
 
-## Deploy (Dev / QA / Prod)
+## Install on the e-apps server (where eFinance runs)
 
-`docker compose up --build` starts PostgreSQL, MinIO and the app (the compose file was not run in the
-build environment; there was no Docker daemon). For the SHSO server, IT needs to supply:
+Facts below come from the eFinance session's read-only check of the server on 30/11/2026.
 
-- `DATABASE_URL`, MinIO endpoint and keys, `SECRET_KEY`, `PUBLIC_URL`
-- Entra app registration: redirect URI `<PUBLIC_URL>/api/auth/callback`, a `groups` claim in the ID token,
-  and the `ESOCIAL-*` groups. If Entra sends group ids, fill `ENTRA_GROUP_MAP`.
-- SMTP relay, Claude Gateway URL and key
-- HTTPS in front of the app (the session cookie is `Secure` outside dev)
+| On the server | What eSocial does about it |
+|---|---|
+| Apps run as systemd services behind nginx, not Docker | `deploy/` has the service files, an nginx site and an install script in the eFinance style |
+| Python 3.10 and 3.11 only | The code and tests run on 3.11 (checked) as well as 3.13 |
+| Shared PostgreSQL 16 on 127.0.0.1 | Own database and role `esocial`, created by the install script |
+| No MinIO | Files go to the folder `/var/lib/esocial/media` (`STORAGE=local`). MinIO stays supported if IT adds it |
+| ffmpeg and Liberation fonts installed, no Arial | Video conversion works; PDFs use Liberation Sans |
+| No separate UAT: production is the UAT | First install with `ESOCIAL_ENV=qa` if the user picker is needed for UAT before sign-in is ready |
+| Outbound HTTPS only through the proxy; services don't inherit it | `HTTPS_PROXY` is in the env template |
+| Nightly backup timers per app | `esocial-backup.timer`: database dump (14 kept) and media mirror |
+| Pentest asks for clickjacking protection | `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
 
-The first start runs the migrations and loads units, network accounts and health days
-(`python -m app.seed --reference`). Sample users are refused when `ESOCIAL_ENV=prod`.
+**Blockers on that server, for the owner and IT**
+
+1. **Disk.** About 6.7 GB free. eSocial accepts files up to 4 GB and keeps a converted copy of some videos. It will not fit:
+   IT extends the disk or gives a separate volume for `/var/lib/esocial`, or `MAX_FILE_BYTES` is lowered until then.
+2. **HTTPS.** Most ports on the server are plain HTTP. Phones install the app only over HTTPS, and the sign-in cookie is
+   HTTPS-only (`COOKIE_SECURE=0` relaxes that on the internal network, as a stopgap).
+3. **Reaching it from personal phones.** The phones are personal devices (decided 30/11/2026) and the server is on the
+   internal network. IT decides how they reach it: public address behind sign-in, or VPN. No Intune.
+4. **Sign-in.** The handover says Entra ID. eFinance uses on-prem Active Directory over LDAPS and no e-app has Entra live.
+   eSocial has Entra and the dev picker only. If IT prefers AD, an LDAP sign-in has to be added.
+5. **Writing assistant.** The handover says "SHSO Claude Gateway"; eFinance calls the Anthropic API directly through the
+   proxy. eSocial posts to `<CLAUDE_GATEWAY_URL>/v1/messages`, so either works once the address, key and model are set.
+
+**Steps** (the install script has not been run on the real server; the database and start-up steps were rehearsed on
+Python 3.11 with production settings):
+
+```bash
+bash deploy/build-release.sh
+```
+
+```bash
+scp esocial-release.tar.gz administrator@<server>:/tmp/
+```
+
+```bash
+ssh -t administrator@<server> "cd /tmp && tar xzf esocial-release.tar.gz && sudo bash esocial-release/deploy/install.sh"
+```
+
+The first run creates the user, folders, database and `/etc/esocial/esocial.env`, then stops and prints what to fill in
+and how to start the services. Later runs back up the database, install, restart only eSocial's two services, check
+`/api/health` and print a restore line. The script never reloads nginx; that step is printed for the owner.
+
+Docker Compose files remain for a developer's machine (`docker compose up --build`); they were never run.
 
 ## Layout
 

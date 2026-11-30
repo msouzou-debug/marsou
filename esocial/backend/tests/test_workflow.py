@@ -164,7 +164,7 @@ def _code(db, to):
 
 def _token(db, to):
     m = db.scalars(select(EmailOutbox).where(EmailOutbox.to == to, EmailOutbox.body.contains("/#/r/")).order_by(EmailOutbox.id.desc())).first()
-    return m.body.rsplit("/#/r/", 1)[1].strip()
+    return re.search(r"/#/r/(\S+)", m.body).group(1)
 
 
 def test_external_approval_with_one_time_code(login, db):
@@ -263,12 +263,12 @@ def test_deleting_a_file_pulls_it_from_open_posts(login):
 def test_admin_users_audit_and_assistant(login):
     admin, ap, ed = login(ADMIN), login(APPROVER), login(EDITOR)
     users = admin.get("/api/admin/users").json()
-    k = next(u for u in users if u["email"].startswith("k.ioannou"))
+    k = next(u for u in users if u["email"].startswith("editor2"))
     r = admin.put(f"/api/admin/users/{k['id']}", json={"roles": [{"role": "editor"}, {"role": "contrib"}]})
     assert r.status_code == 422  # contributor needs a hospital
     r = admin.put(f"/api/admin/users/{k['id']}", json={"roles": [{"role": "editor"}, {"role": "inbox"}, {"role": "contrib", "unit": "nic"}]})
     assert {x["role"] for x in r.json()["roles"]} == {"editor", "inbox", "contrib"}
-    me = next(u for u in users if u["email"].startswith("marketing.lead"))
+    me = next(u for u in users if u["email"].startswith("admin@"))
     assert admin.put(f"/api/admin/users/{me['id']}", json={"roles": [{"role": "editor"}]}).status_code == 409
     assert ed.get("/api/admin/audit").status_code == 403
     assert any(x["action"] == "user.update" for x in ap.get("/api/admin/audit").json())

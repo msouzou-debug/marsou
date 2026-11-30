@@ -15,6 +15,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const [post, setPost] = useState<any>(null);          // server copy, for rights, history, comments
   const [assets, setAssets] = useState<any[]>([]);       // library, to resolve attachments
   const [camps, setCamps] = useState<any[]>([]);
+  const [tpls, setTpls] = useState<any[]>([]);
   const [blockers, setBlockers] = useState<any[]>([]);
   const [tab, setTab] = useState("");
   const [modal, setModal] = useState<"" | "pick" | "upload">("");
@@ -34,6 +35,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const loadAssets = () => api.get("/assets").then(setAssets).catch(err);
   useEffect(() => {
     loadAssets();
+    api.get("/templates").then((t: any[]) => setTpls(t.filter(x => x.active))).catch(() => { });
     if (can("camp.view")) api.get("/campaigns").then((cs: any[]) => {
       setCamps(cs);
       if (isNew && arg2) { const c = cs.find(x => String(x.id) === arg2); if (c) setD((x: any) => ({ ...x, campaign_id: c.id, accounts: c.accounts.filter((id: number) => myAccounts.some((a: any) => a.id === id)) })); }
@@ -90,7 +92,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     const t = new Date(); t.setHours(h, m, 0, 0);
     do t.setDate(t.getDate() + 1); while ((t.getDay() + 6) % 7 !== dow);
     set({ scheduled_at: t.toISOString() });
-    toast(L(`Προτεινόμενη ώρα για ${meta.nets[n].n}. Η πρόταση είναι ενδεικτική μέχρι να μπουν στατιστικά.`, `Suggested time for ${meta.nets[n].n}. Indicative until statistics are loaded.`));
+    toast(L(`Προτεινόμενη ώρα για ${meta.nets[n].n}. Η πρόταση είναι ενδεικτική μέχρι να εισαχθούν στατιστικά.`, `Suggested time for ${meta.nets[n].n}. Indicative until statistics are loaded.`));
   };
   const move = (i: number) => { const a = [...d.asset_ids];[a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ asset_ids: a }); };
 
@@ -119,6 +121,11 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
             <select value={d.formats[n] || meta.formats[n][0][0]} onChange={e => set({ formats: { ...d.formats, [n]: e.target.value } })}>{meta.formats[n].map((f: any) => <option key={f[0]} value={f[0]}>{L(f[1].el, f[1].en)}</option>)}</select></label>)}</div></>}
         {manual.length > 0 && <div className="box info" style={{ marginTop: 8 }}>{L(`${manual.map(n => meta.nets[n].n).join(", ")} Story: δεν δημοσιεύεται αυτόματα. Ανεβαίνει από το κινητό.`, `${manual.map(n => meta.nets[n].n).join(", ")} Story: not published automatically. It goes out from the phone.`)}</div>}
 
+        {tpls.length > 0 && ["draft", "changes"].includes(d.status) && <Field label={L("Ξεκινήστε από πρότυπο", "Start from a template")} opt={L("προαιρετικό", "optional")}>
+          <select value="" onChange={e => { const t = tpls.find(x => String(x.id) === e.target.value); if (!t) return;
+            if ((d.text_el.trim() || d.text_en.trim()) && !confirm(L("Το κείμενο που έχετε γράψει θα αντικατασταθεί. Συνέχεια;", "The text you have written will be replaced. Continue?"))) return;
+            set({ text_el: t.text_el, text_en: t.text_en || "" }); }}>
+            <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
         <Field label={L("Κείμενο στα ελληνικά", "Greek text")}><textarea lang="el" value={d.text_el} onChange={e => set({ text_el: e.target.value })} style={{ minHeight: 130 }} aria-describedby="cnt" /></Field>
         <div id="cnt" className={"small " + (minLim && d.text_el.length > minLim ? "neg" : "muted")} style={{ textAlign: "right" }}>
           {d.text_el.length}{minLim ? ` / ${minLim} ${L("χαρακτήρες (το μικρότερο όριο από τα δίκτυα που επιλέξατε)", "characters (lowest limit of the chosen networks)")}` : ` ${L("χαρακτήρες", "characters")}`}</div>
@@ -171,9 +178,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
       {post && (post.can.approve || post.can.external) && <section className="card stack"><h2>{L("Έγκριση", "Approval")}</h2><DecisionBar post={post} onDone={reload} /></section>}
       {!ro && <section className="card" style={{ borderStyle: "dashed", borderColor: "var(--blue)" }}>
         <h2>{L("Βοηθός σύνταξης", "Writing assistant")}</h2>
-        <p className="small muted" style={{ margin: "4px 0 8px" }}>{meta.ai_stub ? L("Δοκιμαστική λειτουργία: το Claude Gateway του ΟΚΥπΥ δεν έχει συνδεθεί ακόμη.", "Test mode: the SHSO Claude Gateway is not connected yet.") : L("Μέσω του Claude Gateway του ΟΚΥπΥ. Ο βοηθός προτείνει, εσείς αποφασίζετε.", "Through the SHSO Claude Gateway. The assistant suggests, you decide.")}</p>
+        <p className="small muted" style={{ margin: "4px 0 8px" }}>{meta.ai_stub ? L("Δοκιμαστική λειτουργία: ο βοηθός δεν έχει συνδεθεί ακόμη και δίνει έτοιμες απαντήσεις.", "Test mode: the assistant is not connected yet and gives canned answers.") : L("Ο βοηθός προτείνει, εσείς αποφασίζετε. Τίποτα δεν αποθηκεύεται ούτε στέλνεται χωρίς εσάς.", "The assistant suggests, you decide. Nothing is saved or sent without you.")}</p>
         <div className="row"><input type="text" style={{ flex: "1 1 180px" }} value={topic} onChange={e => setTopic(e.target.value)} aria-label={L("Θέμα", "Topic")} placeholder={L("Θέμα, π.χ. «αντιγριπικό εμβόλιο για άνω των 65»", "Topic, e.g. “flu vaccine for people over 65”")} />
-          <button className="btn p" onClick={() => assist("draft", topic)}>{L("Γράψε πρόχειρο", "Write a draft")}</button></div>
+          <button className="btn p" onClick={() => assist("draft", topic)}>{L("Πρόχειρο από τον βοηθό", "Draft from the assistant")}</button></div>
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn sm" onClick={() => assist("translate", d.text_el, { target: "English" })}>{L("Μετάφραση στα αγγλικά", "Translate to English")}</button>
           <button className="btn sm" onClick={() => assist("shorten", d.text_el, { limit: minLim || 280 })}>{L("Πιο σύντομο", "Shorten")}</button>
@@ -197,7 +204,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
               {vis.filter((f: any) => f.kind === "image").map((f: any) => <img key={f.id} src={`/api/assets/${f.id}/${f.has_thumb ? "thumb" : "file"}`} alt={B(f, "alt")} style={{ marginBottom: 6 }} />)}
               {vis.filter((f: any) => f.kind !== "image").map((f: any) => <div key={f.id} className="box info" style={{ marginBottom: 6 }}>{L(...KIND[f.kind])}: {B(f)}</div>)}
               {links.map((f: any) => <div key={f.id} className="small"><span aria-hidden="true">↓ </span>{L("Σύνδεσμος λήψης: ", "Download link: ")}{f.filename}</div>)}</div>
-              <p className="small muted" style={{ margin: "6px 0 0" }}>{txt.length} / {lim} {L("χαρακτήρες", "characters")}{curTab === "li" && L(". Στο LinkedIn μπαίνουν και οι δύο γλώσσες.", ". LinkedIn shows both languages.")}</p></>;
+              <p className="small muted" style={{ margin: "6px 0 0" }}>{txt.length} / {lim} {L("χαρακτήρες", "characters")}{curTab === "li" && L(". Στο LinkedIn δημοσιεύονται και οι δύο γλώσσες.", ". LinkedIn shows both languages.")}</p></>;
           })()}</>}
       </section>
 

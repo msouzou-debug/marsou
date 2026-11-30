@@ -15,7 +15,7 @@ from .common import TZ, today
 from .config import settings
 from .db import SessionLocal
 from .models import (Account, Approval, Asset, Campaign, CampaignBudget, Consent, HealthDay, Idea, IdeaVote,
-                     Metric, Post, PostAsset, PostVersion, Unit, User, UserRole)
+                     Metric, Post, PostAsset, PostTemplate, PostVersion, ReportSchedule, Unit, User, UserRole)
 from .storage import new_key, store
 
 # The nine SHSO hospitals, the ambulance service and primary care. A contributor's Entra group
@@ -41,14 +41,45 @@ HEALTH_DAYS = [(2, 4, "Παγκόσμια Ημέρα κατά του Καρκί�
                (10, 10, "Παγκόσμια Ημέρα Ψυχικής Υγείας", "World Mental Health Day"), (11, 14, "Παγκόσμια Ημέρα Διαβήτη", "World Diabetes Day"),
                (11, 17, "Παγκόσμια Ημέρα Προωρότητας", "World Prematurity Day"), (12, 1, "Παγκόσμια Ημέρα κατά του AIDS", "World AIDS Day"),
                (12, 3, "Διεθνής Ημέρα Ατόμων με Αναπηρία", "International Day of Persons with Disabilities")]
-USERS = [("Ελένη Χαραλάμπους", "e.charalambous@shso.org.cy", [("editor", None)]),
-         ("Προϊστάμενος/η Επικοινωνίας", "communications.head@shso.org.cy", [("approver", None)]),
-         ("Κώστας Ιωάννου", "k.ioannou@shso.org.cy", [("editor", None), ("inbox", None)]),
-         ("Μαρία Γεωργίου", "m.georgiou@shso.org.cy", [("contrib", "lca")]),
-         ("Ανδρέας Νικολάου", "a.nikolaou@shso.org.cy", [("contrib", "lim")]),
+# Dev and UAT users carry role names, not people's names (decided 30/11/2026). Not real mailboxes.
+USERS = [("Συντάκτης 1", "editor1@shso.org.cy", [("editor", None)]),
+         ("Υπεύθυνος έγκρισης", "approver@shso.org.cy", [("approver", None)]),
+         ("Συντάκτης 2 και χειριστής εισερχομένων", "editor2@shso.org.cy", [("editor", None), ("inbox", None)]),
+         ("Συνεργάτης ΓΝ Λάρνακας", "contributor.lca@shso.org.cy", [("contrib", "lca")]),
+         ("Συνεργάτης ΓΝ Λεμεσού", "contributor.lim@shso.org.cy", [("contrib", "lim")]),
          ("Λειτουργός Δικαιωμάτων Ασθενών", "patient.rights@shso.org.cy", [("inbox", None)]),
-         ("Υπεύθυνος Μάρκετινγκ", "marketing.lead@shso.org.cy", [("admin", None), ("approver", None)]),
-         ("Γραφείο Γενικού Διευθυντή", "ceo.office@shso.org.cy", [("viewer", None)])]
+         ("Διαχειριστής και υπεύθυνος έγκρισης", "admin@shso.org.cy", [("admin", None), ("approver", None)]),
+         ("Χρήστης μόνο για ανάγνωση", "viewer@shso.org.cy", [("viewer", None)])]
+# Generic starting texts. Square brackets mark what the editor fills in; a post can't be submitted while any remain.
+TEMPLATES = [
+    ("Θέσεις εργασίας", "Vacancies",
+     "Ο ΟΚΥπΥ ζητά [ειδικότητα] για [νοσοκομείο ή υπηρεσία]. Αιτήσεις γίνονται δεκτές μέχρι τις [ημερομηνία]. Δείτε την προκήρυξη και υποβάλετε αίτηση: [σύνδεσμος]",
+     "SHSO is looking for [specialty] at [hospital or service]. Applications close on [date]. Read the notice and apply: [link]"),
+    ("Ανακοίνωση για υπηρεσία", "Service notice",
+     "Από [ημερομηνία], [υπηρεσία] στο [νοσοκομείο] [τι αλλάζει]. Για πληροφορίες καλέστε στο [τηλέφωνο].",
+     "From [date], [service] at [hospital] [what changes]. For information call [phone]."),
+    ("Αλλαγή ωραρίου Εξωτερικών Ιατρείων", "Outpatient clinic hours change",
+     "Από [ημερομηνία] τα Εξωτερικά Ιατρεία [ειδικότητα] στο [νοσοκομείο] λειτουργούν [ημέρες και ώρες]. Τα ραντεβού που έχετε ήδη κλείσει ισχύουν κανονικά. Για νέο ραντεβού καλέστε στο [τηλέφωνο].",
+     "From [date] the [specialty] outpatient clinic at [hospital] is open [days and hours]. Appointments already booked stay as they are. To book, call [phone]."),
+    ("Νέα υπηρεσία ή νέος εξοπλισμός", "New service or equipment",
+     "Σε λειτουργία [νέα υπηρεσία ή εξοπλισμός] στο [νοσοκομείο]. [Τι σημαίνει για τους ασθενείς, σε μία πρόταση].",
+     "[New service or equipment] is now running at [hospital]. [What it means for patients, in one sentence]."),
+    ("Ημέρα υγείας", "Health awareness day",
+     "Σήμερα είναι η [ονομασία ημέρας]. [Το μήνυμα της ημέρας σε μία πρόταση]. Μάθετε περισσότερα: [σύνδεσμος]",
+     "Today is [name of the day]. [The day's message in one sentence]. Find out more: [link]"),
+    ("Συμβουλή υγείας", "Health tip",
+     "[Θέμα]: [μία απλή συμβουλή σε μία πρόταση]. Αν έχετε απορίες, μιλήστε με τον προσωπικό σας γιατρό.",
+     "[Topic]: [one simple tip in one sentence]. If you have questions, talk to your personal doctor."),
+    ("Εκδήλωση", "Event",
+     "Σας περιμένουμε [ημέρα και ημερομηνία] στις [ώρα], [χώρος], για [εκδήλωση]. Η είσοδος είναι ελεύθερη. Δηλώστε συμμετοχή: [σύνδεσμος]",
+     "Join us on [day and date] at [time], [place], for [event]. Entry is free. Register: [link]"),
+    ("Αιμοδοσία", "Blood donation",
+     "Αιμοδοσία [ημέρα και ημερομηνία], [ώρες], [χώρος]. Χρειάζεται περίπου μισή ώρα. Έχετε μαζί σας την ταυτότητά σας.",
+     "Blood donation on [day and date], [hours], [place]. It takes about half an hour. Bring your identity card."),
+    ("Ευχαριστίες προς το προσωπικό", "Thanks to staff",
+     "Ευχαριστούμε [ομάδα ή τμήμα] του [νοσοκομείο] για [τι έκαναν].",
+     "Thank you to [team or department] at [hospital] for [what they did]."),
+]
 
 
 def reference(db):
@@ -60,6 +91,8 @@ def reference(db):
     if fresh:
         db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st in ACCOUNTS)
         db.add_all(HealthDay(month=m, day=d, name_el=el, name_en=en) for m, d, el, en in HEALTH_DAYS)
+    if not db.scalar(select(PostTemplate.id).limit(1)):
+        db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES)
     db.flush()
     return fresh or len(have) < len(UNITS)
 
@@ -88,9 +121,10 @@ def sample(db):
         u = User(name=name, email=email, roles=[UserRole(role=r, unit_key=k, granted_by="seed") for r, k in roles])
         db.add(u)
         users[email.split("@")[0]] = u
-    db.add(User(name="Πρώην συνεργάτης ΓΝ Πάφου", email="former.user@shso.org.cy", active=False))
+    db.add(User(name="Πρώην συνεργάτης (ανενεργός)", email="former.user@shso.org.cy", active=False))
     db.flush()
-    ed, ap, lca, lim = users["e.charalambous"], users["communications.head"], users["m.georgiou"], users["a.nikolaou"]
+    ed, ap, lca, lim = users["editor1"], users["approver"], users["contributor.lca"], users["contributor.lim"]
+    db.add(ReportSchedule(name="Μηνιαία αναφορά για την ομάδα Μάρκετινγκ", frequency="monthly", formats=["pdf", "xlsx"], lang="el", include_team=True, recipients=[], created_by=users["admin"].id))
     acc = {i + 1: a for i, a in enumerate(db.scalars(select(Account).order_by(Account.id)))}
 
     def asset(name_el, name_en, c1, c2, unit, alt_el, alt_en, people=False, to=None, tags=(), by=ed, kind="image", fn=None, captions=False):

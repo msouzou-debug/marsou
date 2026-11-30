@@ -23,6 +23,8 @@ class Settings:
         # optional {"<group object id or name>": "editor" | "contrib:lca" | ...}
         self.entra_group_map = json.loads(os.getenv("ENTRA_GROUP_MAP", "{}"))
         self.session_hours = int(os.getenv("SESSION_HOURS", "8"))
+        # The session cookie is HTTPS-only outside dev. COOKIE_SECURE=0 allows plain HTTP on the internal network.
+        self.cookie_secure = _bool("COOKIE_SECURE", "0" if os.getenv("ESOCIAL_ENV", "dev") == "dev" else "1")
 
         # storage: "local" (folder) or "s3" (MinIO)
         self.storage = os.getenv("STORAGE", "local")

@@ -29,7 +29,7 @@ async def guard(request: Request, call_next):
 
 
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="esocial_session",
-                   max_age=settings.session_hours * 3600, same_site="lax", https_only=settings.env != "dev")
+                   max_age=settings.session_hours * 3600, same_site="lax", https_only=settings.cookie_secure)
 
 for r in (auth.router, meta.router, posts.router, assets.router, campaigns.router, public.router, stats.router):
     app.include_router(r)

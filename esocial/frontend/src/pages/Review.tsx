@@ -11,7 +11,7 @@ export function Review({ token, lang, setLang }: { token: string; lang: Lang; se
   const [comment, setComment] = useState(""); const [msg, setMsg] = useState("");
   const fail = (e: any) => setMsg(e.status === 404 ? L("Ο σύνδεσμος δεν ισχύει ή έχει λήξει. Ζητήστε νέο από την ομάδα Επικοινωνίας του ΟΚΥπΥ.", "This link is not valid or has expired. Ask the SHSO Communications team for a new one.")
     : e.status === 429 ? L("Περιμένετε ένα λεπτό και δοκιμάστε ξανά.", "Wait a minute and try again.") : e.status === 401 ? L("Λάθος κωδικός ή έληξε. Ζητήστε νέο κωδικό.", "Wrong or expired code. Ask for a new code.")
-      : e.status === 409 ? L("Η ανάρτηση άλλαξε ή έχετε ήδη απαντήσει.", "The post has changed, or you have already answered.") : L("Κάτι πήγε στραβά.", "Something went wrong."));
+      : e.status === 409 ? L("Η ανάρτηση άλλαξε ή έχετε ήδη απαντήσει.", "The post has changed, or you have already answered.") : L("Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.", "Something went wrong. Try again."));
   const ask = () => { setMsg(""); api.post(`/public/review/${token}/code`).then((r: any) => { setSentTo(r.sent_to); setStep("code"); }).catch(fail); };
   const verify = () => { setMsg(""); api.post(`/public/review/${token}/verify`, { code }).then(async (r: any) => { setSession(r.session); setPost(await api.get(`/public/review/${token}`, { "X-Review-Session": r.session })); setStep("view"); }).catch(fail); };
   const decide = (decision: string) => { setMsg(""); api.post(`/public/review/${token}/decision`, { decision, comment }, { "X-Review-Session": session }).then(() => setStep("done")).catch(fail); };

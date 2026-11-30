@@ -27,7 +27,7 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
     {msg && <div className="box err" role="alert">{msg}</div>}
     {mode?.mode === "entra" && <a className="btn p" href="/api/auth/login">{L("Σύνδεση με λογαριασμό ΟΚΥπΥ (Microsoft)", "Sign in with your SHSO account (Microsoft)")}</a>}
     {mode?.mode === "dev" && <>
-      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με το Entra ID.", "Test environment: pick a user. In production sign-in is through Entra ID.")}</div>
+      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με τον λογαριασμό σας στον ΟΚΥπΥ.", "Test environment: pick a user. In production you sign in with your SHSO account.")}</div>
       {mode.users.map((u: any) => <button key={u.email} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }}
         onClick={() => api.post("/auth/dev-login", { email: u.email }).then(() => location.reload())}>
         <span>{u.name}</span><span className="muted small">{u.roles.join(", ")}</span></button>)}
@@ -74,7 +74,7 @@ export function App() {
       err: (e: any) => {
         if (e?.status === 401) { setMeta(null); return; }
         const d = e?.detail;
-        toast(d?.blockers ? d.blockers.map((b: any) => L(b.el, b.en)).join(" ") : typeof d === "string" ? d : L("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Try again."));
+        toast(d?.blockers ? d.blockers.map((b: any) => L(b.el, b.en)).join(" ") : typeof d === "string" ? d : L("Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.", "Something went wrong. Try again."));
       },
     };
   }, [meta, lang]);
@@ -93,7 +93,7 @@ export function App() {
     ["ideas", L("Ιδέες", "Ideas"), "ideas", true],
     ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
     ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view")],
-    ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit")],
+    ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share")],
   ];
   const nav = NAV.filter(n => n[3]);
   const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];

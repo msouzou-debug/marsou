@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDT, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
+import { Schedules } from "./Schedules";
 
 function Users() {
   const { L, B, meta, err, toast } = useApp();
@@ -16,11 +17,13 @@ function Users() {
   };
   const toggle = (role: string, on: boolean) => setEdit({ ...edit, roles: on ? [...edit.roles, { role, unit: role === "contrib" ? meta.units.find((u: any) => u.key !== "central")?.key : null }] : edit.roles.filter((r: any) => r.role !== role) });
   return <>
+    {rows.some(u => u.inactive) && <div className="box warn" style={{ marginBottom: 12 }}>{L(`${rows.filter(u => u.inactive).length} χρήστες δεν έχουν συνδεθεί για 60 ημέρες ή περισσότερο. Ελέγξτε αν χρειάζονται ακόμη πρόσβαση.`, `${rows.filter(u => u.inactive).length} users have not signed in for 60 days or more. Check whether they still need access.`)}</div>}
     {entra && <div className="box info" style={{ marginBottom: 12 }}>{L("Οι ρόλοι έρχονται από τις ομάδες του Entra ID σε κάθε σύνδεση. Για αλλαγή ρόλου, αλλάξτε την ομάδα του χρήστη εκεί.", "Roles come from Entra ID groups at every sign-in. To change a role, change the user's group there.")}</div>}
     <table className="t resp"><thead><tr><th>{L("Όνομα", "Name")}</th><th>Email</th><th>{L("Ρόλοι", "Roles")}</th><th>{L("Τελευταία σύνδεση", "Last sign-in")}</th><th>{L("Κατάσταση", "Status")}</th><th /></tr></thead>
       <tbody>{rows.map(u => <tr key={u.id}><td data-l={L("Όνομα", "Name")}>{u.name}</td><td data-l="Email">{u.email}</td><td data-l={L("Ρόλοι", "Roles")}>{u.roles.map(roleName).join(", ") || "—"}</td>
         <td data-l={L("Τελευταία σύνδεση", "Last sign-in")}>{fmtDT(u.last_login) || "—"}</td>
-        <td data-l={L("Κατάσταση", "Status")}><span className={"pill " + (u.active ? "approved" : "draft")}>{u.active ? L("Ενεργός", "Active") : L("Ανενεργός", "Disabled")}</span></td>
+        <td data-l={L("Κατάσταση", "Status")}><span className={"pill " + (u.active ? "approved" : "draft")}>{u.active ? L("Ενεργός", "Active") : L("Απενεργοποιημένος", "Disabled")}</span>
+          {u.inactive && <> <span className="pill review">{u.idle_days == null ? L("Δεν έχει συνδεθεί ποτέ", "Never signed in") : L(`Χωρίς σύνδεση ${u.idle_days} ημέρες`, `No sign-in for ${u.idle_days} days`)}</span></>}</td>
         <td><button className="btn sm" onClick={() => setEdit(JSON.parse(JSON.stringify(u)))}>{L("Αλλαγή", "Edit")}</button></td></tr>)}</tbody></table>
     {edit && <Modal title={edit.name} onClose={() => setEdit(null)}>
       <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /><span>{L("Ενεργός χρήστης", "Active user")}</span></label>
@@ -36,7 +39,7 @@ function Users() {
 
 function Rights() {
   const { L, meta } = useApp();
-  const cell = (v: string) => v === "y" ? <span className="pm y">✓<span className="sr"> {L("Ναι", "Yes")}</span></span> : v === "u" ? <span className="pm">{L("Δικό του νοσ.", "Own hospital")}</span> : v === "o" ? <span className="pm">{L("Μόνο δικά του", "Own items")}</span> : <span className="pm muted" aria-label={L("Όχι", "No")}>—</span>;
+  const cell = (v: string) => v === "y" ? <span className="pm y">✓<span className="sr"> {L("Ναι", "Yes")}</span></span> : v === "u" ? <span className="pm">{L("Δικό του νοσοκομείο", "Own hospital")}</span> : v === "o" ? <span className="pm">{L("Μόνο δικά του", "Own items")}</span> : <span className="pm muted" aria-label={L("Όχι", "No")}>—</span>;
   return <div style={{ overflowX: "auto" }}><table className="t"><thead><tr><th>{L("Δικαίωμα", "Right")}</th>{meta.rkeys.map((k: string) => <th key={k}>{L(meta.rnames[k].el, meta.rnames[k].en)}</th>)}</tr></thead>
     <tbody>{meta.perms.map((p: any, i: number) => p[0] === "g" ? <tr key={i}><td colSpan={7} style={{ background: "var(--blue-soft)", fontWeight: "bold" }}>{L(p[1].el, p[1].en)}</td></tr>
       : <tr key={i}><td>{L(p[1].el, p[1].en)}</td>{p[2].split(" ").map((v: string, j: number) => <td key={j}>{cell(v)}</td>)}</tr>)}</tbody></table>
@@ -113,13 +116,44 @@ function Accounts() {
   </>;
 }
 
+function Templates() {
+  const { L, B, err, toast } = useApp();
+  const [rows, setRows] = useState<any[]>([]);
+  const [edit, setEdit] = useState<any>(null);
+  const load = () => api.get("/templates").then(setRows).catch(err);
+  useEffect(() => { load(); }, []);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = { name_el: edit.name_el, name_en: edit.name_en === edit.name_el ? "" : edit.name_en || "", text_el: edit.text_el, text_en: edit.text_en || "", active: edit.active };
+    try { edit.id ? await api.put(`/admin/templates/${edit.id}`, body) : await api.post("/admin/templates", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (x) { err(x); }
+  };
+  const del = async (t: any) => { if (!confirm(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/admin/templates/${t.id}`); load(); } catch (x) { err(x); } };
+  return <>
+    <div className="row" style={{ marginBottom: 8 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται. Ό,τι είναι σε αγκύλες [ ] το συμπληρώνει ο συντάκτης· η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες.",
+      "Ready texts for recurring posts. The editor fills in whatever is in square brackets [ ]; a post can't be submitted while any brackets remain.")}</p>
+      <button className="btn p" onClick={() => setEdit({ id: null, name_el: "", name_en: "", text_el: "", text_en: "", active: true })}>+ {L("Νέο πρότυπο", "New template")}</button></div>
+    <div className="list">{rows.map(t => <div key={t.id} className="item"><div className="body"><b>{B(t)}</b> {!t.active && <span className="pill draft">{L("Εκτός χρήσης", "Not in use")}</span>}
+      <div className="small" style={{ whiteSpace: "pre-wrap" }}>{t.text_el}</div></div>
+      <div className="row" style={{ gap: 6 }}><button className="btn sm" onClick={() => setEdit({ ...t })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(t)}>{L("Διαγραφή", "Delete")}</button></div></div>)}</div>
+    {edit && <Modal wide title={edit.id ? edit.name_el : L("Νέο πρότυπο", "New template")} onClose={() => setEdit(null)}><form onSubmit={save}>
+      <div className="row"><Field label={L("Όνομα", "Name")}><input type="text" value={edit.name_el} onChange={e => setEdit({ ...edit, name_el: e.target.value })} required minLength={2} /></Field>
+        <Field label={L("Όνομα στα αγγλικά", "Name in English")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.name_en || ""} onChange={e => setEdit({ ...edit, name_en: e.target.value })} /></Field></div>
+      <Field label={L("Κείμενο στα ελληνικά", "Greek text")}><textarea lang="el" value={edit.text_el} onChange={e => setEdit({ ...edit, text_el: e.target.value })} required minLength={5} /></Field>
+      <Field label={L("Κείμενο στα αγγλικά", "English text")} opt={L("προαιρετικό", "optional")}><textarea lang="en" value={edit.text_en || ""} onChange={e => setEdit({ ...edit, text_en: e.target.value })} style={{ minHeight: 80 }} /></Field>
+      <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /><span>{L("Σε χρήση: εμφανίζεται στη νέα ανάρτηση", "In use: offered in a new post")}</span></label>
+      <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
+    </form></Modal>}
+  </>;
+}
+
 export function Admin() {
   const { L, can } = useApp();
   const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["accounts", L("Λογαριασμοί δικτύων", "Network accounts"), can("admin.accounts")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
+    ["templates", L("Πρότυπα αναρτήσεων", "Post templates"), can("admin.settings")], ["reports", L("Αποστολή αναφορών", "Reports by e-mail"), can("stats.share")],
     ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
   const [tab, setTab] = useState(tabs[0][0]);
   return <section className="card">
     <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
   </section>;
 }

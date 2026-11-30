@@ -14,7 +14,8 @@ from .. import ai, audit, auth, rules
 from ..common import TZ, asset_out, iso, post_out, post_units, today, visible_accounts
 from ..config import settings
 from ..db import get_db
-from ..models import Account, Asset, AuditLog, EmailOutbox, HealthDay, Post, Unit, User, UserRole
+from ..db import now
+from ..models import Account, Asset, AuditLog, EmailOutbox, HealthDay, Post, PostTemplate, Unit, User, UserRole
 
 router = APIRouter(prefix="/api", tags=["meta"])
 
@@ -90,8 +91,12 @@ def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: S
 
 
 # ---------------- administration ----------------
+INACTIVE_DAYS = 60  # decided 30/11/2026: flag only, the administrator decides
+
+
 def _user_row(u: User) -> dict:
-    return {"id": u.id, "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
+    idle = (now() - u.last_login).days if u.last_login else None
+    return {"inactive": u.active and (idle is None or idle >= INACTIVE_DAYS), "idle_days": idle, "id": u.id, "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
             "roles": [{"role": r.role, "unit": r.unit_key, "granted_by": r.granted_by, "granted_at": iso(r.granted_at)} for r in u.roles]}
 
 
@@ -241,6 +246,53 @@ def add_unit(body: UnitIn, user: User = Depends(auth.require("admin.users")), db
     db.add(Unit(key=body.key, name_el=body.name_el, name_en=body.name_en))
     audit.log(db, user, "unit.create", "unit", body.key, None, body.model_dump())
     return body.model_dump()
+
+
+def _tpl(t: PostTemplate) -> dict:
+    return {"id": t.id, "name_el": t.name_el, "name_en": t.name_en or t.name_el, "text_el": t.text_el, "text_en": t.text_en, "active": t.active}
+
+
+@router.get("/templates")
+def templates(user: User = Depends(auth.require("post.view")), db: Session = Depends(get_db)):
+    return [_tpl(t) for t in db.scalars(select(PostTemplate).order_by(PostTemplate.name_el))]
+
+
+class TemplateIn(BaseModel):
+    name_el: str = Field(min_length=2, max_length=120)
+    name_en: str = Field("", max_length=120)
+    text_el: str = Field(min_length=5, max_length=5000)
+    text_en: str = Field("", max_length=5000)
+    active: bool = True
+
+
+@router.post("/admin/templates", status_code=201)
+def add_template(body: TemplateIn, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    t = PostTemplate(**body.model_dump())
+    db.add(t)
+    db.flush()
+    audit.log(db, user, "template.create", "post_template", t.id, None, {"name": t.name_el})
+    return _tpl(t)
+
+
+@router.put("/admin/templates/{tid}")
+def edit_template(tid: int, body: TemplateIn, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    t = db.get(PostTemplate, tid)
+    if not t:
+        raise HTTPException(404, "Template not found")
+    before = _tpl(t)
+    for k, v in body.model_dump().items():
+        setattr(t, k, v)
+    audit.log(db, user, "template.update", "post_template", t.id, before, body.model_dump())
+    return _tpl(t)
+
+
+@router.delete("/admin/templates/{tid}", status_code=204)
+def delete_template(tid: int, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    t = db.get(PostTemplate, tid)
+    if not t:
+        raise HTTPException(404, "Template not found")
+    audit.log(db, user, "template.delete", "post_template", t.id, _tpl(t), None)
+    db.delete(t)
 
 
 @router.get("/dev/outbox")

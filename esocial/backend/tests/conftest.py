@@ -13,9 +13,9 @@ from app import seed  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
-EDITOR, APPROVER, ADMIN = "e.charalambous@shso.org.cy", "communications.head@shso.org.cy", "marketing.lead@shso.org.cy"
-LCA, LIM, VIEWER, INBOX = "m.georgiou@shso.org.cy", "a.nikolaou@shso.org.cy", "ceo.office@shso.org.cy", "patient.rights@shso.org.cy"
-EDITOR2 = "k.ioannou@shso.org.cy"
+EDITOR, APPROVER, ADMIN = "editor1@shso.org.cy", "approver@shso.org.cy", "admin@shso.org.cy"
+LCA, LIM, VIEWER, INBOX = "contributor.lca@shso.org.cy", "contributor.lim@shso.org.cy", "viewer@shso.org.cy", "patient.rights@shso.org.cy"
+EDITOR2 = "editor2@shso.org.cy"
 
 
 @pytest.fixture(scope="session", autouse=True)

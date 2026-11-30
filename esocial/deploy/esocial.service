@@ -1,0 +1,21 @@
+[Unit]
+Description=eSocial web application (OKYpY)
+After=network.target postgresql.service
+
+[Service]
+User=esocial
+Group=esocial
+WorkingDirectory=/opt/esocial/current/backend
+EnvironmentFile=/etc/esocial/esocial.env
+ExecStart=/opt/esocial/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port ${ESOCIAL_PORT} --workers 2 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/esocial/web.log
+StandardError=append:/var/log/esocial/web.log
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

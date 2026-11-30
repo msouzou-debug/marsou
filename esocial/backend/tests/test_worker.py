@@ -80,7 +80,7 @@ def test_reminder_once_per_version(login, db):
     mails = lambda pid: db.scalars(select(EmailOutbox).where(EmailOutbox.subject.contains(f"#{pid} βγαίνει"))).all()  # noqa: E731
     got = mails(due["id"])
     to = {m.to for m in got}
-    assert "communications.head@shso.org.cy" in to and "e.charalambous@shso.org.cy" in to and not mails(later["id"])
+    assert "approver@shso.org.cy" in to and "editor1@shso.org.cy" in to and not mails(later["id"])
     n = len(got)
     worker.send_reminders(db)
     db.expire_all()
@@ -102,3 +102,61 @@ def test_calendar_filters(login):
     me = ed.get("/api/meta").json()["me"]["id"]
     assert all(p["owner"]["id"] == me for p in ed.get(f"/api/posts?owner_id={me}").json())
     assert login(LCA).get("/api/posts?unit=lim").json() == []
+
+
+def test_templates_and_unfilled_brackets(login):
+    from .conftest import ADMIN
+    ed, admin = login(EDITOR), login(ADMIN)
+    tpls = ed.get("/api/templates").json()
+    assert len(tpls) >= 8 and all("[" in t["text_el"] for t in tpls)
+    p = ed.post("/api/posts", json={"text_el": tpls[0]["text_el"], "accounts": [1], "checks": OK,
+                                    "scheduled_at": (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()}).json()
+    assert any("square brackets" in b["en"] for b in p["blockers"])
+    assert ed.post(f"/api/posts/{p['id']}/submit").status_code == 422
+    assert ed.put(f"/api/posts/{p['id']}", json={"text_el": "Αιμοδοσία την Τρίτη 8 Δεκεμβρίου, 09:00–13:00, στο ΓΝ Λευκωσίας."}).json()["blockers"] == []
+    body = {"name_el": "Διακοπή υπηρεσίας", "name_en": "Service interruption", "text_el": "Η υπηρεσία [υπηρεσία] δεν θα λειτουργεί [πότε]."}
+    assert ed.post("/api/admin/templates", json=body).status_code == 403
+    tid = admin.post("/api/admin/templates", json=body).json()["id"]
+    assert admin.put(f"/api/admin/templates/{tid}", json=body | {"active": False}).json()["active"] is False
+    assert admin.delete(f"/api/admin/templates/{tid}").status_code == 204
+
+
+def test_scheduled_report_goes_once_per_period(login, db):
+    from datetime import date
+
+    from app.models import ReportSchedule
+    from app.routers.stats import due_period
+    from .conftest import VIEWER
+    assert due_period("weekly", date(2026, 12, 2)) == (date(2026, 11, 23), date(2026, 11, 29))
+    assert due_period("monthly", date(2026, 12, 2)) == (date(2026, 11, 1), date(2026, 11, 30))
+    ed = login(EDITOR)
+    assert login(VIEWER).get("/api/stats/schedules").status_code == 403
+    body = {"name": "Εβδομαδιαία αναφορά", "frequency": "weekly", "formats": ["pdf", "xlsx"], "lang": "el", "include_team": True, "recipients": ["ceo.office@example.org", "not-an-email"]}
+    assert ed.post("/api/stats/schedules", json=body).status_code == 422
+    body["recipients"] = ["CEO.Office@example.org"]
+    sc = ed.post("/api/stats/schedules", json=body).json()
+    assert "ceo.office@example.org" in sc["all_recipients"] and "editor1@shso.org.cy" in sc["all_recipients"] and "viewer@shso.org.cy" not in sc["all_recipients"]
+    count = lambda: len(db.scalars(select(EmailOutbox).where(EmailOutbox.to == "ceo.office@example.org")).all())  # noqa: E731
+    for row in db.scalars(select(ReportSchedule).where(ReportSchedule.id != sc["id"])):   # leave only this schedule due
+        row.active = False
+    db.commit()
+    assert worker.send_reports(db, date(2026, 12, 2)) == 1 and count() == 1
+    assert worker.send_reports(db, date(2026, 12, 4)) == 0 and count() == 1            # same week: not again
+    assert worker.send_reports(db, date(2026, 12, 7)) == 1 and count() == 2            # next Monday: next period
+    db.expire_all()
+    mail = db.scalars(select(EmailOutbox).where(EmailOutbox.to == "ceo.office@example.org").order_by(EmailOutbox.id.desc())).first()
+    assert "30/11/2026 – 06/12/2026" in mail.subject and ".pdf]" in mail.body and ".xlsx]" in mail.body and "Αυτόματο μήνυμα από το eSocial" in mail.body
+    assert ed.post(f"/api/stats/schedules/{sc['id']}/send").json()["sent"] == len(sc["all_recipients"])
+    assert ed.put(f"/api/stats/schedules/{sc['id']}", json=body | {"include_team": False, "recipients": []}).status_code == 422
+    assert ed.delete(f"/api/stats/schedules/{sc['id']}").status_code == 204
+
+
+def test_inactive_flag_at_60_days(login, db):
+    from app.models import User
+    from .conftest import ADMIN
+    u = db.scalar(select(User).where(User.email == "contributor.lim@shso.org.cy"))
+    u.last_login = datetime.now(timezone.utc) - timedelta(days=61)
+    db.commit()
+    rows = {r["email"]: r for r in login(ADMIN).get("/api/admin/users").json()}
+    assert rows["contributor.lim@shso.org.cy"]["inactive"] and not rows["admin@shso.org.cy"]["inactive"]
+    assert rows["former.user@shso.org.cy"]["inactive"] is False            # already switched off: not flagged again

@@ -5,6 +5,7 @@ of truth, so this table is a literal copy: do not edit it here without a signed-
 Column order: admin approver editor contrib inbox viewer.
   y = yes, u = own hospital only, o = own items only, - = no
 """
+import re as _re
 from datetime import date
 
 RKEYS = ["admin", "approver", "editor", "contrib", "inbox", "viewer"]
@@ -173,6 +174,8 @@ def blockers(text_el: str, nets_per_account: list[str], files: list[dict], forma
 
     if not nets_per_account:
         add("Επιλέξτε τουλάχιστον έναν λογαριασμό.", "Choose at least one account.")
+    if _re.search(r"\[[^\[\]\n]{1,80}\]", text_el or ""):  # added to the prototype's rules: a template field left unfilled
+        add("Συμπληρώστε τα σημεία του κειμένου που είναι ακόμη σε αγκύλες [ ].", "Fill in the parts of the text still in square brackets [ ].")
     if len((text_el or "").strip()) < 10:
         add("Γράψτε το κείμενο στα ελληνικά.", "Write the Greek text.")
     for a in files:

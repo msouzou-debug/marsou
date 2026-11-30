@@ -103,7 +103,7 @@ export function Library() {
     </div>
     {rows && rows.length === 0 && <div className="card"><Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
     <div className="lib">{(rows || []).map(a => <article key={a.id} className="asset">
-      <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Άνοιγμα αρχείου ", "Open file ") + B(a)}>
+      <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Προβολή αρχείου ", "View file ") + B(a)}>
         {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{L(...KIND[a.kind])}</span>}</a>
       <div className="in">
         <b>{B(a)}</b>
@@ -120,7 +120,7 @@ export function Library() {
           {can("lib.delete") && <button className="btn sm d" onClick={() => del(a)}>{L("Διαγραφή", "Delete")}</button>}</div>
       </div></article>)}</div>
     {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
-      <UploadForm onCancel={() => setModal(null)} onDone={() => { setModal(null); toast(L("Το αρχείο μπήκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+      <UploadForm onCancel={() => setModal(null)} onDone={() => { setModal(null); toast(L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
     {modal?.edit && <Modal title={B(modal.edit)} onClose={() => setModal(null)}>
       <EditForm a={modal.edit} onCancel={() => setModal(null)} onDone={() => { setModal(null); load(); }} /></Modal>}
   </div>;

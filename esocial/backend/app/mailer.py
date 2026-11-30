@@ -12,8 +12,14 @@ from .models import EmailOutbox
 log = logging.getLogger("esocial.mail")
 
 
-def send(db: Session, to: str, subject: str, body: str) -> None:
-    row = EmailOutbox(to=to, subject=subject, body=body)
+FOOTER = "\n\n--\nΑυτόματο μήνυμα από το eSocial · Οργανισμός Κρατικών Υπηρεσιών Υγείας (ΟΚΥπΥ)\nAutomatic message from eSocial · State Health Services Organisation (SHSO)"
+
+
+def send(db: Session, to: str, subject: str, body: str, attachments: list[tuple[str, bytes, str]] | None = None) -> None:
+    """attachments = [(file name, content, mime type)]. The outbox keeps their names, not the files."""
+    body += FOOTER
+    note = "".join(f"\n[συνημμένο / attachment: {n}]" for n, _, _ in attachments or [])
+    row = EmailOutbox(to=to, subject=subject, body=body + note)
     db.add(row)
     if not settings.smtp_host:
         return
@@ -21,6 +27,9 @@ def send(db: Session, to: str, subject: str, body: str) -> None:
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = settings.mail_from, to, subject
         msg.set_content(body)
+        for name, data, mime in attachments or []:
+            main, _, sub = mime.partition("/")
+            msg.add_attachment(data, maintype=main, subtype=sub.split(";")[0] or "octet-stream", filename=name)
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as s:
             if settings.smtp_starttls:
                 s.starttls()

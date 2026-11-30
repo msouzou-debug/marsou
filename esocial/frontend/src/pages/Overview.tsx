@@ -15,7 +15,7 @@ export function Overview() {
       <a className="card kpi" href="#/approvals" style={{ textDecoration: "none", color: "inherit" }}><div className="l">{L("Περιμένουν έγκριση", "Waiting for approval")}</div><div className="v">{o.review_count}</div>
         <div className="small muted">{o.review_oldest ? L("η παλαιότερη από ", "oldest since ") + fmtDate(o.review_oldest) : L("καμία σε αναμονή", "none waiting")}</div></a>
       <div className="card kpi"><div className="l">{L("Τα πρόχειρά μου", "My drafts")}</div><div className="v">{o.drafts_mine}</div>
-        <div className="small muted">{L("πρόχειρα και επιστροφές", "drafts and returned posts")}</div></div>
+        <div className="small muted">{L("πρόχειρα και όσα επιστράφηκαν", "drafts and returned posts")}</div></div>
       <div className="card kpi"><div className="l">{L("Ημέρες χωρίς ανάρτηση", "Days with nothing planned")}</div><div className="v">{o.gaps.length}</div>
         <div className="small muted">{L("στις επόμενες 7 ημέρες", "in the next 7 days")}</div></div>
     </div>
@@ -36,7 +36,7 @@ export function Overview() {
         {o.attention.length === 0 && o.gaps.length === 0 && <div className="box ok">{L("Όλα εντάξει.", "All clear.")}</div>}
         {o.attention.map((a: any, i: number) => <div key={i} className={"box " + a.level}>
           {a.kind === "consent" ? <><b>{L(a.name_el, a.name_en)}</b>: {L(a.el, a.en)}. <a href="#/library">{L("Βιβλιοθήκη", "Library")}</a></>
-            : <>{L(a.el, a.en)}. <a href={`#/compose/${a.post_id}`}>{L("Άνοιγμα", "Open")}</a></>}
+            : <>{L(a.el, a.en)}. <a href={`#/compose/${a.post_id}`}>{L("Προβολή", "View")}</a></>}
         </div>)}
         {o.gaps.length > 0 && <div className="box info">{L("Ημέρες χωρίς καμία ανάρτηση: ", "Days with no post: ")}{o.gaps.map((d: string) => fmtDay(d).slice(0, 5)).join(", ")}</div>}
       </section>

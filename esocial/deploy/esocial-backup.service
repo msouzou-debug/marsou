@@ -1,0 +1,9 @@
+[Unit]
+Description=eSocial nightly backup (database and media)
+
+[Service]
+Type=oneshot
+User=esocial
+Group=esocial
+EnvironmentFile=/etc/esocial/esocial.env
+ExecStart=/opt/esocial/current/deploy/backup.sh

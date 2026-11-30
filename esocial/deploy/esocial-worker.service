@@ -1,0 +1,21 @@
+[Unit]
+Description=eSocial background worker: file conversion, reminders, scheduled reports
+After=network.target postgresql.service esocial.service
+
+[Service]
+User=esocial
+Group=esocial
+WorkingDirectory=/opt/esocial/current/backend
+EnvironmentFile=/etc/esocial/esocial.env
+ExecStart=/opt/esocial/venv/bin/python -m app.worker
+Restart=on-failure
+RestartSec=30
+Nice=10
+StandardOutput=append:/var/log/esocial/worker.log
+StandardError=append:/var/log/esocial/worker.log
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

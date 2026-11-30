@@ -22,7 +22,7 @@ export function Ideas() {
           <div className="row small" style={{ marginTop: 6, gap: 4 }}>{i.networks.map((n: string) => <span key={n} className="net" title={meta.nets[n].n}>{meta.nets[n].s}</span>)}<span className="muted">{i.author}</span>
             {i.link && <a href={i.link} target="_blank" rel="noreferrer noopener">{L("Παράδειγμα", "Example")}</a>}</div></div>
         {i.converted_post_id ? <a className="btn sm" href={`#/compose/${i.converted_post_id}`}>{L("Ανάρτηση #", "Post #")}{i.converted_post_id}</a>
-          : can("post.edit") && <button className="btn sm" onClick={() => convert(i.id)}>{L("Κάντε τη πρόχειρο", "Make a draft")}</button>}
+          : can("post.edit") && <button className="btn sm" onClick={() => convert(i.id)}>{L("Μετατροπή σε πρόχειρο", "Turn into a draft")}</button>}
       </div>)}</div></section>
     {can("idea.add") && <form className="card" onSubmit={add}><h2>{L("Νέα ιδέα", "New idea")}</h2>
       <Field label={L("Τίτλος", "Title")}><input className="w" type="text" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} required minLength={3} /></Field>

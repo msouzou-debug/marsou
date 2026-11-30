@@ -14,7 +14,8 @@ from . import audit, convert, mailer
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
-from .models import Post, User, UserRole
+from .common import today
+from .models import Post, ReportSchedule, User, UserRole
 
 log = logging.getLogger("esocial.worker")
 
@@ -44,12 +45,29 @@ def send_reminders(db: Session) -> int:
     return sent
 
 
+def send_reports(db: Session, on=None) -> int:
+    """Each schedule goes out once per period: weekly reports from Monday, monthly ones from the 1st."""
+    from .routers.stats import due_period, send_schedule
+
+    on, sent = on or today(), 0
+    for sc in db.scalars(select(ReportSchedule).where(ReportSchedule.active)).all():
+        if sc.last_period_end != due_period(sc.frequency, on)[1]:
+            try:
+                send_schedule(db, sc, on)
+                sent += 1
+            except Exception:
+                log.exception("report schedule %s failed", sc.id)
+            db.commit()
+    return sent
+
+
 def tick() -> None:
     with SessionLocal() as db:
         n = convert.run_pending(db)
         r = send_reminders(db)
-        if n or r:
-            log.info("converted %s file(s), sent %s reminder(s)", n, r)
+        e = send_reports(db)
+        if n or r or e:
+            log.info("converted %s file(s), sent %s reminder(s), %s scheduled report(s)", n, r, e)
 
 
 def main() -> None:

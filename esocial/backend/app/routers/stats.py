@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 from .. import audit, auth, csvimport, reports
 from ..common import TZ, iso, today
 from ..db import get_db
-from ..models import Account, Campaign, Metric, Post, StatImport, User
+from pydantic import BaseModel, Field
+
+from ..models import Account, Campaign, Metric, Post, ReportSchedule, StatImport, User, UserRole
+from .. import mailer
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 SUMS = ("reach", "impressions", "eng", "clicks")
@@ -21,13 +24,14 @@ def _accounts(db: Session, user: User) -> list[Account]:
     return [a for a in db.scalars(select(Account).order_by(Account.id)) if g.full or a.unit_key in g.units]
 
 
-def stats_data(db: Session, user: User, start: date, end: date, account_id: Optional[int] = None) -> dict:
+def stats_data(db: Session, user: Optional[User], start: date, end: date, account_id: Optional[int] = None) -> dict:
     """Totals per account for [start, end], the same period before it, weekly series and top posts.
 
     Per account and metric, post-level rows are used when the period has any; otherwise day-level
     rows. The two are never added together, so nothing is counted twice.
     """
-    accounts = [a for a in _accounts(db, user) if not account_id or a.id == account_id]
+    pool = _accounts(db, user) if user else [a for a in db.scalars(select(Account).order_by(Account.id)) if a.active]  # no user = scheduled report
+    accounts = [a for a in pool if not account_id or a.id == account_id]
     if account_id and not accounts:
         raise HTTPException(404, "Account not found")
     ids = [a.id for a in accounts]
@@ -169,3 +173,111 @@ def export(format: str, scope: str = "stats", start: Optional[date] = None, end:
     data = reports.RENDER[format](model)
     audit.log(db, user, "report.export", scope, campaign_id if scope == "campaign" else account_id, None, {"format": format, "lang": lang})
     return Response(data, media_type=MIME[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
+
+
+# ---------------- reports by e-mail ----------------
+def due_period(frequency: str, on: date) -> tuple[date, date]:
+    """The last complete week (Monday to Sunday) or calendar month before the given day."""
+    if frequency == "weekly":
+        end = on - timedelta(days=on.weekday() + 1)
+        return end - timedelta(days=6), end
+    end = on.replace(day=1) - timedelta(days=1)
+    return end.replace(day=1), end
+
+
+def schedule_recipients(db: Session, sc: ReportSchedule) -> list[str]:
+    out = []
+    if sc.include_team:
+        team = db.scalars(select(User).join(UserRole).where(UserRole.role.in_(("editor", "approver", "admin")), User.active)).unique()
+        out += [u.email for u in team]
+    out += sc.recipients or []
+    return list(dict.fromkeys(e.lower() for e in out))
+
+
+def send_schedule(db: Session, sc: ReportSchedule, on: date) -> int:
+    start, end = due_period(sc.frequency, on)
+    data = stats_data(db, None, start, end)
+    model = reports.stats_model(data, sc.lang, on)
+    files = [(f"eSocial_{start.isoformat()}_{end.isoformat()}.{f}", reports.RENDER[f](model), MIME[f]) for f in sc.formats]
+    period = f"{reports.dmy(start)} – {reports.dmy(end)}"
+    subject = f"eSocial: στατιστικά {period}" if sc.lang == "el" else f"eSocial: statistics {period}"
+    body = "\n".join(model["summary"]) + ("\n\nΗ αναφορά είναι συνημμένη." if sc.lang == "el" else "\n\nThe report is attached.")
+    to = schedule_recipients(db, sc)
+    for addr in to:
+        mailer.send(db, addr, subject, body, files)
+    sc.last_period_end = end
+    audit.log(db, None, "report.sent", "report_schedule", sc.id, None, {"period": period, "recipients": len(to), "formats": sc.formats}, actor="eSocial")
+    return len(to)
+
+
+def _sched_out(db: Session, sc: ReportSchedule) -> dict:
+    return {"id": sc.id, "name": sc.name, "frequency": sc.frequency, "formats": sc.formats, "lang": sc.lang, "include_team": sc.include_team,
+            "recipients": sc.recipients or [], "active": sc.active, "last_period_end": sc.last_period_end.isoformat() if sc.last_period_end else None,
+            "all_recipients": schedule_recipients(db, sc)}
+
+
+class ScheduleIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    frequency: str = Field(pattern="^(weekly|monthly)$")
+    formats: list[str] = Field(min_length=1)
+    lang: str = Field("el", pattern="^(el|en)$")
+    include_team: bool = True
+    recipients: list[str] = []
+    active: bool = True
+
+
+def _sched_fill(sc: ReportSchedule, body: ScheduleIn):
+    import re
+    if any(f not in MIME for f in body.formats):
+        raise HTTPException(422, "Unknown format")
+    emails = list(dict.fromkeys(e.strip().lower() for e in body.recipients if e.strip()))
+    if any(not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", e) for e in emails) or len(emails) > 50:
+        raise HTTPException(422, "One of the e-mail addresses is not valid")
+    if not body.include_team and not emails:
+        raise HTTPException(422, "Add at least one recipient")
+    sc.name, sc.frequency, sc.formats, sc.lang = body.name.strip(), body.frequency, list(dict.fromkeys(body.formats)), body.lang
+    sc.include_team, sc.recipients, sc.active = body.include_team, emails, body.active
+
+
+@router.get("/schedules")
+def list_schedules(user: User = Depends(auth.require("stats.share")), db: Session = Depends(get_db)):
+    return [_sched_out(db, sc) for sc in db.scalars(select(ReportSchedule).order_by(ReportSchedule.id))]
+
+
+@router.post("/schedules", status_code=201)
+def add_schedule(body: ScheduleIn, user: User = Depends(auth.require("stats.share")), db: Session = Depends(get_db)):
+    sc = ReportSchedule(created_by=user.id)
+    _sched_fill(sc, body)
+    db.add(sc)
+    db.flush()
+    audit.log(db, user, "schedule.create", "report_schedule", sc.id, None, body.model_dump())
+    return _sched_out(db, sc)
+
+
+@router.put("/schedules/{sid}")
+def edit_schedule(sid: int, body: ScheduleIn, user: User = Depends(auth.require("stats.share")), db: Session = Depends(get_db)):
+    sc = db.get(ReportSchedule, sid)
+    if not sc:
+        raise HTTPException(404, "Not found")
+    before = _sched_out(db, sc)
+    _sched_fill(sc, body)
+    audit.log(db, user, "schedule.update", "report_schedule", sc.id, {k: before[k] for k in ("frequency", "formats", "include_team", "recipients", "active")}, body.model_dump())
+    return _sched_out(db, sc)
+
+
+@router.delete("/schedules/{sid}", status_code=204)
+def delete_schedule(sid: int, user: User = Depends(auth.require("stats.share")), db: Session = Depends(get_db)):
+    sc = db.get(ReportSchedule, sid)
+    if not sc:
+        raise HTTPException(404, "Not found")
+    audit.log(db, user, "schedule.delete", "report_schedule", sc.id, _sched_out(db, sc), None)
+    db.delete(sc)
+
+
+@router.post("/schedules/{sid}/send")
+def send_now(sid: int, user: User = Depends(auth.require("stats.share")), db: Session = Depends(get_db)):
+    """Sends the last complete period straight away, e.g. to check that the recipients receive it."""
+    sc = db.get(ReportSchedule, sid)
+    if not sc:
+        raise HTTPException(404, "Not found")
+    return {"sent": send_schedule(db, sc, today())}

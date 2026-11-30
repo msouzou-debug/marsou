@@ -315,3 +315,32 @@ class EmailOutbox(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
     error: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class PostTemplate(Base):
+    """Starting texts for recurring posts (brief 4.2). The administrator edits them."""
+
+    __tablename__ = "post_templates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name_el: Mapped[str] = mapped_column(String(120))
+    name_en: Mapped[str] = mapped_column(String(120), default="")
+    text_el: Mapped[str] = mapped_column(Text)
+    text_en: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+
+
+class ReportSchedule(Base):
+    """A statistics report sent by e-mail every week or month (brief 4.7)."""
+
+    __tablename__ = "report_schedules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    frequency: Mapped[str] = mapped_column(String(10))  # weekly | monthly
+    formats: Mapped[list] = mapped_column(JSON, default=list)  # pdf, xlsx, pptx, html
+    lang: Mapped[str] = mapped_column(String(2), default="el")
+    include_team: Mapped[bool] = mapped_column(Boolean, default=True)  # every active editor, approver and administrator
+    recipients: Mapped[list] = mapped_column(JSON, default=list)  # extra e-mail addresses
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_period_end: Mapped[Optional[date]] = mapped_column(Date)  # the last period already sent
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)

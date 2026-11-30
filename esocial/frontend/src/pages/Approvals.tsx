@@ -75,7 +75,7 @@ export function Approvals() {
       {p.external && <div className="box info">{L("Εξωτερική έγκριση: ", "External approval: ")}{p.external.role} ({p.external.email}), {p.external.decision ? p.external.decision : L("αναμένεται απάντηση έως ", "waiting, link valid until ") + fmtDT(p.external.expires_at)}</div>}
       <History post={p} />
       {!p.can.approve && p.owner.id && <p className="muted small" style={{ margin: 0 }}>{L("Δεν μπορείτε να εγκρίνετε δική σας ανάρτηση ή δεν έχετε δικαίωμα έγκρισης.", "You can't approve your own post, or you don't have the approval right.")}</p>}
-      <div className="row"><DecisionBar post={p} onDone={load} /><span className="sp" /><a className="btn" href={`#/compose/${p.id}`}>{L("Άνοιγμα", "Open")}</a></div>
+      <div className="row"><DecisionBar post={p} onDone={load} /><span className="sp" /><a className="btn" href={`#/compose/${p.id}`}>{L("Προβολή", "View")}</a></div>
     </article>)}
   </div>;
 }
