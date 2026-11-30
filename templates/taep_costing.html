@@ -415,9 +415,16 @@
                   id="calculate">
             <i class="bi bi-calculator"></i> {{ t('Υπολογισμός') }}</button>
         {% else %}
-          <form method="post"
+          {# The categories without extra charges. This form must carry id="calc-form"
+             and services_posted, because the service pickers on the left post into
+             calc-form. Until 30/11/2026 it had neither: the pickers pointed at a form
+             that was not on the page, the browser sent no services, and every costing
+             in these categories was priced as triage alone (Παναγιώτα Έλληνα, 24/11 and
+             30/11/2026: «μου βγάζει 10 ευρώ μόνο για διαλογή»). #}
+          <form method="post" id="calc-form"
                 action="{{ url_for('taep_calculate', episode_id=episode.id) }}"
                 class="mb-3">
+            <input type="hidden" name="services_posted" value="1">
             <button type="submit" class="btn btn-brand w-100" id="calculate">
               <i class="bi bi-calculator"></i> {{ t('Υπολογισμός') }}</button>
           </form>

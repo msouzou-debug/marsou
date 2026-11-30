@@ -93,6 +93,8 @@ run install $OWNER -m 644 "$REPO/tools/find_uncharged_imaging.py" \
     "$TARGET/find_uncharged_imaging.py"
 run install $OWNER -m 644 "$REPO/tools/show_episode.py" \
     "$TARGET/show_episode.py"
+run install $OWNER -m 644 "$REPO/tools/find_triage_only_costings.py" \
+    "$TARGET/find_triage_only_costings.py"
 
 say "Επανεκκίνηση"
 run systemctl restart "$SERVICE"

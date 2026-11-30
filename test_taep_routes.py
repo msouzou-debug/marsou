@@ -2773,3 +2773,39 @@ def test_the_no_services_note_follows_the_pickers(client, app):
                 data={"service_code": ["AED008", "AET057"]})
     page = client.get("/taep/%d" % episode_id).get_data(as_text=True)
     assert re.search(r'class="alert alert-secondary py-2 d-none"\s+style="font-size:0.86rem" id="no-services-note"', page)
+
+
+def test_every_form_a_control_posts_into_is_on_the_page(client, app):
+    """30/11/2026: on the categories without extra charges the service pickers posted
+    into form="calc-form", which was not on that page. The browser silently sent no
+    services and every such costing was priced as triage alone. This checks, on every
+    kind of costing screen, that each form="…" names a form that exists."""
+    cases = [("624", "E-FORM-624"), ("603", "E-FORM-603"), ("600", "E-FORM-600"),
+             ("602", "E-FORM-602")]
+    for code, number in cases:
+        episode_id = create(client, app, code=code, episode_number=number)
+        page = client.get("/taep/%d" % episode_id).get_data(as_text=True)
+        forms = set(re.findall(r'<form[^>]*\sid="([^"]+)"', page))
+        targets = set(re.findall(r'\sform="([^"]+)"', page))
+        assert targets, code
+        assert targets <= forms, (code, targets - forms)
+        # The calc form carries the flag that tells the route services were posted.
+        calc = re.search(r'<form[^>]*id="calc-form".*?</form>', page, re.S).group(0)
+        assert 'name="services_posted"' in calc, code
+
+
+def test_the_triage_only_finder_lists_a_costing_with_no_services(client, app):
+    """The read-only list of costings hit by the 05/11–30/11/2026 form bug."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+    from find_triage_only_costings import QUERY, SINCE
+    bare = create(client, app, code="624", episode_number="E-TRIAGE")
+    client.post("/taep/%d/calculate" % bare, data={})
+    priced = create(client, app, code="624", episode_number="E-WITH")
+    client.post("/taep/%d/calculate" % priced,
+                data={"services_posted": "1", "service_code": ["AED008", "AET057"]})
+    app.ctx["db_execute"]("PRAGMA wal_checkpoint(TRUNCATE)")
+    found = {r["id"] for r in app.ctx["db_execute"](QUERY.replace("?", "%s"), (SINCE,),
+                                                    fetch=True)}
+    assert bare in found and priced not in found
