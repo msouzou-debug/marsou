@@ -164,6 +164,17 @@ and how to start the services. Later runs back up the database, install, restart
 
 Docker Compose files remain for a developer's machine (`docker compose up --build`); they were never run.
 
+## Manual and UAT pack
+
+| File | What it is | Rebuild |
+|---|---|---|
+| `docs/eSocial_Manual_v1.1.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots docs/eSocial_Manual_v1.1.docx` |
+| `docs/eSocial_UAT_v1.1.xlsx` | 81 scenarios (67 for what is built, 5 for outstanding v1 items, 9 for phase 2), defect log, summary with live formulas, sign-off | `python docs/build_uat.py docs/eSocial_UAT_v1.1.xlsx` |
+| `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
+
+The manual's rights table is read from `backend/app/rules.py`, the table the application enforces. The UAT scenarios
+are in `docs/uat_scenarios.py`. `docs/sample_meta_export.csv` is an invented file in the shape of a Meta export.
+
 ## Layout
 
 ```
