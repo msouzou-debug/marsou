@@ -57,7 +57,7 @@ def test_bilingual_post_three_networks_approved(login, db):
     cal = {x["id"]: x["status"] for x in ap.get("/api/posts").json()}
     assert cal[p["id"]] == "approved"
     # the activity log shows every step, and the approver got an e-mail
-    actions = [x.action for x in db.scalars(select(AuditLog).where(AuditLog.entity == "post", AuditLog.entity_id == str(p["id"])))]
+    actions = [x.action for x in db.scalars(select(AuditLog).where(AuditLog.entity == "post", AuditLog.entity_id == str(p["id"])).order_by(AuditLog.id))]
     assert actions == ["post.create", "post.submit", "post.approve"]
     assert db.scalar(select(EmailOutbox).where(EmailOutbox.subject.contains(f"#{p['id']}")))
     hist = ap.get(f"/api/posts/{p['id']}").json()["history"]
