@@ -1,0 +1,84 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "../api";
+import { fmtDT, useApp } from "../ctx";
+import { Empty, Field, Modal } from "../ui";
+
+function Users() {
+  const { L, B, meta, err, toast } = useApp();
+  const [rows, setRows] = useState<any[]>([]);
+  const [edit, setEdit] = useState<any>(null);
+  const load = () => api.get("/admin/users").then(setRows).catch(err);
+  useEffect(() => { load(); }, []);
+  const entra = meta.auth_mode === "entra";
+  const roleName = (r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${B(meta.units.find((u: any) => u.key === r.unit))})` : "");
+  const save = async () => {
+    try { await api.put(`/admin/users/${edit.id}`, entra ? { active: edit.active } : { active: edit.active, roles: edit.roles.map((r: any) => ({ role: r.role, unit: r.unit })) }); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (e) { err(e); }
+  };
+  const toggle = (role: string, on: boolean) => setEdit({ ...edit, roles: on ? [...edit.roles, { role, unit: role === "contrib" ? meta.units.find((u: any) => u.key !== "central")?.key : null }] : edit.roles.filter((r: any) => r.role !== role) });
+  return <>
+    {entra && <div className="box info" style={{ marginBottom: 12 }}>{L("Οι ρόλοι έρχονται από τις ομάδες του Entra ID σε κάθε σύνδεση. Για αλλαγή ρόλου, αλλάξτε την ομάδα του χρήστη εκεί.", "Roles come from Entra ID groups at every sign-in. To change a role, change the user's group there.")}</div>}
+    <table className="t resp"><thead><tr><th>{L("Όνομα", "Name")}</th><th>Email</th><th>{L("Ρόλοι", "Roles")}</th><th>{L("Τελευταία σύνδεση", "Last sign-in")}</th><th>{L("Κατάσταση", "Status")}</th><th /></tr></thead>
+      <tbody>{rows.map(u => <tr key={u.id}><td data-l={L("Όνομα", "Name")}>{u.name}</td><td data-l="Email">{u.email}</td><td data-l={L("Ρόλοι", "Roles")}>{u.roles.map(roleName).join(", ") || "—"}</td>
+        <td data-l={L("Τελευταία σύνδεση", "Last sign-in")}>{fmtDT(u.last_login) || "—"}</td>
+        <td data-l={L("Κατάσταση", "Status")}><span className={"pill " + (u.active ? "approved" : "draft")}>{u.active ? L("Ενεργός", "Active") : L("Ανενεργός", "Disabled")}</span></td>
+        <td><button className="btn sm" onClick={() => setEdit(JSON.parse(JSON.stringify(u)))}>{L("Αλλαγή", "Edit")}</button></td></tr>)}</tbody></table>
+    {edit && <Modal title={edit.name} onClose={() => setEdit(null)}>
+      <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /><span>{L("Ενεργός χρήστης", "Active user")}</span></label>
+      {!entra && <><div className="f" style={{ fontWeight: "bold", margin: "10px 0 4px" }}>{L("Ρόλοι (προστίθενται ο ένας στον άλλο)", "Roles (they add up)")}</div>
+        {meta.rkeys.map((k: string) => { const r = edit.roles.find((x: any) => x.role === k); return <div key={k} className="row">
+          <label className="check" style={{ flex: 1 }}><input type="checkbox" checked={!!r} onChange={e => toggle(k, e.target.checked)} /><span>{L(meta.rnames[k].el, meta.rnames[k].en)}</span></label>
+          {k === "contrib" && r && <select value={r.unit || ""} aria-label={L("Νοσοκομείο", "Hospital")} onChange={e => setEdit({ ...edit, roles: edit.roles.map((x: any) => x.role === "contrib" ? { ...x, unit: e.target.value } : x) })}>
+            {meta.units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select>}</div>; })}</>}
+      <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" onClick={save}>{L("Αποθήκευση", "Save")}</button></div>
+    </Modal>}
+  </>;
+}
+
+function Rights() {
+  const { L, meta } = useApp();
+  const cell = (v: string) => v === "y" ? <span className="pm y">✓<span className="sr"> {L("Ναι", "Yes")}</span></span> : v === "u" ? <span className="pm">{L("Δικό του νοσ.", "Own hospital")}</span> : v === "o" ? <span className="pm">{L("Μόνο δικά του", "Own items")}</span> : <span className="pm muted" aria-label={L("Όχι", "No")}>—</span>;
+  return <div style={{ overflowX: "auto" }}><table className="t"><thead><tr><th>{L("Δικαίωμα", "Right")}</th>{meta.rkeys.map((k: string) => <th key={k}>{L(meta.rnames[k].el, meta.rnames[k].en)}</th>)}</tr></thead>
+    <tbody>{meta.perms.map((p: any, i: number) => p[0] === "g" ? <tr key={i}><td colSpan={7} style={{ background: "var(--blue-soft)", fontWeight: "bold" }}>{L(p[1].el, p[1].en)}</td></tr>
+      : <tr key={i}><td>{L(p[1].el, p[1].en)}</td>{p[2].split(" ").map((v: string, j: number) => <td key={j}>{cell(v)}</td>)}</tr>)}</tbody></table>
+    <p className="small muted">{L("Πίνακας δικαιωμάτων όπως εγκρίθηκε στις 26/11/2026. Κανείς δεν εγκρίνει δική του ανάρτηση.", "Rights matrix as approved on 26/11/2026. Nobody approves their own post.")}</p></div>;
+}
+
+function Audit() {
+  const { L, err } = useApp();
+  const [rows, setRows] = useState<any[]>([]); const [q, setQ] = useState("");
+  useEffect(() => { const t = setTimeout(() => api.get(`/admin/audit?q=${encodeURIComponent(q)}`).then(setRows).catch(err), 250); return () => clearTimeout(t); }, [q]);
+  return <><div className="row" style={{ marginBottom: 12 }}>
+    <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε χρήστη ή ενέργεια", "Search user or action")} aria-label={L("Αναζήτηση", "Search")} style={{ flex: "1 1 200px" }} />
+    <a className="btn" href="/api/admin/audit.csv">{L("Εξαγωγή CSV", "Export CSV")}</a></div>
+    <table className="t resp"><thead><tr><th>{L("Πότε", "When")}</th><th>{L("Ποιος", "Who")}</th><th>{L("Ενέργεια", "Action")}</th><th>{L("Αντικείμενο", "Item")}</th><th>{L("Λεπτομέρειες", "Details")}</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.id}><td data-l={L("Πότε", "When")} style={{ whiteSpace: "nowrap" }}>{fmtDT(r.at)}</td><td data-l={L("Ποιος", "Who")}>{r.actor}</td><td data-l={L("Ενέργεια", "Action")}>{r.action}</td>
+        <td data-l={L("Αντικείμενο", "Item")}>{r.entity}{r.entity_id ? " #" + r.entity_id : ""}</td>
+        <td data-l={L("Λεπτομέρειες", "Details")} className="small muted" style={{ wordBreak: "break-word", maxWidth: 380 }}>{r.after ? JSON.stringify(r.after).slice(0, 160) : ""}</td></tr>)}</tbody></table>
+    {rows.length === 0 && <Empty>{L("Καμία εγγραφή.", "No entries.")}</Empty>}
+    <p className="small muted">{L("Το αρχείο ενεργειών δεν αλλάζει και δεν διαγράφεται. Φαίνονται οι 200 πιο πρόσφατες εγγραφές· το CSV τις έχει όλες.", "The activity log can't be changed or deleted. The latest 200 entries are shown; the CSV has them all.")}</p></>;
+}
+
+function HealthDays() {
+  const { L, B, meta, err, reloadMeta } = useApp();
+  const [f, setF] = useState({ date: "", name_el: "", name_en: "" });
+  const add = async (e: FormEvent) => { e.preventDefault(); const [, m, d] = f.date.split("-").map(Number); try { await api.post("/admin/health-days", { month: m, day: d, name_el: f.name_el, name_en: f.name_en }); setF({ date: "", name_el: "", name_en: "" }); reloadMeta(); } catch (x) { err(x); } };
+  return <><table className="t resp"><thead><tr><th>{L("Ημέρα", "Day")}</th><th>{L("Όνομα", "Name")}</th><th /></tr></thead>
+    <tbody>{meta.health_days.map((h: any) => <tr key={h.id}><td data-l={L("Ημέρα", "Day")}>{String(h.day).padStart(2, "0")}/{String(h.month).padStart(2, "0")}</td><td data-l={L("Όνομα", "Name")}>{B(h)}</td>
+      <td><button className="btn sm" onClick={() => api.del(`/admin/health-days/${h.id}`).then(reloadMeta).catch(err)}>{L("Αφαίρεση", "Remove")}</button></td></tr>)}</tbody></table>
+    <form className="row" style={{ marginTop: 12, alignItems: "flex-end" }} onSubmit={add}>
+      <Field label={L("Ημερομηνία (επαναλαμβάνεται κάθε χρόνο)", "Date (repeats every year)")}><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} required /></Field>
+      <Field label={L("Όνομα", "Name")}><input type="text" value={f.name_el} onChange={e => setF({ ...f, name_el: e.target.value })} required /></Field>
+      <Field label={L("Όνομα στα αγγλικά", "Name in English")}><input type="text" value={f.name_en} onChange={e => setF({ ...f, name_en: e.target.value })} required /></Field>
+      <button className="btn p">{L("Προσθήκη", "Add")}</button></form></>;
+}
+
+export function Admin() {
+  const { L, can } = useApp();
+  const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
+    ["audit", L("Αρχείο ενεργειών", "Activity log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
+  const [tab, setTab] = useState(tabs[0][0]);
+  return <section className="card">
+    <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {tab === "users" && <Users />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+  </section>;
+}

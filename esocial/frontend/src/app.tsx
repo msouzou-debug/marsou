@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api";
+import { AppCtx, Ctx, Lang } from "./ctx";
+import { ICON } from "./ui";
+import { Overview } from "./pages/Overview";
+import { Calendar } from "./pages/Calendar";
+import { Compose } from "./pages/Compose";
+import { Approvals } from "./pages/Approvals";
+import { Library } from "./pages/Library";
+import { Campaigns } from "./pages/Campaigns";
+import { Ideas } from "./pages/Ideas";
+import { Admin } from "./pages/Admin";
+import { Review } from "./pages/Review";
+
+const parse = () => { const [view = "overview", arg, arg2] = location.hash.replace(/^#\/?/, "").split("/"); return { view: view || "overview", arg, arg2 }; };
+export const go = (path: string) => { location.hash = "#/" + path; };
+
+function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const [mode, setMode] = useState<any>(null);
+  const [msg, setMsg] = useState("");
+  const L = (el: string, en: string) => lang === "en" ? en : el;
+  useEffect(() => { api.get("/auth/mode").then(setMode).catch(() => setMsg(L("Ο διακομιστής δεν απαντά.", "The server is not responding."))); }, []);
+  return <main className="login"><div className="card stack">
+    <img src="/logo/esocial_logo.svg" alt="eSocial" style={{ height: 48, alignSelf: "flex-start" }} />
+    <div className="row"><h1>{L("Σύνδεση", "Sign in")}</h1><span className="sp" /><LangSwitch lang={lang} setLang={setLang} /></div>
+    {msg && <div className="box err" role="alert">{msg}</div>}
+    {mode?.mode === "entra" && <a className="btn p" href="/api/auth/login">{L("Σύνδεση με λογαριασμό ΟΚΥπΥ (Microsoft)", "Sign in with your SHSO account (Microsoft)")}</a>}
+    {mode?.mode === "dev" && <>
+      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με το Entra ID.", "Test environment: pick a user. In production sign-in is through Entra ID.")}</div>
+      {mode.users.map((u: any) => <button key={u.email} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }}
+        onClick={() => api.post("/auth/dev-login", { email: u.email }).then(() => location.reload())}>
+        <span>{u.name}</span><span className="muted small">{u.roles.join(", ")}</span></button>)}
+    </>}
+  </div></main>;
+}
+
+function LangSwitch({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  return <div className="seg" role="group" aria-label="Γλώσσα / Language">
+    <button aria-pressed={lang === "el"} onClick={() => setLang("el")} lang="el">ΕΛ</button>
+    <button aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
+  </div>;
+}
+
+export function App() {
+  const [route, setRoute] = useState(parse());
+  const [meta, setMeta] = useState<any>(undefined); // undefined = loading, null = signed out
+  const [lang, setLangState] = useState<Lang>((localStorage.getItem("esocial.lang") as Lang) || "el");
+  const [toastMsg, setToastMsg] = useState("");
+  const [drawer, setDrawer] = useState(false);
+  const [reviewCount, setReviewCount] = useState(0);
+  const timer = useRef<any>();
+
+  useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  const reloadMeta = useCallback(async () => {
+    try { const m = await api.get("/meta"); setMeta(m); if (!localStorage.getItem("esocial.lang")) setLangState(m.me.lang); }
+    catch { setMeta(null); }
+  }, []);
+  const isReview = route.view === "r";
+  useEffect(() => { if (!isReview) reloadMeta(); }, [isReview]);
+  useEffect(() => { if (meta) api.get("/posts?status=review").then((p: any[]) => setReviewCount(p.length)).catch(() => { }); }, [meta, route]);
+
+  const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta) api.put("/auth/lang", { lang: l }).catch(() => { }); };
+  const toast = (t: string) => { setToastMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToastMsg(""), 4500); };
+
+  const ctx: Ctx = useMemo(() => {
+    const L = (el: string, en: string) => lang === "en" ? en : el;
+    return {
+      meta, lang, setLang, L, toast, reloadMeta,
+      B: (o: any, key = "name") => !o ? "" : lang === "en" ? (o[key + "_en"] || o[key + "_el"] || "") : (o[key + "_el"] || ""),
+      can: (p: string) => !!meta?.me.perms[p],
+      err: (e: any) => {
+        if (e?.status === 401) { setMeta(null); return; }
+        const d = e?.detail;
+        toast(d?.blockers ? d.blockers.map((b: any) => L(b.el, b.en)).join(" ") : typeof d === "string" ? d : L("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Try again."));
+      },
+    };
+  }, [meta, lang]);
+
+  if (isReview) return <AppCtx.Provider value={ctx}><Review token={route.arg || ""} lang={lang} setLang={setLang} /></AppCtx.Provider>;
+  if (meta === undefined) return <p style={{ padding: 24 }} role="status">…</p>;
+  if (meta === null) return <Login lang={lang} setLang={setLang} />;
+
+  const { L, can } = ctx;
+  const NAV: [string, string, string, boolean][] = [
+    ["overview", L("Επισκόπηση", "Overview"), "overview", true],
+    ["calendar", L("Ημερολόγιο", "Calendar"), "calendar", true],
+    ["compose", L("Νέα ανάρτηση", "New post"), "compose", can("post.edit")],
+    ["approvals", L("Εγκρίσεις", "Approvals"), "approvals", true],
+    ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view")],
+    ["ideas", L("Ιδέες", "Ideas"), "ideas", true],
+    ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
+    ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit")],
+  ];
+  const nav = NAV.filter(n => n[3]);
+  const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
+  const cur = (v: string) => route.view === v ? "page" as const : undefined;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, admin: Admin }[route.view] as any || Overview;
+
+  return <AppCtx.Provider value={ctx}>
+    <div className="app">
+      {drawer && <div className="scrim" style={{ zIndex: 25, background: "rgba(20,30,40,.4)" }} onClick={() => setDrawer(false)} />}
+      <aside className={"side" + (drawer ? " open" : "")}>
+        <div className="brand"><a href="#/overview"><img src="/logo/esocial_logo.svg" alt="eSocial" /></a></div>
+        <nav className="nav" aria-label={L("Κύριο μενού", "Main menu")}>
+          {nav.map(([v, label, icon]) => <a key={v} href={"#/" + v} aria-current={cur(v)}>{ICON[icon]}<span>{label}</span>
+            {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}</a>)}
+        </nav>
+        <details className="later"><summary>{L("Έρχονται αργότερα", "Coming later")}</summary>
+          <ul><li>{L("Στατιστικά και αναφορές (επόμενο βήμα της v1)", "Statistics and reports (next v1 step)")}</li>
+            <li>{L("Εισερχόμενα, σελίδα συνδέσμων (φάση 2)", "Inbox, link page (phase 2)")}</li>
+            <li>{L("Παρακολούθηση αναφορών (φάση 3)", "Social listening (phase 3)")}</li></ul></details>
+        <div className="foot"><img src="/okypy_logo_full.png" alt="ΟΚΥπΥ / SHSO" />
+          <div>{meta.me.name}</div>
+          <div>{meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ")}</div>
+          <button className="btn sm" style={{ marginTop: 8 }} onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
+        </div>
+      </aside>
+      <div className="main">
+        <header className="top">
+          <button className="btn menu-btn" onClick={() => setDrawer(true)} aria-label={L("Μενού", "Menu")}>{ICON.menu}</button>
+          <h1>{title}</h1>
+          {meta.env !== "prod" && <span className="envtag">{meta.env.toUpperCase()}</span>}
+          <span className="sp" />
+          <span className="who muted small">{meta.me.name}</span>
+          <LangSwitch lang={lang} setLang={setLang} />
+        </header>
+        <main className="content"><Page key={route.view + (route.arg || "") + (route.arg2 || "")} arg={route.arg} arg2={route.arg2} /></main>
+      </div>
+      <nav className="tabbar" aria-label={L("Γρήγορη πλοήγηση", "Quick navigation")}>
+        <a href="#/overview" aria-current={cur("overview")}>{ICON.overview}{L("Αρχική", "Home")}</a>
+        <a href="#/calendar" aria-current={cur("calendar")}>{ICON.calendar}{L("Ημερολόγιο", "Calendar")}</a>
+        {can("post.edit") && <a href="#/compose" aria-current={cur("compose")}>{ICON.compose}{L("Νέα", "New")}</a>}
+        <a href="#/approvals" aria-current={cur("approvals")}>{ICON.approvals}{L("Εγκρίσεις", "Approvals")}{reviewCount > 0 && <span className="count">{reviewCount}</span>}</a>
+        <a href="#/library" aria-current={cur("library")}>{ICON.library}{L("Αρχεία", "Files")}</a>
+      </nav>
+      {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
+    </div>
+  </AppCtx.Provider>;
+}

@@ -1,0 +1,15 @@
+{
+  "name": "eSocial · ΟΚΥπΥ",
+  "short_name": "eSocial",
+  "description": "Διαχείριση μέσων κοινωνικής δικτύωσης ΟΚΥπΥ / SHSO social media management",
+  "lang": "el",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1B75BB",
+  "icons": [
+    { "src": "/logo/esocial_icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/logo/esocial_icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

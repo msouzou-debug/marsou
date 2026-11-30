@@ -1,0 +1,124 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "../api";
+import { fmtDay, fsz, KIND, useApp } from "../ctx";
+import { Empty, Field, Modal } from "../ui";
+
+export function ConsentLine({ a }: { a: any }) {
+  const { L } = useApp();
+  const c = a.consent_state, cls = c.k === "expired" || c.k === "none" ? "neg" : c.k === "soon" ? "" : "muted";
+  return <span className={cls + " small"} style={c.k === "soon" ? { color: "var(--warn)", fontWeight: "bold" } : undefined}>{L(c.el, c.en)}</span>;
+}
+
+/** Every new file goes to the library first, with a description and, when people appear, consent. */
+export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onCancel: () => void }) {
+  const { L, B, meta, err } = useApp();
+  const up = meta.me.perms["lib.upload"];
+  const units = meta.units.filter((u: any) => up.full || up.units.includes(u.key));
+  const [file, setFile] = useState<File | null>(null);
+  const [people, setPeople] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const isVideo = !!file && (file.type.startsWith("video/") || /\.(mp4|mov|m4v|avi|mkv|webm|wmv|mpe?g|3gp)$/i.test(file.name));
+  const tooBig = !!file && file.size > meta.max_file_bytes;
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setMsg("");
+    const fd = new FormData(e.currentTarget);
+    fd.set("has_people", String(people));
+    if (!people) { fd.delete("consent_form"); fd.delete("consent_valid_to"); }
+    if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
+    fd.set("captions", String(fd.get("captions") === "on"));
+    setBusy(true);
+    try { onDone(await api.post("/assets", fd)); } catch (x: any) { typeof x.detail === "string" ? setMsg(x.detail) : err(x); } finally { setBusy(false); }
+  };
+  return <form onSubmit={submit}>
+    <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB", "up to 4 GB")}><input type="file" name="file" required onChange={e => setFile(e.target.files?.[0] || null)} /></Field>
+    {file && <p className="small muted" style={{ margin: "4px 0 0" }}>{file.name}, {fsz(file.size)}</p>}
+    {tooBig && <div className="box err" role="alert">{L("Το αρχείο ξεπερνά τα 4 GB.", "The file is over the 4 GB limit.")}</div>}
+    <Field label={L("Τίτλος", "Title")}><input className="w" type="text" name="name_el" required maxLength={300} /></Field>
+    <Field label={L("Περιγραφή για όσους δεν βλέπουν την εικόνα (ελληνικά)", "Description for people who can't see it (Greek)")}><textarea name="alt_el" required style={{ minHeight: 70 }} /></Field>
+    <Field label={L("Περιγραφή στα αγγλικά", "Description in English")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" name="alt_en" /></Field>
+    <div className="row">
+      <Field label={L("Νοσοκομείο", "Hospital")}><select name="unit">{units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
+      <Field label={L("Ετικέτες", "Tags")} opt={L("με κόμμα", "comma separated")}><input type="text" name="tags" /></Field>
+    </div>
+    <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
+      <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
+    {people && <div className="box info">
+      <Field label={L("Υπογεγραμμένο έντυπο συγκατάθεσης", "Signed consent form")}><input type="file" name="consent_form" required /></Field>
+      <div className="row">
+        <Field label={L("Ισχύει έως", "Valid until")}><input type="date" name="consent_valid_to" required /></Field>
+        <Field label={L("Αριθμός εντύπου", "Form reference")} opt={L("όχι ιατρικά στοιχεία", "no health data")}><input type="text" name="person_ref" /></Field>
+      </div>
+      <Field label={L("Τι καλύπτει", "What it covers")} opt={L("π.χ. όλα τα δίκτυα", "e.g. all networks")}><input className="w" type="text" name="consent_scope" /></Field>
+    </div>}
+    {isVideo && <div className="box info" style={{ marginTop: 10 }}>
+      <b>{L("Το βίντεο χρειάζεται υπότιτλους.", "A video needs captions.")}</b>
+      <label className="check"><input type="checkbox" name="captions" /><span>{L("Οι υπότιτλοι είναι ενσωματωμένοι στο βίντεο", "Captions are built into the video")}</span></label>
+      <Field label={L("ή αρχείο υποτίτλων", "or a captions file")} opt=".srt / .vtt"><input type="file" name="captions_file" accept=".srt,.vtt" /></Field>
+    </div>}
+    {msg && <div className="box err" role="alert" style={{ marginTop: 10 }}>{msg}</div>}
+    <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>
+      <button className="btn p" disabled={busy || tooBig}>{busy ? L("Ανεβαίνει…", "Uploading…") : L("Αποθήκευση στη βιβλιοθήκη", "Save to library")}</button></div>
+  </form>;
+}
+
+function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCancel: () => void }) {
+  const { L, err } = useApp();
+  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, consent_valid_to: a.consent?.valid_to || "" });
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    try { await api.put(`/assets/${a.id}`, { ...f, tags: f.tags.split(",").map((t: string) => t.trim()).filter(Boolean), consent_valid_to: f.consent_valid_to || null }); onDone(); } catch (x) { err(x); }
+  };
+  return <form onSubmit={save}>
+    <Field label={L("Τίτλος", "Title")}><input className="w" type="text" value={f.name_el} onChange={set("name_el")} required /></Field>
+    <Field label={L("Τίτλος στα αγγλικά", "Title in English")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.name_en} onChange={set("name_en")} /></Field>
+    <Field label={L("Περιγραφή (ελληνικά)", "Description (Greek)")}><textarea value={f.alt_el} onChange={set("alt_el")} required style={{ minHeight: 70 }} /></Field>
+    <Field label={L("Περιγραφή (αγγλικά)", "Description (English)")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.alt_en} onChange={set("alt_en")} /></Field>
+    <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
+    {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
+    {a.consent && <Field label={L("Η συγκατάθεση ισχύει έως", "Consent valid until")}><input type="date" value={f.consent_valid_to} onChange={set("consent_valid_to")} /></Field>}
+    {a.consent?.form_filename && <p className="small"><a href={`/api/assets/${a.id}/consent-form`}>{L("Έντυπο συγκατάθεσης", "Consent form")}: {a.consent.form_filename}</a></p>}
+    <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
+  </form>;
+}
+
+export function Library() {
+  const { L, B, meta, can, err, toast } = useApp();
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [q, setQ] = useState(""); const [kind, setKind] = useState("");
+  const [modal, setModal] = useState<any>(null);
+  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}`).then(setRows).catch(err);
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind]);
+  const del = async (a: any) => {
+    if (!confirm(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
+    try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
+  };
+  return <div className="stack">
+    <div className="row">
+      <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
+      <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
+      {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
+    </div>
+    {rows && rows.length === 0 && <div className="card"><Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
+    <div className="lib">{(rows || []).map(a => <article key={a.id} className="asset">
+      <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Άνοιγμα αρχείου ", "Open file ") + B(a)}>
+        {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{L(...KIND[a.kind])}</span>}</a>
+      <div className="in">
+        <b>{B(a)}</b>
+        <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
+        <ConsentLine a={a} />
+        {!a.alt_el && <span className="neg small">{L("Λείπει η περιγραφή", "Description missing")}</span>}
+        {a.kind === "video" && !a.captions && <span className="neg small">{L("Χωρίς υπότιτλους", "No captions")}</span>}
+        {a.tags.length > 0 && <span className="small muted">{a.tags.map((t: string) => "#" + t).join(" ")}</span>}
+        <span className="sp" />
+        <div className="row">{a.can_edit && <button className="btn sm" onClick={() => setModal({ edit: a })}>{L("Αλλαγή", "Edit")}</button>}
+          {can("lib.delete") && <button className="btn sm d" onClick={() => del(a)}>{L("Διαγραφή", "Delete")}</button>}</div>
+      </div></article>)}</div>
+    {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
+      <UploadForm onCancel={() => setModal(null)} onDone={() => { setModal(null); toast(L("Το αρχείο μπήκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+    {modal?.edit && <Modal title={B(modal.edit)} onClose={() => setModal(null)}>
+      <EditForm a={modal.edit} onCancel={() => setModal(null)} onDone={() => { setModal(null); load(); }} /></Modal>}
+  </div>;
+}

@@ -1,0 +1,59 @@
+import { ReactNode, useEffect, useRef } from "react";
+import { STATUS, useApp } from "./ctx";
+
+export function Pill({ s }: { s: string }) {
+  const { L } = useApp();
+  return <span className={"pill " + s}>{L(...(STATUS[s] || [s, s]))}</span>;
+}
+
+export function Nets({ ids }: { ids: number[] }) {
+  const { meta, B } = useApp();
+  return <span className="row" style={{ gap: 4 }}>{ids.map(id => {
+    const a = meta.accounts.find((x: any) => x.id === id);
+    return a ? <span key={id} className="net" title={`${meta.nets[a.network].n}: ${B(a, "name")}`}>{meta.nets[a.network].s}<span className="sr"> {meta.nets[a.network].n}</span></span> : null;
+  })}</span>;
+}
+
+export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { L } = useApp();
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); prev?.focus?.(); };
+  }, []);
+  return <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={"modal" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+      <div className="row" style={{ marginBottom: 10 }}><h2>{title}</h2><span className="sp" />
+        <button className="btn sm" onClick={onClose} aria-label={L("Κλείσιμο", "Close")}>✕</button></div>
+      {children}
+    </div>
+  </div>;
+}
+
+export function Field({ label, opt, children }: { label: string; opt?: string; children: ReactNode }) {
+  return <label className="f" style={{ display: "block" }}>{label}{opt && <span className="opt"> ({opt})</span>}
+    <div style={{ marginTop: 4, fontWeight: "normal" }}>{children}</div></label>;
+}
+
+export function Thumb({ a }: { a: any }) {
+  return a.has_thumb ? <img className="thumb" src={`/api/assets/${a.id}/thumb`} alt="" loading="lazy" />
+    : <span className="thumb" aria-hidden="true">{a.kind.toUpperCase()}</span>;
+}
+
+export const Empty = ({ children }: { children: ReactNode }) => <p className="muted" style={{ padding: "18px 0", margin: 0 }}>{children}</p>;
+
+const P = (d: string) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+export const ICON: Record<string, JSX.Element> = {
+  overview: P("M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
+  calendar: P("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"),
+  compose: P("M12 5v14M5 12h14"),
+  campaigns: P("M4 14V9l11-5v15L4 14zM15 9a3 3 0 0 1 0 6M7 15v4h3"),
+  approvals: P("M5 12l5 5L20 7"),
+  ideas: P("M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.800 1-2.500A6 6 0 0 0 12 3z"),
+  library: P("M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9.500h.010"),
+  admin: P("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"),
+  menu: P("M4 6h16M4 12h16M4 18h16"),
+};

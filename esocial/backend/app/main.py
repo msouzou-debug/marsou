@@ -47,6 +47,8 @@ if os.path.isdir(_dist):
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path.startswith("api/"):
+            return JSONResponse({"detail": "Not found"}, status_code=404)
         f = os.path.abspath(os.path.join(_dist, path))
         if path and f.startswith(os.path.abspath(_dist) + os.sep) and os.path.isfile(f):
             return FileResponse(f)
