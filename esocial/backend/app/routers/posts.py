@@ -88,6 +88,7 @@ def _apply(db: Session, post: Post, body: PostIn, user: User) -> tuple[bool, dic
 @router.get("")
 def list_posts(start: Optional[datetime] = None, end: Optional[datetime] = None, status: Optional[str] = None,
                network: Optional[str] = None, campaign_id: Optional[int] = None, mine: bool = False,
+               unit: Optional[str] = None, owner_id: Optional[int] = None,
                user: User = Depends(auth.require("post.view")), db: Session = Depends(get_db)):
     q = select(Post).order_by(Post.scheduled_at.is_(None), Post.scheduled_at, Post.id)
     if start:
@@ -100,12 +101,16 @@ def list_posts(start: Optional[datetime] = None, end: Optional[datetime] = None,
         q = q.where(Post.campaign_id == campaign_id)
     if mine:
         q = q.where(Post.owner_id == user.id)
+    if owner_id:
+        q = q.where(Post.owner_id == owner_id)
     g = auth.grant(user, "post.view")
     out = []
     for p in db.scalars(q).unique():
         if not (g.full or post_units(p) & g.units):
             continue
         if network and network not in {a.network for a in p.accounts}:
+            continue
+        if unit and unit not in post_units(p):
             continue
         out.append(post_out(db, p, user))
     return out

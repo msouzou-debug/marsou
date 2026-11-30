@@ -1,0 +1,67 @@
+"""Background service (brief section 6). Run it next to the web app:  python -m app.worker
+
+Every minute it converts newly uploaded files and sends the 24-hour reminder for posts that
+are due and still not approved (brief 4.3). Scheduled publishing and statistics sync join it in v2.
+"""
+import logging
+import time
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import audit, convert, mailer
+from .common import TZ
+from .config import settings
+from .db import SessionLocal, now
+from .models import Post, User, UserRole
+
+log = logging.getLogger("esocial.worker")
+
+
+def send_reminders(db: Session) -> int:
+    """One reminder per post version: to every approver who may approve it, with a copy to the owner."""
+    due = db.scalars(select(Post).where(Post.status == "review", Post.scheduled_at.is_not(None),
+                                        Post.scheduled_at <= now() + timedelta(hours=24))).unique().all()
+    sent = 0
+    for p in due:
+        if p.reminded_version == p.version:
+            continue
+        approvers = db.scalars(select(User).join(UserRole).where(UserRole.role == "approver", User.active,
+                                                                 User.id.not_in([p.owner_id, p.submitted_by or 0]))).unique().all()
+        when = p.scheduled_at.astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+        late = p.scheduled_at < now()
+        subject = (f"eSocial: η ανάρτηση #{p.id} δεν έχει εγκριθεί και η ώρα της πέρασε / post #{p.id} is past its time and not approved" if late
+                   else f"eSocial: η ανάρτηση #{p.id} βγαίνει σε λιγότερο από 24 ώρες και δεν έχει εγκριθεί / post #{p.id} is due within 24 hours and not approved")
+        body = f"{when}\n{p.owner.name}\n\n{p.text_el[:500]}\n\n{settings.public_url}/#/compose/{p.id}"
+        for u in approvers:
+            mailer.send(db, u.email, subject, body)
+        mailer.send(db, p.owner.email, subject, body)
+        p.reminded_version = p.version
+        audit.log(db, None, "post.reminder", "post", p.id, None, {"version": p.version, "approvers": len(approvers)}, actor="eSocial")
+        sent += 1
+    db.commit()
+    return sent
+
+
+def tick() -> None:
+    with SessionLocal() as db:
+        n = convert.run_pending(db)
+        r = send_reminders(db)
+        if n or r:
+            log.info("converted %s file(s), sent %s reminder(s)", n, r)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    log.info("worker started")
+    while True:
+        try:
+            tick()
+        except Exception:
+            log.exception("worker tick failed")  # e.g. database restart: try again next minute
+        time.sleep(60)
+
+
+if __name__ == "__main__":
+    main()

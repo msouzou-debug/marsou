@@ -78,6 +78,7 @@ class Post(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     submitted_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    reminded_version: Mapped[Optional[int]] = mapped_column(Integer)  # 24-hour reminder already sent for this version
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
 
@@ -174,6 +175,11 @@ class Asset(Base):
     has_people: Mapped[bool] = mapped_column(Boolean, default=False)
     captions: Mapped[bool] = mapped_column(Boolean, default=False)
     captions_key: Mapped[Optional[str]] = mapped_column(String(300))
+    # copy in the format the networks take (MP4 or JPG); the original file is always kept
+    rendition_key: Mapped[Optional[str]] = mapped_column(String(300))
+    rendition_mime: Mapped[Optional[str]] = mapped_column(String(120))
+    convert_status: Mapped[str] = mapped_column(String(10), default="none", server_default="none")  # none|pending|done|failed
+    convert_error: Mapped[Optional[str]] = mapped_column(Text)
     consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("consents.id"))
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)

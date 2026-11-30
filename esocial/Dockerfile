@@ -9,7 +9,7 @@ RUN npm run build
 # API + built front end in one image
 FROM python:3.13-slim
 WORKDIR /srv/backend
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-liberation && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-liberation ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./

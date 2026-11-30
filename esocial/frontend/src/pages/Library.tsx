@@ -109,6 +109,9 @@ export function Library() {
         <b>{B(a)}</b>
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
         <ConsentLine a={a} />
+        {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}
+        {a.convert_status === "failed" && <span className="neg small">{L("Η μετατροπή απέτυχε. Ανεβάστε το αρχείο ως MP4 ή JPG.", "Conversion failed. Upload the file as MP4 or JPG.")}</span>}
+        {a.has_rendition && <span className="small muted">{L("Μετατράπηκε σε ", "Converted to ")}{a.kind === "video" ? "MP4" : "JPG"} · <a href={`/api/assets/${a.id}/file?original=1`} download>{L("αρχικό αρχείο", "original file")}</a></span>}
         {!a.alt_el && <span className="neg small">{L("Λείπει η περιγραφή", "Description missing")}</span>}
         {a.kind === "video" && !a.captions && <span className="neg small">{L("Χωρίς υπότιτλους", "No captions")}</span>}
         {a.tags.length > 0 && <span className="small muted">{a.tags.map((t: string) => "#" + t).join(" ")}</span>}

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, rules
+from .. import audit, auth, convert, rules
 from ..common import asset_out, today
 from ..config import settings
 from ..db import get_db, now
@@ -119,7 +119,8 @@ def upload(
               size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
               alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people,
               captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
-              consent_id=consent.id if consent else None, uploaded_by=user.id)
+              consent_id=consent.id if consent else None, uploaded_by=user.id,
+              convert_status="pending" if convert.needed(file.filename or "", kind) or kind == "video" else "none")
     db.add(a)
     db.flush()
     db.refresh(a)
@@ -179,7 +180,7 @@ def delete(asset_id: int, user: User = Depends(auth.require("lib.delete")), db: 
             db.add(Approval(post_id=post.id, version=post.version, action="changes", actor="eSocial",
                             comment=f"Το αρχείο «{a.name_el}» διαγράφηκε από τη βιβλιοθήκη. / The file was deleted from the library."))
         affected.append(post.id)
-    for k in (a.storage_key, a.thumb_key, a.captions_key):
+    for k in (a.storage_key, a.thumb_key, a.captions_key, a.rendition_key):
         if k:
             store().delete(k)
     a.deleted_at = now()
@@ -195,8 +196,12 @@ def _send(key: str, mime: str, filename: str, inline: bool):
 
 
 @router.get("/{asset_id}/file")
-def get_file(asset_id: int, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+def get_file(asset_id: int, original: bool = False, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    """Serves the converted copy when there is one (browsers can't show HEIC or AVI); ?original=1 gives the file as uploaded."""
     a = _load(db, asset_id, user)
+    if a.rendition_key and not original:
+        ext = ".mp4" if a.kind == "video" else ".jpg"
+        return _send(a.rendition_key, a.rendition_mime or "application/octet-stream", a.filename.rsplit(".", 1)[0] + ext, True)
     return _send(a.storage_key, a.mime, a.filename, a.kind in ("image", "video", "pdf"))
 
 

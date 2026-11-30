@@ -26,4 +26,14 @@ services:
       db: { condition: service_healthy }
       minio: { condition: service_started }
     ports: ["8000:8000"]
+  worker:              # converts uploads and sends the 24-hour reminder
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://esocial:${POSTGRES_PASSWORD}@db/esocial
+      STORAGE: s3
+      S3_ENDPOINT: http://minio:9000
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      app: { condition: service_started }
 volumes: { pgdata: {}, miniodata: {} }

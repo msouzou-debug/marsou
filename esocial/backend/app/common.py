@@ -27,6 +27,7 @@ def asset_out(a: Asset) -> dict:
         "kind": a.kind, "size": a.size, "source": a.source, "tags": a.tags or [], "unit": a.unit_key,
         "alt_el": a.alt_el, "alt_en": a.alt_en, "has_people": a.has_people, "captions": a.captions,
         "uploaded_by": a.uploaded_by, "created_at": iso(a.created_at), "has_thumb": bool(a.thumb_key),
+        "convert_status": a.convert_status, "has_rendition": bool(a.rendition_key),
         "consent": None if not c else {"valid_from": c.valid_from.isoformat() if c.valid_from else None,
                                        "valid_to": c.valid_to.isoformat(), "scope": c.scope,
                                        "person_ref": c.person_ref, "form_filename": c.form_filename},

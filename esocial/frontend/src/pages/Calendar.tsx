@@ -9,27 +9,38 @@ const DOW: [string, string][] = [["Δευ", "Mon"], ["Τρί", "Tue"], ["Τετ"
 
 export function Calendar() {
   const { L, B, meta, err, can, toast } = useApp();
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const [month, setMonth] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; });   // any day inside the period shown
   const [posts, setPosts] = useState<any[]>([]);
   const [net, setNet] = useState(""); const [status, setStatus] = useState("");
+  const [unit, setUnit] = useState(""); const [camp, setCamp] = useState(""); const [mine, setMine] = useState(false);
+  const [view, setViewState] = useState<"month" | "week" | "list">(() => (localStorage.getItem("esocial.calview") as any) || "month");
+  const setView = (v: "month" | "week" | "list") => { setViewState(v); localStorage.setItem("esocial.calview", v); };
+  const [camps, setCamps] = useState<any[]>([]);
   const [over, setOver] = useState("");
+  useEffect(() => { if (can("camp.view")) api.get("/campaigns").then(setCamps).catch(() => { }); }, []);
 
   const days = useMemo(() => {
-    const first = new Date(month); first.setDate(1 - ((month.getDay() + 6) % 7));
-    return Array.from({ length: 42 }, (_, i) => { const d = new Date(first); d.setDate(first.getDate() + i); return d; });
-  }, [month]);
+    const first = view === "week" ? new Date(month) : new Date(month.getFullYear(), month.getMonth(), 1);
+    first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+    return Array.from({ length: view === "week" ? 7 : 42 }, (_, i) => { const d = new Date(first); d.setDate(first.getDate() + i); return d; });
+  }, [month, view]);
   const load = () => {
-    const end = new Date(days[41]); end.setDate(end.getDate() + 1);
+    const end = new Date(days[days.length - 1]); end.setDate(end.getDate() + 1);
     const q = new URLSearchParams({ start: days[0].toISOString(), end: end.toISOString() });
     if (net) q.set("network", net); if (status) q.set("status", status);
+    if (unit) q.set("unit", unit); if (camp) q.set("campaign_id", camp); if (mine) q.set("mine", "true");
     api.get("/posts?" + q).then(setPosts).catch(err);
   };
-  useEffect(load, [month, net, status]);
+  useEffect(load, [month, view, net, status, unit, camp, mine]);
 
   const byDay = useMemo(() => { const m: Record<string, any[]> = {}; posts.forEach(p => { if (p.scheduled_at) (m[ymd(new Date(p.scheduled_at))] ||= []).push(p); }); return m; }, [posts]);
   const hday = (d: Date) => meta.health_days.filter((h: any) => h.month === d.getMonth() + 1 && h.day === d.getDate());
   const today = ymd(new Date());
-  const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const shift = (n: number) => setMonth(view === "week" ? new Date(month.getFullYear(), month.getMonth(), month.getDate() + 7 * n) : new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const inPeriod = (d: Date) => view === "week" || d.getMonth() === month.getMonth();
+  const dm = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const heading = view === "week" ? `${dm(days[0])} – ${dm(days[6])}/${days[6].getFullYear()}` : `${L(...MONTHS[month.getMonth()])} ${month.getFullYear()}`;
+  const listed = posts.filter(p => p.scheduled_at && inPeriod(new Date(p.scheduled_at)));
 
   const drop = async (key: string, id: number) => {
     setOver("");
@@ -43,21 +54,38 @@ export function Calendar() {
 
   return <div className="stack">
     <div className="row">
-      <button className="btn" onClick={() => shift(-1)} aria-label={L("Προηγούμενος μήνας", "Previous month")}>‹</button>
-      <h2 style={{ minWidth: 170, textAlign: "center" }} aria-live="polite">{L(...MONTHS[month.getMonth()])} {month.getFullYear()}</h2>
-      <button className="btn" onClick={() => shift(1)} aria-label={L("Επόμενος μήνας", "Next month")}>›</button>
+      <button className="btn" onClick={() => shift(-1)} aria-label={view === "week" ? L("Προηγούμενη εβδομάδα", "Previous week") : L("Προηγούμενος μήνας", "Previous month")}>‹</button>
+      <h2 style={{ minWidth: 190, textAlign: "center" }} aria-live="polite">{heading}</h2>
+      <button className="btn" onClick={() => shift(1)} aria-label={view === "week" ? L("Επόμενη εβδομάδα", "Next week") : L("Επόμενος μήνας", "Next month")}>›</button>
+      <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setMonth(d); }}>{L("Σήμερα", "Today")}</button>
+      <div className="seg" role="group" aria-label={L("Προβολή", "View")}>
+        {([["month", L("Μήνας", "Month")], ["week", L("Εβδομάδα", "Week")], ["list", L("Λίστα", "List")]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
       <span className="sp" />
-      <select value={net} onChange={e => setNet(e.target.value)} aria-label={L("Δίκτυο", "Network")}>
-        <option value="">{L("Όλα τα δίκτυα", "All networks")}</option>{Object.entries(meta.nets).map(([k, n]: any) => <option key={k} value={k}>{n.n}</option>)}</select>
-      <select value={status} onChange={e => setStatus(e.target.value)} aria-label={L("Κατάσταση", "Status")}>
-        <option value="">{L("Όλες οι καταστάσεις", "All statuses")}</option>{meta.statuses.filter((s: string) => s !== "scheduled" && s !== "failed").map((s: string) => <option key={s} value={s}>{L(...STATUS[s])}</option>)}</select>
       {can("post.edit") && <a className="btn p" href="#/compose">+ {L("Νέα ανάρτηση", "New post")}</a>}
     </div>
+    <div className="row">
+      <select value={net} onChange={e => setNet(e.target.value)} aria-label={L("Δίκτυο", "Network")}>
+        <option value="">{L("Όλα τα δίκτυα", "All networks")}</option>{Object.entries(meta.nets).map(([k, n]: any) => <option key={k} value={k}>{n.n}</option>)}</select>
+      <select value={unit} onChange={e => setUnit(e.target.value)} aria-label={L("Νοσοκομείο", "Hospital")}>
+        <option value="">{L("Όλα τα νοσοκομεία", "All hospitals")}</option>{meta.units.filter((u: any) => meta.accounts.some((a: any) => a.unit === u.key)).map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select>
+      {camps.length > 0 && <select value={camp} onChange={e => setCamp(e.target.value)} aria-label={L("Εκστρατεία", "Campaign")}>
+        <option value="">{L("Όλες οι εκστρατείες", "All campaigns")}</option>{camps.map(c => <option key={c.id} value={c.id}>{B(c)}</option>)}</select>}
+      <select value={status} onChange={e => setStatus(e.target.value)} aria-label={L("Κατάσταση", "Status")}>
+        <option value="">{L("Όλες οι καταστάσεις", "All statuses")}</option>{meta.statuses.filter((s: string) => s !== "scheduled" && s !== "failed").map((s: string) => <option key={s} value={s}>{L(...STATUS[s])}</option>)}</select>
+      <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο οι δικές μου", "Only mine")}</span></label>
+    </div>
 
-    <div className="cal">
+    {view === "list" && <div className="card"><div className="list">
+      {listed.length === 0 && <Empty>{L("Καμία ανάρτηση αυτόν τον μήνα.", "No posts this month.")}</Empty>}
+      {listed.map(p => <a key={p.id} className="item" href={`#/compose/${p.id}`}>
+        <div className="when" style={{ width: 96 }}>{dm(new Date(p.scheduled_at))}<br />{fmtTime(p.scheduled_at)}</div>
+        <div className="body"><div className="clamp">{p.text_el}</div><div className="row" style={{ marginTop: 6 }}><Nets ids={p.accounts} /><Pill s={p.status} /><span className="small muted">{p.owner.name}</span></div></div></a>)}
+    </div></div>}
+
+    {view !== "list" && <div className={"cal" + (view === "week" ? " week" : "")}>
       {DOW.map(d => <div key={d[1]} className="dow">{L(...d)}</div>)}
       {days.map(d => {
-        const k = ymd(d), out = d.getMonth() !== month.getMonth();
+        const k = ymd(d), out = !inPeriod(d);
         return <div key={k} className={"day" + (out ? " out" : "") + (k === today ? " today" : "") + (over === k ? " over" : "")}
           onDragOver={e => { e.preventDefault(); setOver(k); }} onDragLeave={() => setOver("")}
           onDrop={e => { e.preventDefault(); drop(k, Number(e.dataTransfer.getData("text/plain"))); }}>
@@ -67,18 +95,18 @@ export function Calendar() {
             onDragStart={e => e.dataTransfer.setData("text/plain", String(p.id))} onClick={() => go(`compose/${p.id}`)}>{label(p)}</button>)}
         </div>;
       })}
-    </div>
+    </div>}
 
-    <div className="agenda card">
-      {days.filter(d => d.getMonth() === month.getMonth() && (byDay[ymd(d)] || hday(d).length)).map(d => <div key={ymd(d)} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+    {view !== "list" && <div className="agenda card">
+      {days.filter(d => inPeriod(d) && (byDay[ymd(d)] || hday(d).length)).map(d => <div key={ymd(d)} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
         <b>{L(...DOW[(d.getDay() + 6) % 7])} {d.getDate()}/{d.getMonth() + 1}</b>
         {hday(d).map((h: any) => <div key={h.id} className="hd" style={{ color: "var(--green-ink)", fontWeight: "bold", fontSize: 14 }}>{B(h)}</div>)}
         {(byDay[ymd(d)] || []).map(p => <a key={p.id} className="item" href={`#/compose/${p.id}`}>
           <div className="when" style={{ width: 52 }}>{fmtTime(p.scheduled_at)}</div>
           <div className="body"><div className="clamp">{p.text_el}</div><div className="row" style={{ marginTop: 6 }}><Nets ids={p.accounts} /><Pill s={p.status} /></div></div></a>)}
       </div>)}
-      {!days.some(d => d.getMonth() === month.getMonth() && byDay[ymd(d)]) && <Empty>{L("Καμία ανάρτηση αυτόν τον μήνα.", "No posts this month.")}</Empty>}
-    </div>
+      {!days.some(d => inPeriod(d) && byDay[ymd(d)]) && <Empty>{L("Καμία ανάρτηση σε αυτή την περίοδο.", "No posts in this period.")}</Empty>}
+    </div>}
     <p className="muted small" style={{ margin: 0 }}>{L("Σύρετε μια ανάρτηση σε άλλη ημέρα για να αλλάξετε ημερομηνία, ή ανοίξτε την και αλλάξτε την εκεί. Μια εγκεκριμένη ανάρτηση που μετακινείται επιστρέφει για έγκριση. Οι ημέρες υγείας φαίνονται με πράσινο.",
       "Drag a post to another day to change its date, or open it and change the date there. An approved post that moves goes back for approval. Health awareness days are in green.")}</p>
   </div>;

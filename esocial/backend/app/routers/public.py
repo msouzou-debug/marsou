@@ -106,7 +106,7 @@ def asset(token: str, asset_id: int, s: str = "", db: Session = Depends(get_db))
     a = next((a for a in post_assets(db, db.get(Post, r.post_id)) if a.id == asset_id), None)
     if not a or a.deleted_at:
         raise HTTPException(404)
-    return StreamingResponse(store().stream(a.storage_key), media_type=a.mime,
+    return StreamingResponse(store().stream(a.rendition_key or a.storage_key), media_type=(a.rendition_mime if a.rendition_key else a.mime),
                              headers={"Content-Disposition": "inline", "X-Content-Type-Options": "nosniff"})
 
 

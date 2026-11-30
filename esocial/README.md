@@ -25,6 +25,9 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 | Statistics from network CSV files (preview, then save; re-loading replaces) | Done, tested |
 | Reports in Excel, PDF, PowerPoint and HTML, for statistics and for a campaign, Greek or English | Done, tested |
 | Network accounts and hospitals administration | Done, tested |
+| Video and HEIC conversion (original kept), video thumbnails | Done, tested |
+| 24-hour reminder for posts due and not approved (background worker) | Done, tested |
+| Calendar month, week and list views; filters by network, hospital, campaign, status, own posts | Done |
 | Installable on phones (manifest, icons, service worker, offline shell) | Done, tested on emulated Android and iPhone screens |
 | Entra ID sign-in | Written, **not tested** (no tenant access from the build environment) |
 | Claude Gateway assistant | Written behind config, **not tested**; a stub answers until the URL is set |
@@ -60,8 +63,8 @@ so it has to be checked on the QA server with real devices.
 
 ## Not built yet
 
-Scheduled report e-mails and share links, OneDrive/SharePoint/Canva file sources, video and HEIC conversion,
-Teams notices, the 24-hour reminder job, post templates, short links. Phase 2 and 3 items are out of scope.
+Scheduled report e-mails and share links, OneDrive/SharePoint/Canva file sources, Teams notices, post templates,
+short links, brand kit per hospital. Phase 2 and 3 items are out of scope.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -84,6 +87,7 @@ pip install -r requirements.txt
 alembic upgrade head            # SQLite file by default; set DATABASE_URL for PostgreSQL
 python -m app.seed              # reference data + the prototype's sample users and posts
 uvicorn app.main:app --port 8000
+python -m app.worker            # second terminal: conversions and the 24-hour reminder
 ```
 
 ```bash

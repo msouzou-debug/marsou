@@ -118,6 +118,8 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
 .cal .hd{font-size:12px;color:var(--green-ink);font-weight:bold}
 .ev{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--blue-deep);border-radius:5px;background:var(--white);padding:3px 6px;font-size:13px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ev.review{border-left-color:#C28A00} .ev.changes{border-left-color:var(--neg)} .ev.approved{border-left-color:var(--green-ink)} .ev.draft{border-left-color:#8A96A3}
+.cal.week .day{min-height:340px}
+.cal.week .ev{white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
 .agenda{display:none}
 
 /* library */
