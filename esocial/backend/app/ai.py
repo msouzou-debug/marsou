@@ -22,6 +22,8 @@ PROMPTS = {
     "translate": "Translate this post to {target}. Keep the meaning and the tone:\n\n{text}",
     "shorten": "Shorten this post to at most {limit} characters, same language:\n\n{text}",
     "hashtags": "Suggest up to 5 hashtags (Greek and English mixed is fine) for this post, on one line:\n\n{text}",
+    "summary": ("Rewrite these report findings as one short paragraph in {lang} for senior management. "
+                "Keep every figure exactly as given and add nothing:\n\n{text}"),
     "check": ("Check this post before approval. List, one per line and in {lang}, any medical claim, personal "
               "or health data, tone problem, or wording that does not fit a public health provider. "
               "If there is nothing, answer exactly OK.\n\n{text}"),
@@ -37,6 +39,8 @@ def _stub(action: str, text: str, **kw) -> str:
     if action == "shorten":
         lim = int(kw.get("limit", 280))
         return text if len(text) <= lim else text[: lim - 1].rsplit(" ", 1)[0] + "…"
+    if action == "summary":
+        return text
     if action == "hashtags":
         return "#ΟΚΥπΥ #Υγεία #SHSO"
     if action == "check":

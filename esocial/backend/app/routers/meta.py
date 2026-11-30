@@ -26,7 +26,8 @@ def meta(user: User = Depends(auth.current_user), db: Session = Depends(get_db))
         "nets": rules.NETS, "formats": rules.FORMATS, "compat": rules.COMPAT, "best": rules.BEST, "statuses": rules.STATUSES,
         "perms": rules.PERMS, "rkeys": rules.RKEYS, "rnames": rules.RNAMES,
         "units": [{"key": u.key, "name_el": u.name_el, "name_en": u.name_en} for u in db.scalars(select(Unit).order_by(Unit.key))],
-        "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, "unit": a.unit_key}
+        "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, "unit": a.unit_key,
+                      "url": a.url, "active": a.active, "status": a.status}
                      for a in db.scalars(select(Account).order_by(Account.id))],
         "health_days": [{"id": h.id, "month": h.month, "day": h.day, "name_el": h.name_el, "name_en": h.name_en}
                         for h in db.scalars(select(HealthDay).order_by(HealthDay.month, HealthDay.day))],
@@ -186,6 +187,60 @@ def delete_health_day(hid: int, user: User = Depends(auth.require("admin.setting
         raise HTTPException(404)
     audit.log(db, user, "healthday.delete", "health_day", h.id, {"name_el": h.name_el, "month": h.month, "day": h.day}, None)
     db.delete(h)
+
+
+class AccountIn(BaseModel):
+    network: str
+    name_el: str = Field(min_length=1, max_length=120)
+    name_en: str = Field("", max_length=120)
+    unit: str
+    url: str = Field("", max_length=300, pattern=r"^(https://\S+)?$")
+    active: bool = True
+    status: str = Field("manual", pattern="^(manual|unconfirmed)$")
+
+
+def _account_fill(db: Session, a: Account, body: AccountIn):
+    if body.network not in rules.NETS or not db.get(Unit, body.unit):
+        raise HTTPException(422, "Unknown network or hospital")
+    a.network, a.name_el, a.name_en, a.unit_key = body.network, body.name_el.strip(), body.name_en.strip() or None, body.unit
+    a.url, a.active, a.status = body.url or None, body.active, body.status
+
+
+@router.post("/admin/accounts", status_code=201)
+def add_account(body: AccountIn, user: User = Depends(auth.require("admin.accounts")), db: Session = Depends(get_db)):
+    a = Account()
+    _account_fill(db, a, body)
+    db.add(a)
+    db.flush()
+    audit.log(db, user, "account.create", "account", a.id, None, body.model_dump())
+    return {"id": a.id}
+
+
+@router.put("/admin/accounts/{aid}")
+def edit_account(aid: int, body: AccountIn, user: User = Depends(auth.require("admin.accounts")), db: Session = Depends(get_db)):
+    """Accounts are never deleted (posts and statistics point to them): switch them off instead."""
+    a = db.get(Account, aid)
+    if not a:
+        raise HTTPException(404, "Account not found")
+    before = {"network": a.network, "name_el": a.name_el, "unit": a.unit_key, "url": a.url, "active": a.active, "status": a.status}
+    _account_fill(db, a, body)
+    audit.log(db, user, "account.update", "account", a.id, before, body.model_dump())
+    return {"id": a.id}
+
+
+class UnitIn(BaseModel):
+    key: str = Field(pattern="^[a-z0-9]{2,20}$")
+    name_el: str = Field(min_length=2, max_length=120)
+    name_en: str = Field(min_length=2, max_length=120)
+
+
+@router.post("/admin/units", status_code=201)
+def add_unit(body: UnitIn, user: User = Depends(auth.require("admin.users")), db: Session = Depends(get_db)):
+    if db.get(Unit, body.key):
+        raise HTTPException(409, "This code is already in use")
+    db.add(Unit(key=body.key, name_el=body.name_el, name_en=body.name_en))
+    audit.log(db, user, "unit.create", "unit", body.key, None, body.model_dump())
+    return body.model_dump()
 
 
 @router.get("/dev/outbox")

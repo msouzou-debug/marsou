@@ -283,6 +283,6 @@ def test_meta_and_overview(login):
     ed = login(EDITOR)
     m = ed.get("/api/meta").json()
     assert m["me"]["perms"]["post.edit"]["full"] and m["me"]["perms"]["post.approve"] is None
-    assert len(m["accounts"]) == 10 and m["nets"]["x"]["lim"] == 280
+    assert len(m["accounts"]) >= 10 and m["nets"]["x"]["lim"] == 280
     o = ed.get("/api/overview").json()
     assert o["review_count"] >= 1 and any(a["kind"] == "consent" for a in o["attention"])

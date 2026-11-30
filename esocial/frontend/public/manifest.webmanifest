@@ -3,13 +3,20 @@
   "short_name": "eSocial",
   "description": "Διαχείριση μέσων κοινωνικής δικτύωσης ΟΚΥπΥ / SHSO social media management",
   "lang": "el",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#FFFFFF",
   "theme_color": "#1B75BB",
   "icons": [
-    { "src": "/logo/esocial_icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/logo/esocial_icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/logo/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/logo/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Νέα ανάρτηση", "url": "/#/compose", "icons": [{ "src": "/logo/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Εγκρίσεις", "url": "/#/approvals", "icons": [{ "src": "/logo/icon-192.png", "sizes": "192x192" }] }
   ]
 }

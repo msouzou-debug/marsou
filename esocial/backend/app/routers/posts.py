@@ -67,6 +67,8 @@ def _apply(db: Session, post: Post, body: PostIn, user: User) -> tuple[bool, dic
         accs = db.scalars(select(Account).where(Account.id.in_(body.accounts))).all()
         if len(accs) != len(set(body.accounts)):
             raise HTTPException(422, "Unknown account")
+        if any(not a.active for a in accs if a not in post.accounts):
+            raise HTTPException(422, "This account is switched off")
         if not edit.full and any(a.unit_key not in edit.units for a in accs):
             raise HTTPException(403, "You can only post to your own hospital's accounts")
         post.accounts = sorted(accs, key=lambda a: a.id)

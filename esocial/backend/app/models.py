@@ -46,6 +46,8 @@ class Account(Base):
     name_en: Mapped[Optional[str]] = mapped_column(String(120))
     unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"))
     status: Mapped[str] = mapped_column(String(20), default="manual")  # manual until connected in v2
+    url: Mapped[Optional[str]] = mapped_column(String(300))  # public address of the page or profile
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     token_enc: Mapped[Optional[str]] = mapped_column(Text)  # v2, stored encrypted
 
 
@@ -229,6 +231,26 @@ class Metric(Base):
     metric: Mapped[str] = mapped_column(String(20))  # reach|eng|clicks|followers
     value: Mapped[float] = mapped_column(Float)
     source: Mapped[str] = mapped_column(String(10), default="csv")
+    level: Mapped[str] = mapped_column(String(5), default="post", server_default="post")  # post | day
+    ext_id: Mapped[Optional[str]] = mapped_column(String(120))  # the network's own post id
+    label: Mapped[Optional[str]] = mapped_column(String(300))  # start of the post text, from the CSV
+    import_id: Mapped[Optional[int]] = mapped_column(ForeignKey("stat_imports.id", ondelete="CASCADE"))
+
+
+class StatImport(Base):
+    """One uploaded network CSV. Kept so a report can be traced back to its file."""
+
+    __tablename__ = "stat_imports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
+    filename: Mapped[str] = mapped_column(String(300))
+    level: Mapped[str] = mapped_column(String(5))
+    rows: Mapped[int] = mapped_column(Integer)
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+    totals: Mapped[dict] = mapped_column(JSON)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
 
 class Idea(Base):

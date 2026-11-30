@@ -26,7 +26,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
 
   const isNew = !arg || arg === "new";
   const editPerm = meta.me.perms["post.edit"];
-  const myAccounts = meta.accounts.filter((a: any) => editPerm && (editPerm.full || editPerm.units.includes(a.unit)));
+  const myAccounts = meta.accounts.filter((a: any) => a.active && editPerm && (editPerm.full || editPerm.units.includes(a.unit)));
   const ro = isNew ? !can("post.edit") : !post?.can.edit;
   const set = (patch: any) => { dirty.current = true; setD((x: any) => ({ ...x, ...patch })); };
 
@@ -160,7 +160,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         <div className="row">
           {post?.can.delete && <button className="btn d" onClick={del}>{L("Διαγραφή", "Delete")}</button>}
           <span className="sp" />
-          <button className="btn" disabled={busy} onClick={() => save(false)}>{["draft", "changes"].includes(d.status) ? L("Αποθήκευση προχείρου", "Save draft") : L("Αποθήκευση αλλαγών", "Save changes")}</button>
+          <button className="btn" disabled={busy} onClick={() => save(false)}>{["draft", "changes"].includes(d.status) ? L("Αποθήκευση ως πρόχειρο", "Save draft") : L("Αποθήκευση αλλαγών", "Save changes")}</button>
           {["draft", "changes"].includes(d.status) && <button className="btn p" disabled={busy || allBlockers.length > 0} onClick={() => save(true)}>{L("Υποβολή για έγκριση", "Submit for approval")}</button>}
           {post?.can.publish && <button className="btn g" onClick={published}>{L("Σήμανση ως δημοσιευμένη", "Mark as published")}</button>}
         </div>

@@ -54,6 +54,7 @@ export const ICON: Record<string, JSX.Element> = {
   approvals: P("M5 12l5 5L20 7"),
   ideas: P("M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.800 1-2.500A6 6 0 0 0 12 3z"),
   library: P("M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9.500h.010"),
+  stats: P("M4 20V10M10 20V4M16 20v-7M22 20H2"),
   admin: P("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"),
   menu: P("M4 6h16M4 12h16M4 18h16"),
 };

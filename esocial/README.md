@@ -22,17 +22,48 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 | Campaigns (target, budget, spend, cost per click, timeline), ideas | Done, tested |
 | Users, rights matrix, activity log export, health days | Done |
 | Bilingual UI (Greek default), phone layout at 375 px | Done |
+| Statistics from network CSV files (preview, then save; re-loading replaces) | Done, tested |
+| Reports in Excel, PDF, PowerPoint and HTML, for statistics and for a campaign, Greek or English | Done, tested |
+| Network accounts and hospitals administration | Done, tested |
+| Installable on phones (manifest, icons, service worker, offline shell) | Done, tested on emulated Android and iPhone screens |
 | Entra ID sign-in | Written, **not tested** (no tenant access from the build environment) |
 | Claude Gateway assistant | Written behind config, **not tested**; a stub answers until the URL is set |
 | MinIO storage | Written (S3 API), **not tested**; local-folder storage was used in testing |
 
+## Statistics and reports
+
+- **Import.** Statistics and reports → Import CSV. The reader matches column names (English and Greek) instead of
+  positions, shows what it read and which columns it ignored, and only then saves. It was written against the
+  documented shape of Meta Business Suite exports; **it has not been tried on a real SHSO export file yet**.
+  Meta writes dates month-first; when a file is ambiguous the user is asked.
+- **Excel.** Every total and ratio is a formula. Blue = typed figures, black = formulas, green = links to another
+  sheet. No XLOOKUP/LET/FILTER/UNIQUE/IFS. The Summary sheet has a check cell (weekly reach minus account reach = 0).
+  The tests recalculate the file with LibreOffice and compare it with the CSV totals.
+- **PDF.** Landscape A4, selectable text. Uses Arial where installed, otherwise Liberation Sans (same metrics,
+  has Greek). The Docker image installs `fonts-liberation`.
+- **PowerPoint.** Editable native chart and tables, 16:9.
+- **Reach** is the sum of each post's reach, so one person can be counted more than once. The reports say so.
+
+## SHSO accounts and hospitals
+
+Web search on 30/11/2026 confirmed four official accounts: Facebook `facebook.com/shsocy`, Instagram `@okypy.cy`,
+LinkedIn `linkedin.com/company/shsocy`, Threads `@okypy.cy`. No official X, YouTube or TikTok account was found, and
+shso.org.cy could not be opened from the build environment, so those and the per-hospital pages are loaded as
+"needs confirming". The administrator confirms, edits or switches them off under Administration → Network accounts.
+Units now cover the nine hospitals, the Ambulance Service and the Health Centres.
+
+## Phones
+
+Install from Safari (Share → Add to Home Screen) or Chrome (menu → Install app). Tested with Chromium emulating a
+Pixel 7 and an iPhone 13 screen. **Not tested on a real iPhone or in Safari's engine**, and installation needs HTTPS,
+so it has to be checked on the QA server with real devices.
+
 ## Not built yet
 
-Statistics from CSV, report exports (PDF/HTML/Excel/PowerPoint), scheduled e-mails and share links,
-OneDrive/SharePoint/Canva file sources, video and HEIC conversion, Teams notices, the 24-hour reminder job,
-post templates, short links, service worker for offline use. Phase 2 and 3 items are out of scope.
+Scheduled report e-mails and share links, OneDrive/SharePoint/Canva file sources, video and HEIC conversion,
+Teams notices, the 24-hour reminder job, post templates, short links. Phase 2 and 3 items are out of scope.
 
-## Decisions taken during the build (please confirm)
+## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
 1. **Approved, then "Mark as published".** v1 has no network connections, so an approved post stays
    *Approved* until a person posts it by hand and records it. The prototype showed *Scheduled*.

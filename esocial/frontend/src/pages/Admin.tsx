@@ -49,13 +49,13 @@ function Audit() {
   useEffect(() => { const t = setTimeout(() => api.get(`/admin/audit?q=${encodeURIComponent(q)}`).then(setRows).catch(err), 250); return () => clearTimeout(t); }, [q]);
   return <><div className="row" style={{ marginBottom: 12 }}>
     <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε χρήστη ή ενέργεια", "Search user or action")} aria-label={L("Αναζήτηση", "Search")} style={{ flex: "1 1 200px" }} />
-    <a className="btn" href="/api/admin/audit.csv">{L("Εξαγωγή CSV", "Export CSV")}</a></div>
+    <a className="btn" href="/api/admin/audit.csv" download>{L("Κατεβάστε το αρχείο (CSV)", "Download the file (CSV)")}</a></div>
     <table className="t resp"><thead><tr><th>{L("Πότε", "When")}</th><th>{L("Ποιος", "Who")}</th><th>{L("Ενέργεια", "Action")}</th><th>{L("Αντικείμενο", "Item")}</th><th>{L("Λεπτομέρειες", "Details")}</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.id}><td data-l={L("Πότε", "When")} style={{ whiteSpace: "nowrap" }}>{fmtDT(r.at)}</td><td data-l={L("Ποιος", "Who")}>{r.actor}</td><td data-l={L("Ενέργεια", "Action")}>{r.action}</td>
         <td data-l={L("Αντικείμενο", "Item")}>{r.entity}{r.entity_id ? " #" + r.entity_id : ""}</td>
         <td data-l={L("Λεπτομέρειες", "Details")} className="small muted" style={{ wordBreak: "break-word", maxWidth: 380 }}>{r.after ? JSON.stringify(r.after).slice(0, 160) : ""}</td></tr>)}</tbody></table>
     {rows.length === 0 && <Empty>{L("Καμία εγγραφή.", "No entries.")}</Empty>}
-    <p className="small muted">{L("Το αρχείο ενεργειών δεν αλλάζει και δεν διαγράφεται. Φαίνονται οι 200 πιο πρόσφατες εγγραφές· το CSV τις έχει όλες.", "The activity log can't be changed or deleted. The latest 200 entries are shown; the CSV has them all.")}</p></>;
+    <p className="small muted">{L("Το ημερολόγιο ελέγχου δεν αλλάζει και δεν διαγράφεται. Φαίνονται οι 200 πιο πρόσφατες εγγραφές· το CSV τις έχει όλες.", "The activity log can't be changed or deleted. The latest 200 entries are shown; the CSV has them all.")}</p></>;
 }
 
 function HealthDays() {
@@ -72,13 +72,54 @@ function HealthDays() {
       <button className="btn p">{L("Προσθήκη", "Add")}</button></form></>;
 }
 
+function Accounts() {
+  const { L, B, meta, err, toast, reloadMeta, can } = useApp();
+  const [edit, setEdit] = useState<any>(null);
+  const [unit, setUnit] = useState({ key: "", name_el: "", name_en: "" });
+  const blank = { id: null, network: "fb", name_el: "", name_en: "", unit: "central", url: "", active: true, status: "manual" };
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = { network: edit.network, name_el: edit.name_el, name_en: edit.name_en === edit.name_el ? "" : edit.name_en || "", unit: edit.unit, url: edit.url || "", active: edit.active, status: edit.status === "unconfirmed" ? "unconfirmed" : "manual" };
+    try { edit.id ? await api.put(`/admin/accounts/${edit.id}`, body) : await api.post("/admin/accounts", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); reloadMeta(); } catch (x) { err(x); }
+  };
+  const addUnit = async (e: FormEvent) => { e.preventDefault(); try { await api.post("/admin/units", unit); setUnit({ key: "", name_el: "", name_en: "" }); reloadMeta(); } catch (x) { err(x); } };
+  return <>
+    <div className="row" style={{ marginBottom: 12 }}><span className="sp" /><button className="btn p" onClick={() => setEdit(blank)}>+ {L("Νέος λογαριασμός", "New account")}</button></div>
+    <table className="t resp"><thead><tr><th>{L("Δίκτυο", "Network")}</th><th>{L("Όνομα", "Name")}</th><th>{L("Νοσοκομείο", "Hospital")}</th><th>{L("Διεύθυνση", "Address")}</th><th>{L("Κατάσταση", "Status")}</th><th /></tr></thead>
+      <tbody>{meta.accounts.map((a: any) => <tr key={a.id}><td data-l={L("Δίκτυο", "Network")}>{meta.nets[a.network].n}</td><td data-l={L("Όνομα", "Name")}>{B(a)}</td>
+        <td data-l={L("Νοσοκομείο", "Hospital")}>{B(meta.units.find((u: any) => u.key === a.unit))}</td>
+        <td data-l={L("Διεύθυνση", "Address")} style={{ wordBreak: "break-all" }}>{a.url ? <a href={a.url} target="_blank" rel="noreferrer noopener">{a.url.replace(/^https:\/\/(www\.)?/, "")}</a> : "—"}</td>
+        <td data-l={L("Κατάσταση", "Status")}>{!a.active ? <span className="pill draft">{L("Ανενεργός", "Switched off")}</span> : a.status === "unconfirmed" ? <span className="pill review">{L("Χρειάζεται επιβεβαίωση", "Needs confirming")}</span> : <span className="pill approved">{L("Ενεργός", "Active")}</span>}</td>
+        <td><button className="btn sm" onClick={() => setEdit({ ...a })}>{L("Αλλαγή", "Edit")}</button></td></tr>)}</tbody></table>
+    <p className="small muted">{L("«Χρειάζεται επιβεβαίωση»: ο λογαριασμός προέρχεται από τον αρχικό κατάλογο και δεν έχει επιβεβαιωθεί ότι υπάρχει. Ένας λογαριασμός δεν διαγράφεται, γιατί τον χρησιμοποιούν αναρτήσεις και στατιστικά· απενεργοποιείται.",
+      "“Needs confirming”: the account comes from the starting list and has not been confirmed to exist. An account is never deleted, because posts and statistics use it; it is switched off.")}</p>
+    {can("admin.users") && <><h3 style={{ marginTop: 18 }}>{L("Νοσοκομεία και μονάδες", "Hospitals and units")}</h3>
+      <p className="small">{meta.units.map((u: any) => `${B(u)} (${u.key})`).join(" · ")}</p>
+      <form className="row" style={{ alignItems: "flex-end" }} onSubmit={addUnit}>
+        <Field label={L("Κωδικός", "Code")} opt={L("λατινικά πεζά", "lower-case Latin")}><input type="text" value={unit.key} onChange={e => setUnit({ ...unit, key: e.target.value })} required pattern="[a-z0-9]{2,20}" style={{ width: 120 }} /></Field>
+        <Field label={L("Όνομα", "Name")}><input type="text" value={unit.name_el} onChange={e => setUnit({ ...unit, name_el: e.target.value })} required /></Field>
+        <Field label={L("Όνομα στα αγγλικά", "Name in English")}><input type="text" value={unit.name_en} onChange={e => setUnit({ ...unit, name_en: e.target.value })} required /></Field>
+        <button className="btn">{L("Προσθήκη", "Add")}</button></form></>}
+    {edit && <Modal title={edit.id ? B(edit) : L("Νέος λογαριασμός", "New account")} onClose={() => setEdit(null)}><form onSubmit={save}>
+      <Field label={L("Δίκτυο", "Network")}><select className="w" value={edit.network} onChange={e => setEdit({ ...edit, network: e.target.value })}>{Object.entries(meta.nets).map(([k, n]: any) => <option key={k} value={k}>{n.n}</option>)}</select></Field>
+      <Field label={L("Όνομα σελίδας ή λογαριασμού", "Page or account name")}><input className="w" type="text" value={edit.name_el} onChange={e => setEdit({ ...edit, name_el: e.target.value })} required /></Field>
+      <Field label={L("Όνομα στα αγγλικά", "Name in English")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={edit.name_en || ""} onChange={e => setEdit({ ...edit, name_en: e.target.value })} /></Field>
+      <Field label={L("Νοσοκομείο", "Hospital")}><select className="w" value={edit.unit} onChange={e => setEdit({ ...edit, unit: e.target.value })}>{meta.units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
+      <Field label={L("Διεύθυνση της σελίδας", "Address of the page")} opt="https://"><input className="w" type="text" inputMode="url" value={edit.url || ""} onChange={e => setEdit({ ...edit, url: e.target.value })} pattern="https://\S+" /></Field>
+      <label className="check"><input type="checkbox" checked={edit.status !== "unconfirmed"} onChange={e => setEdit({ ...edit, status: e.target.checked ? "manual" : "unconfirmed" })} /><span>{L("Επιβεβαιώθηκε ότι είναι επίσημος λογαριασμός του ΟΚΥπΥ", "Confirmed as an official SHSO account")}</span></label>
+      <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /><span>{L("Ενεργός: μπορεί να επιλεγεί σε αναρτήσεις", "Active: can be chosen for posts")}</span></label>
+      <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
+    </form></Modal>}
+  </>;
+}
+
 export function Admin() {
   const { L, can } = useApp();
-  const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
-    ["audit", L("Αρχείο ενεργειών", "Activity log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
+  const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["accounts", L("Λογαριασμοί δικτύων", "Network accounts"), can("admin.accounts")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
+    ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
   const [tab, setTab] = useState(tabs[0][0]);
   return <section className="card">
     <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "users" && <Users />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
   </section>;
 }

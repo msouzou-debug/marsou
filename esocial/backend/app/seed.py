@@ -18,12 +18,23 @@ from .models import (Account, Approval, Asset, Campaign, CampaignBudget, Consent
                      Metric, Post, PostAsset, PostVersion, Unit, User, UserRole)
 from .storage import new_key, store
 
-UNITS = [("central", "Κεντρικά", "Head office"), ("lca", "ΓΝ Λάρνακας", "Larnaca GH"),
-         ("lim", "ΓΝ Λεμεσού", "Limassol GH"), ("nic", "ΓΝ Λευκωσίας", "Nicosia GH")]
-ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central"), ("ig", "@okypy.cy", None, "central"), ("li", "SHSO – ΟΚΥπΥ", None, "central"),
-            ("x", "@okypy_cy", None, "central"), ("yt", "ΟΚΥπΥ TV", "SHSO TV", "central"), ("tt", "@okypy", None, "central"),
-            ("fb", "ΓΝ Λάρνακας", "Larnaca General Hospital", "lca"), ("fb", "ΓΝ Λεμεσού", "Limassol General Hospital", "lim"),
-            ("gbp", "ΓΝ Λευκωσίας", "Nicosia General Hospital", "nic"), ("th", "@okypy.cy", None, "central")]
+# The nine SHSO hospitals, the ambulance service and primary care. A contributor's Entra group
+# is ESOCIAL-CONTRIB-<KEY>, e.g. ESOCIAL-CONTRIB-LCA.
+UNITS = [("central", "Κεντρικά", "Head office"), ("nic", "ΓΝ Λευκωσίας", "Nicosia GH"), ("mak", "Μακάρειο Νοσοκομείο", "Makarios Hospital"),
+         ("lim", "ΓΝ Λεμεσού", "Limassol GH"), ("lca", "ΓΝ Λάρνακας", "Larnaca GH"), ("pafos", "ΓΝ Πάφου", "Paphos GH"),
+         ("fam", "ΓΝ Αμμοχώστου", "Famagusta GH"), ("tro", "Νοσοκομείο Τροόδους", "Troodos Hospital"),
+         ("pol", "Νοσοκομείο Πόλεως Χρυσοχούς", "Polis Chrysochous Hospital"), ("ath", "Νοσοκομείο Αθαλάσσας", "Athalassa Hospital"),
+         ("amb", "Υπηρεσία Ασθενοφόρων", "Ambulance Service"), ("pfy", "Κέντρα Υγείας", "Health Centres")]
+# (network, name_el, name_en, unit, url, status). The first four addresses were found online on 30/11/2026.
+# "unconfirmed" = taken from the prototype's sample list; Marketing to confirm or switch off.
+ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/shsocy/", "manual"),
+            ("ig", "@okypy.cy", None, "central", "https://www.instagram.com/okypy.cy/", "manual"),
+            ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/shsocy", "manual"),
+            ("x", "@okypy_cy", None, "central", None, "unconfirmed"), ("yt", "ΟΚΥπΥ TV", "SHSO TV", "central", None, "unconfirmed"),
+            ("tt", "@okypy", None, "central", None, "unconfirmed"),
+            ("fb", "ΓΝ Λάρνακας", "Larnaca General Hospital", "lca", None, "unconfirmed"), ("fb", "ΓΝ Λεμεσού", "Limassol General Hospital", "lim", None, "unconfirmed"),
+            ("gbp", "ΓΝ Λευκωσίας", "Nicosia General Hospital", "nic", None, "unconfirmed"),
+            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual")]
 HEALTH_DAYS = [(2, 4, "Παγκόσμια Ημέρα κατά του Καρκίνου", "World Cancer Day"), (4, 7, "Παγκόσμια Ημέρα Υγείας", "World Health Day"),
                (5, 12, "Διεθνής Ημέρα Νοσηλευτών", "International Nurses Day"), (5, 31, "Παγκόσμια Ημέρα κατά του Καπνίσματος", "World No Tobacco Day"),
                (6, 14, "Παγκόσμια Ημέρα Εθελοντή Αιμοδότη", "World Blood Donor Day"), (9, 29, "Παγκόσμια Ημέρα Καρδιάς", "World Heart Day"),
@@ -41,14 +52,16 @@ USERS = [("Ελένη Χαραλάμπους", "e.charalambous@shso.org.cy", [("
 
 
 def reference(db):
-    if db.scalar(select(Unit.key).limit(1)):
-        return False
-    db.add_all(Unit(key=k, name_el=el, name_en=en) for k, el, en in UNITS)
+    """Safe to run again: adds what is missing, changes nothing that exists."""
+    have = set(db.scalars(select(Unit.key)))
+    db.add_all(Unit(key=k, name_el=el, name_en=en) for k, el, en in UNITS if k not in have)
     db.flush()
-    db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u) for n, el, en, u in ACCOUNTS)
-    db.add_all(HealthDay(month=m, day=d, name_el=el, name_en=en) for m, d, el, en in HEALTH_DAYS)
+    fresh = not db.scalar(select(Account.id).limit(1))
+    if fresh:
+        db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st in ACCOUNTS)
+        db.add_all(HealthDay(month=m, day=d, name_el=el, name_en=en) for m, d, el, en in HEALTH_DAYS)
     db.flush()
-    return True
+    return fresh or len(have) < len(UNITS)
 
 
 def _png(c1, c2):
@@ -160,7 +173,7 @@ def sample(db):
     for p, vals in ((p1, {"fb": (48200, 2310, 640), "ig": (31100, 2900, 410), "li": (9800, 310, 120)}), (p8, {"fb": (22700, 640, 210)})):
         for net, (reach, eng, clicks) in vals.items():
             for m, v in (("reach", reach), ("eng", eng), ("clicks", clicks)):
-                db.add(Metric(post_id=p.id, network=net, date=p.scheduled_at.date(), metric=m, value=v, source="sample"))
+                db.add(Metric(post_id=p.id, account_id=next(a.id for a in p.accounts if a.network == net), level="post", label=p.text_el[:300], network=net, date=p.scheduled_at.date(), metric=m, value=v, source="sample"))
 
     ideas = [("Σειρά «Γνωρίστε την ομάδα» για κάθε νοσοκομείο", "Σύντομα βίντεο 30 δευτερολέπτων με προσωπικό (χρειάζεται συγκατάθεση).", "", ["ig", "tt", "fb"], ed, [ed, ap, lca]),
              ("Ερωτήσεις και απαντήσεις για το ΓεΣΥ", "Οι πιο συχνές ερωτήσεις από τα εισερχόμενα, μία την εβδομάδα.", "", ["fb", "x", "th"], ed, [ap, lca]),

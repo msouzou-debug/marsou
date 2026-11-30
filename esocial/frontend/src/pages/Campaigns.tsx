@@ -3,6 +3,7 @@ import { api } from "../api";
 import { go } from "../app";
 import { eur, fmtDay, fmtDT, num, pct, useApp } from "../ctx";
 import { Empty, Field, Nets, Pill } from "../ui";
+import { ExportButtons } from "./Stats";
 
 const CST: Record<string, [string, string]> = { planned: ["Σχεδιάζεται", "Planned"], active: ["Σε εξέλιξη", "Active"], done: ["Ολοκληρώθηκε", "Completed"] };
 const KPI: Record<string, [string, string]> = { reach: ["Χρήστες που είδαν", "People reached"], eng: ["Αλληλεπιδράσεις", "Engagements"], clicks: ["Κλικ σε συνδέσμους", "Link clicks"] };
@@ -36,7 +37,7 @@ function Edit({ c, onDone }: { c: any; onDone: (id: number) => void }) {
     <Field label={L("Σκοπός", "Goal")}><textarea value={f.goal_el} onChange={set("goal_el")} style={{ minHeight: 60 }} /></Field>
     <Field label="Hashtags"><input className="w" type="text" value={f.hashtags} onChange={set("hashtags")} /></Field>
     <div className="f" style={{ fontWeight: "bold", margin: "12px 0 6px" }}>{L("Λογαριασμοί", "Accounts")}</div>
-    <div className="chips">{meta.accounts.map((a: any) => <label key={a.id} className="chip"><input type="checkbox" checked={f.accounts.includes(a.id)}
+    <div className="chips">{meta.accounts.filter((a: any) => a.active || f.accounts.includes(a.id)).map((a: any) => <label key={a.id} className="chip"><input type="checkbox" checked={f.accounts.includes(a.id)}
       onChange={e => setF({ ...f, accounts: e.target.checked ? [...f.accounts, a.id] : f.accounts.filter((x: number) => x !== a.id) })} /><span className="net" aria-hidden="true">{meta.nets[a.network].s}</span>{meta.nets[a.network].n}: {B(a)}</label>)}</div>
     <div className="f" style={{ fontWeight: "bold", margin: "16px 0 6px" }}>{L("Προϋπολογισμός προώθησης ανά δίκτυο (η δαπάνη καταχωρίζεται με το χέρι)", "Paid promotion budget per network (spend is entered by hand)")}</div>
     {f.budgets.map((b: any, i: number) => <div key={b.network} className="row" style={{ marginBottom: 8, alignItems: "flex-end" }}>
@@ -61,6 +62,7 @@ function Detail({ id, edit }: { id: string; edit: boolean }) {
   return <div className="stack">
     <div className="row"><a className="btn sm" href="#/campaigns">‹ {L("Όλες οι εκστρατείες", "All campaigns")}</a><h2>{B(c)}</h2><span className="pill draft">{L(...CST[c.status])}</span><span className="sp" />
       {can("post.edit") && <a className="btn p" href={`#/compose/new/${c.id}`}>+ {L("Νέα ανάρτηση", "New post")}</a>}{can("camp.edit") && <a className="btn" href={`#/campaigns/${c.id}/edit`}>{L("Αλλαγή", "Edit")}</a>}</div>
+    <ExportButtons query={`scope=campaign&campaign_id=${c.id}`} />
     <p style={{ margin: 0 }}>{B(c, "goal")} <span className="muted">{fmtDay(c.start)} – {fmtDay(c.end)}, {c.owner.name}</span></p>
     <div className="grid g4">
       <div className="card kpi"><div className="l">{L(...KPI[c.kpi])}</div><div className="v">{num(r.kpiVal)}</div><div className="small muted">{L("στόχος ", "target ")}{num(c.target)} ({pct(r.kpiPct)})</div><Bar v={r.kpiPct} cls="gn" label={L("Πρόοδος προς τον στόχο", "Progress to target")} /></div>
@@ -72,7 +74,7 @@ function Detail({ id, edit }: { id: string; edit: boolean }) {
       <table className="t resp" style={{ marginTop: 10 }}><thead><tr><th>{L("Δίκτυο", "Network")}</th><th className="num">{L("Αναρτήσεις", "Posts")}</th><th className="num">{L("Είδαν", "Reach")}</th><th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Κλικ", "Clicks")}</th><th className="num">{L("Προϋπολογισμός", "Budget")}</th><th className="num">{L("Δαπάνη", "Spent")}</th></tr></thead>
         <tbody>{r.nets.map((n: string) => { const s = c.stats[n] || [0, 0, 0, 0], p = c.paid[n] || [0, 0, 0]; return <tr key={n}><td data-l={L("Δίκτυο", "Network")}>{meta.nets[n].n}</td><td className="num" data-l={L("Αναρτήσεις", "Posts")}>{num(s[0])}</td><td className="num" data-l={L("Είδαν", "Reach")}>{num(s[1])}</td>
           <td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(s[2])}</td><td className="num" data-l={L("Κλικ", "Clicks")}>{num(s[3])}</td><td className="num" data-l={L("Προϋπολογισμός", "Budget")}>{eur(p[0])}</td><td className="num" data-l={L("Δαπάνη", "Spent")}>{eur(p[1])}</td></tr>; })}</tbody></table>
-      <p className="small muted" style={{ marginBottom: 0 }}>{L("Τα αποτελέσματα ανά ανάρτηση έρχονται από τα αρχεία CSV των δικτύων (επόμενο βήμα της v1).", "Results per post come from the networks' CSV exports (next v1 step).")}</p></section>
+      <p className="small muted" style={{ marginBottom: 0 }}>{L("Τα αποτελέσματα ανά ανάρτηση έρχονται από τα αρχεία CSV των δικτύων, στην οθόνη «Στατιστικά και αναφορές».", "Results per post come from the networks' CSV files, loaded on the Statistics and reports screen.")}</p></section>
     <section className="card"><h2>{L("Αναρτήσεις", "Posts")} ({r.planned})</h2><div className="list">
       {c.posts.length === 0 && <Empty>{L("Η εκστρατεία δεν έχει αναρτήσεις ακόμη.", "This campaign has no posts yet.")}</Empty>}
       {c.posts.map((p: any) => <a key={p.id} className="item" href={`#/compose/${p.id}`}><div className="when" style={{ width: 130 }}>{fmtDT(p.scheduled_at)}</div>

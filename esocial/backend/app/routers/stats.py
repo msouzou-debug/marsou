@@ -1,0 +1,171 @@
+"""Statistics from the networks' CSV exports, and report downloads (brief 4.7)."""
+from datetime import date, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from .. import audit, auth, csvimport, reports
+from ..common import TZ, iso, today
+from ..db import get_db
+from ..models import Account, Campaign, Metric, Post, StatImport, User
+
+router = APIRouter(prefix="/api/stats", tags=["stats"])
+SUMS = ("reach", "impressions", "eng", "clicks")
+
+
+def _accounts(db: Session, user: User) -> list[Account]:
+    g = auth.grant(user, "stats.view")
+    return [a for a in db.scalars(select(Account).order_by(Account.id)) if g.full or a.unit_key in g.units]
+
+
+def stats_data(db: Session, user: User, start: date, end: date, account_id: Optional[int] = None) -> dict:
+    """Totals per account for [start, end], the same period before it, weekly series and top posts.
+
+    Per account and metric, post-level rows are used when the period has any; otherwise day-level
+    rows. The two are never added together, so nothing is counted twice.
+    """
+    accounts = [a for a in _accounts(db, user) if not account_id or a.id == account_id]
+    if account_id and not accounts:
+        raise HTTPException(404, "Account not found")
+    ids = [a.id for a in accounts]
+    span = (end - start).days + 1
+    p_start, p_end = start - timedelta(days=span), start - timedelta(days=1)
+    rows = db.scalars(select(Metric).where(Metric.account_id.in_(ids), Metric.date >= p_start, Metric.date <= end)).all() if ids else []
+
+    def totals(lo: date, hi: date):
+        per = {i: {m: 0.0 for m in SUMS} | {"posts": 0, "followers": None} for i in ids}
+        for i in ids:
+            mine = [r for r in rows if r.account_id == i and lo <= r.date <= hi]
+            for m in SUMS:
+                post_rows = [r for r in mine if r.metric == m and r.level == "post"]
+                per[i][m] = sum(r.value for r in (post_rows or [r for r in mine if r.metric == m and r.level == "day"]))
+            per[i]["posts"] = len({(r.ext_id or r.label or r.id, r.date) for r in mine if r.level == "post"})
+            f = sorted((r for r in mine if r.metric == "followers"), key=lambda r: r.date)
+            per[i]["followers"] = f[-1].value if f else None
+        return per
+
+    cur, prev = totals(start, end), totals(p_start, p_end)
+    add = lambda per: {m: sum(v[m] for v in per.values()) for m in SUMS} | {  # noqa: E731
+        "posts": sum(v["posts"] for v in per.values()), "followers": sum(v["followers"] or 0 for v in per.values())}
+    # weekly series, weeks start on Monday
+    first = start - timedelta(days=start.weekday())
+    weeks = [first + timedelta(days=7 * i) for i in range(((end - first).days // 7) + 1)]
+    series = {w: {m: 0.0 for m in SUMS} for w in weeks}
+    for i in ids:
+        for m in SUMS:
+            mine = [r for r in rows if r.account_id == i and r.metric == m and start <= r.date <= end]
+            for r in ([x for x in mine if x.level == "post"] or [x for x in mine if x.level == "day"]):
+                series[r.date - timedelta(days=r.date.weekday())][m] += r.value
+    posts: dict = {}
+    for r in rows:
+        if r.level == "post" and start <= r.date <= end:
+            p = posts.setdefault((r.account_id, r.ext_id or r.label or r.id, r.date),
+                                 {"account_id": r.account_id, "date": r.date.isoformat(), "label": r.label or "", "post_id": r.post_id, "reach": 0, "impressions": 0, "eng": 0, "clicks": 0})
+            if r.metric in SUMS:
+                p[r.metric] += r.value
+    top = sorted(posts.values(), key=lambda p: -p["eng"])[:10]
+    return {
+        "start": start.isoformat(), "end": end.isoformat(), "prev_start": p_start.isoformat(), "prev_end": p_end.isoformat(),
+        "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, **cur[a.id]} for a in accounts],
+        "totals": add(cur), "prev": add(prev),
+        "weeks": [{"week": w.isoformat(), **series[w]} for w in weeks], "top": top,
+        "has_data": any(start <= r.date <= end for r in rows),
+    }
+
+
+def _period(start: Optional[date], end: Optional[date]) -> tuple[date, date]:
+    end = end or today()
+    start = start or end - timedelta(days=27)
+    if start > end or (end - start).days > 731:
+        raise HTTPException(422, "Choose a period of up to two years, with the start before the end")
+    return start, end
+
+
+@router.get("")
+def get_stats(start: Optional[date] = None, end: Optional[date] = None, account_id: Optional[int] = None,
+              user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
+    return stats_data(db, user, *_period(start, end), account_id)
+
+
+@router.get("/imports")
+def imports(user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
+    ids = {a.id for a in _accounts(db, user)}
+    rows = db.scalars(select(StatImport).order_by(StatImport.id.desc()).limit(50)).all()
+    return [{"id": r.id, "account_id": r.account_id, "filename": r.filename, "level": r.level, "rows": r.rows,
+             "date_from": r.date_from.isoformat(), "date_to": r.date_to.isoformat(), "totals": r.totals, "at": iso(r.created_at)}
+            for r in rows if r.account_id in ids]
+
+
+@router.post("/import")
+def import_csv(file: UploadFile = File(...), account_id: int = Form(...), date_format: str = Form("auto"), commit: bool = Form(False),
+               user: User = Depends(auth.require("stats.import")), db: Session = Depends(get_db)):
+    """commit=false returns a preview (period, totals, columns used); commit=true stores it.
+    Loading the same account, level and dates again replaces the earlier figures."""
+    acc = db.get(Account, account_id)
+    if not acc:
+        raise HTTPException(422, "Unknown account")
+    if date_format not in ("auto", "dmy", "mdy"):
+        raise HTTPException(422, "Unknown date format")
+    raw = file.file.read(20_000_001)
+    if len(raw) > 20_000_000:
+        raise HTTPException(413, "The CSV is over 20 MB")
+    try:
+        p = csvimport.parse(raw, date_format)
+    except csvimport.CsvError as e:
+        raise HTTPException(422, str(e))
+    preview = {"level": p["level"], "rows": len(p["rows"]), "date_from": p["date_from"].isoformat(), "date_to": p["date_to"].isoformat(),
+               "totals": p["totals"], "used": p["used"], "ignored": p["ignored"], "skipped": p["skipped"], "date_format": p["date_format"],
+               "committed": False, "linked": 0}
+    if not commit:
+        return preview
+    db.execute(delete(Metric).where(Metric.account_id == acc.id, Metric.source == "csv", Metric.level == p["level"],
+                                    Metric.date >= p["date_from"], Metric.date <= p["date_to"]))
+    imp = StatImport(account_id=acc.id, filename=(file.filename or "file.csv")[:300], level=p["level"], rows=len(p["rows"]),
+                     date_from=p["date_from"], date_to=p["date_to"], totals=p["totals"], user_id=user.id)
+    db.add(imp)
+    db.flush()
+    # link a CSV row to an eSocial post when exactly one published post went to this account that day
+    by_day: dict = {}
+    if p["level"] == "post":
+        for post in db.scalars(select(Post).where(Post.status == "published", Post.scheduled_at.is_not(None))).unique():
+            if acc.id in [a.id for a in post.accounts]:
+                by_day.setdefault(post.scheduled_at.astimezone(TZ).date(), []).append(post.id)
+    linked = 0
+    for r in p["rows"]:
+        cand = by_day.get(r["date"], [])
+        pid = cand[0] if len(cand) == 1 else None
+        linked += 1 if pid else 0
+        for m, v in r["metrics"].items():
+            db.add(Metric(account_id=acc.id, post_id=pid, network=acc.network, date=r["date"], metric=m, value=v, source="csv",
+                          level=p["level"], ext_id=r["ext_id"], label=r["label"], import_id=imp.id))
+    audit.log(db, user, "stats.import", "account", acc.id, None, {"file": imp.filename, "rows": imp.rows, "level": imp.level,
+                                                                 "from": preview["date_from"], "to": preview["date_to"], "totals": p["totals"]})
+    return preview | {"committed": True, "linked": linked}
+
+
+MIME = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "pdf": "application/pdf",
+        "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation", "html": "text/html; charset=utf-8"}
+
+
+@router.get("/export")
+def export(format: str, scope: str = "stats", start: Optional[date] = None, end: Optional[date] = None, account_id: Optional[int] = None,
+           campaign_id: Optional[int] = None, lang: str = "el", user: User = Depends(auth.require("stats.export")), db: Session = Depends(get_db)):
+    if format not in MIME or lang not in ("el", "en") or scope not in ("stats", "campaign"):
+        raise HTTPException(422, "Unknown format, language or scope")
+    if scope == "campaign":
+        from .campaigns import _visible, camp_out
+        c = db.get(Campaign, campaign_id or 0)
+        if not c or not _visible(user, c):
+            raise HTTPException(404, "Campaign not found")
+        model = reports.campaign_model(camp_out(db, c), {a.id: a for a in db.scalars(select(Account))}, lang, today())
+        name = f"eSocial_campaign_{c.id}_{today().isoformat()}"
+    else:
+        s, e = _period(start, end)
+        model = reports.stats_model(stats_data(db, user, s, e, account_id), lang, today())
+        name = f"eSocial_statistics_{s.isoformat()}_{e.isoformat()}"
+    data = reports.RENDER[format](model)
+    audit.log(db, user, "report.export", scope, campaign_id if scope == "campaign" else account_id, None, {"format": format, "lang": lang})
+    return Response(data, media_type=MIME[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})

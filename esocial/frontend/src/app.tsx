@@ -11,6 +11,7 @@ import { Campaigns } from "./pages/Campaigns";
 import { Ideas } from "./pages/Ideas";
 import { Admin } from "./pages/Admin";
 import { Review } from "./pages/Review";
+import { Stats } from "./pages/Stats";
 
 const parse = () => { const [view = "overview", arg, arg2] = location.hash.replace(/^#\/?/, "").split("/"); return { view: view || "overview", arg, arg2 }; };
 export const go = (path: string) => { location.hash = "#/" + path; };
@@ -91,12 +92,13 @@ export function App() {
     ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view")],
     ["ideas", L("Ιδέες", "Ideas"), "ideas", true],
     ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
+    ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view")],
     ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit")],
   ];
   const nav = NAV.filter(n => n[3]);
   const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
-  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, admin: Admin }[route.view] as any || Overview;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, admin: Admin }[route.view] as any || Overview;
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">
@@ -108,9 +110,11 @@ export function App() {
             {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}</a>)}
         </nav>
         <details className="later"><summary>{L("Έρχονται αργότερα", "Coming later")}</summary>
-          <ul><li>{L("Στατιστικά και αναφορές (επόμενο βήμα της v1)", "Statistics and reports (next v1 step)")}</li>
-            <li>{L("Εισερχόμενα, σελίδα συνδέσμων (φάση 2)", "Inbox, link page (phase 2)")}</li>
+          <ul><li>{L("Εισερχόμενα, σελίδα συνδέσμων (φάση 2)", "Inbox, link page (phase 2)")}</li>
             <li>{L("Παρακολούθηση αναφορών (φάση 3)", "Social listening (phase 3)")}</li></ul></details>
+        <details className="later"><summary>{L("Εγκατάσταση στο κινητό", "Install on your phone")}</summary>
+          <ul><li>{L("iPhone: ανοίξτε το eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».", "iPhone: open eSocial in Safari, tap Share, then “Add to Home Screen”.")}</li>
+            <li>{L("Android: ανοίξτε το στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».", "Android: open it in Chrome, tap the three-dot menu, then “Install app”.")}</li></ul></details>
         <div className="foot"><img src="/okypy_logo_full.png" alt="ΟΚΥπΥ / SHSO" />
           <div>{meta.me.name}</div>
           <div>{meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ")}</div>

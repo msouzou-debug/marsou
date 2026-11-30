@@ -8,7 +8,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:15px/1.45 var(--font);color:var(--text);background:var(--bg);-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;font:15px/1.45 var(--font);color:var(--text);background:var(--bg);-webkit-text-size-adjust:100%}
 h1,h2,h3{color:var(--blue-ink);margin:0}
 h1{font-size:22px} h2{font-size:17px} h3{font-size:15px}
 a{color:var(--blue-ink)}
@@ -20,8 +20,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stack{display:flex;flex-direction:column;gap:14px}
 
 /* layout */
-.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
-.side{background:var(--white);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh;min-height:100dvh}
+.side{background:var(--white);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto}
 .side .brand{padding:18px 18px 14px;border-bottom:1px solid var(--line)}
 .side .brand img{height:38px;display:block}
 .nav{padding:10px 8px;display:flex;flex-direction:column;gap:2px}
@@ -52,10 +52,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.g{background:var(--green-ink);border-color:var(--green-ink);color:#fff;font-weight:bold}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
-.seg{display:inline-flex;border:1px solid #B9C4CF;border-radius:8px;overflow:hidden}
+.seg{flex:none;display:inline-flex;border:1px solid #B9C4CF;border-radius:8px;overflow:hidden}
 .seg button{border:0;background:var(--white);padding:8px 12px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--blue-deep);color:#fff;font-weight:bold}
 label.f{display:block;font-weight:bold;margin:12px 0 4px;font-size:14px}
+label.f{max-width:100%;min-width:0}
+label.f select,label.f input{max-width:100%}
+select{text-overflow:ellipsis}
 label.f .opt{font-weight:normal;color:var(--muted)}
 input[type=text],input[type=email],input[type=date],input[type=datetime-local],input[type=number],input[type=search],select,textarea{
   border:1px solid #9AA7B4;border-radius:8px;padding:8px 10px;background:var(--white);min-height:40px;max-width:100%}
@@ -166,7 +169,8 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
   .tabbar a[aria-current=page]{color:var(--blue-ink);font-weight:bold}
   .tabbar svg{width:22px;height:22px}
   .tabbar .count{position:absolute;top:4px;left:54%;background:var(--neg);color:#fff;border-radius:9px;font-size:12px;padding:0 6px;font-weight:bold}
-  .modal{padding:16px}
+  .btn.sm{min-height:40px;padding:6px 12px;font-size:15px}
+  .modal{padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   .scrim{align-items:flex-end;padding:0}
   .modal,.modal.wide{width:100%;border-radius:14px 14px 0 0;max-height:94vh}
   .sticky-actions{bottom:calc(56px + env(safe-area-inset-bottom))}
