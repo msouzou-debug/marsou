@@ -1,0 +1,289 @@
+"""Data model, from the build brief section 8 (v1 entities only)."""
+from datetime import date, datetime
+from typing import Optional
+
+from sqlalchemy import JSON, BigInteger, Boolean, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base, UTCDateTime, now
+
+
+class Unit(Base):
+    __tablename__ = "units"
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name_el: Mapped[str] = mapped_column(String(120))
+    name_en: Mapped[str] = mapped_column(String(120))
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entra_oid: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    lang: Mapped[str] = mapped_column(String(2), default="el")
+    last_login: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    roles: Mapped[list["UserRole"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class UserRole(Base):
+    __tablename__ = "user_roles"
+    __table_args__ = (UniqueConstraint("user_id", "role", "unit_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(20))
+    unit_key: Mapped[Optional[str]] = mapped_column(ForeignKey("units.key"))  # only for contributors
+    granted_by: Mapped[Optional[str]] = mapped_column(String(200))
+    granted_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    network: Mapped[str] = mapped_column(String(10))
+    name_el: Mapped[str] = mapped_column(String(120))
+    name_en: Mapped[Optional[str]] = mapped_column(String(120))
+    unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"))
+    status: Mapped[str] = mapped_column(String(20), default="manual")  # manual until connected in v2
+    token_enc: Mapped[Optional[str]] = mapped_column(Text)  # v2, stored encrypted
+
+
+class PostAccount(Base):
+    __tablename__ = "post_accounts"
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+
+
+class PostAsset(Base):
+    __tablename__ = "post_assets"
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[Optional[int]] = mapped_column(ForeignKey("campaigns.id"))
+    text_el: Mapped[str] = mapped_column(Text, default="")
+    text_en: Mapped[str] = mapped_column(Text, default="")
+    formats: Mapped[dict] = mapped_column(JSON, default=dict)  # {network: format}
+    checks: Mapped[dict] = mapped_column(JSON, default=dict)  # {pd, cl, un}: the three mandatory checks
+    sensitive: Mapped[bool] = mapped_column(Boolean, default=False)  # medical claim / patient / sensitive topic
+    scheduled_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    submitted_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
+
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id], lazy="joined")
+    accounts: Mapped[list[Account]] = relationship(secondary="post_accounts", lazy="selectin", order_by=Account.id)
+    asset_links: Mapped[list[PostAsset]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by=PostAsset.position
+    )
+
+
+class PostVersion(Base):
+    """Snapshot of each submitted version, so the approver can see what changed."""
+
+    __tablename__ = "post_versions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class PostComment(Base):
+    __tablename__ = "post_comments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    user: Mapped[User] = relationship(lazy="joined")
+
+
+class Approval(Base):
+    """One row per workflow step: who, when, which version (brief 4.3). Never updated."""
+
+    __tablename__ = "approvals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    stage: Mapped[int] = mapped_column(Integer, default=1)
+    action: Mapped[str] = mapped_column(String(20))  # submit|approve|changes|reject|moved|extsent|extok|extchanges|published
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    actor: Mapped[str] = mapped_column(String(200))  # display name, or the external reviewer
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class ExternalReview(Base):
+    __tablename__ = "external_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    email: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(120))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    otp_hash: Mapped[Optional[str]] = mapped_column(String(64))
+    otp_expires: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    otp_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    decision: Mapped[Optional[str]] = mapped_column(String(20))
+    comment: Mapped[str] = mapped_column(Text, default="")
+    decided_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    person_ref: Mapped[str] = mapped_column(String(200), default="")  # a reference, never health data
+    form_key: Mapped[Optional[str]] = mapped_column(String(300))
+    form_filename: Mapped[Optional[str]] = mapped_column(String(300))
+    scope: Mapped[str] = mapped_column(String(300), default="")
+    valid_from: Mapped[Optional[date]] = mapped_column(Date)
+    valid_to: Mapped[date] = mapped_column(Date)
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name_el: Mapped[str] = mapped_column(String(300))
+    name_en: Mapped[str] = mapped_column(String(300), default="")
+    storage_key: Mapped[str] = mapped_column(String(300))
+    thumb_key: Mapped[Optional[str]] = mapped_column(String(300))
+    filename: Mapped[str] = mapped_column(String(300))
+    mime: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    kind: Mapped[str] = mapped_column(String(10))  # image|video|pdf|doc
+    size: Mapped[int] = mapped_column(BigInteger().with_variant(Integer(), "sqlite"))
+    source: Mapped[str] = mapped_column(String(20), default="pc")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"))
+    alt_el: Mapped[str] = mapped_column(Text, default="")
+    alt_en: Mapped[str] = mapped_column(Text, default="")
+    has_people: Mapped[bool] = mapped_column(Boolean, default=False)
+    captions: Mapped[bool] = mapped_column(Boolean, default=False)
+    captions_key: Mapped[Optional[str]] = mapped_column(String(300))
+    consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("consents.id"))
+    uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    consent: Mapped[Optional[Consent]] = relationship(lazy="joined")
+
+
+class CampaignAccount(Base):
+    __tablename__ = "campaign_accounts"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+
+
+class Campaign(Base):
+    __tablename__ = "campaigns"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name_el: Mapped[str] = mapped_column(String(200))
+    name_en: Mapped[str] = mapped_column(String(200), default="")
+    goal_el: Mapped[str] = mapped_column(Text, default="")
+    goal_en: Mapped[str] = mapped_column(Text, default="")
+    start: Mapped[date] = mapped_column(Date)
+    end: Mapped[date] = mapped_column(Date)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(20), default="planned")  # planned|active|done
+    kpi: Mapped[str] = mapped_column(String(10), default="reach")  # reach|eng|clicks
+    target: Mapped[float] = mapped_column(Float, default=0)
+    hashtags: Mapped[str] = mapped_column(String(500), default="")
+    utm: Mapped[str] = mapped_column(String(100), default="")
+    owner: Mapped[User] = relationship(lazy="joined")
+    accounts: Mapped[list[Account]] = relationship(secondary="campaign_accounts", lazy="selectin", order_by=Account.id)
+    budgets: Mapped[list["CampaignBudget"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class CampaignBudget(Base):
+    __tablename__ = "campaign_budgets"
+    __table_args__ = (UniqueConstraint("campaign_id", "network"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"))
+    network: Mapped[str] = mapped_column(String(10))
+    budget: Mapped[float] = mapped_column(Float, default=0)
+    spent: Mapped[float] = mapped_column(Float, default=0)
+    paid_clicks: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(20), default="manual")
+
+
+class Metric(Base):
+    """Results per post and network. Filled by the CSV import (next build step) or the APIs (v2)."""
+
+    __tablename__ = "metrics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[Optional[int]] = mapped_column(ForeignKey("accounts.id"))
+    post_id: Mapped[Optional[int]] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    network: Mapped[str] = mapped_column(String(10))
+    date: Mapped[date] = mapped_column(Date)
+    metric: Mapped[str] = mapped_column(String(20))  # reach|eng|clicks|followers
+    value: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(10), default="csv")
+
+
+class Idea(Base):
+    __tablename__ = "ideas"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String(500), default="")
+    networks: Mapped[list] = mapped_column(JSON, default=list)
+    unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"), default="central")
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    converted_post_id: Mapped[Optional[int]] = mapped_column(ForeignKey("posts.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    author: Mapped[User] = relationship(lazy="joined")
+    votes: Mapped[list["IdeaVote"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class IdeaVote(Base):
+    __tablename__ = "idea_votes"
+    idea_id: Mapped[int] = mapped_column(ForeignKey("ideas.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class HealthDay(Base):
+    """Health awareness days shown in the calendar. Repeats every year on month/day."""
+
+    __tablename__ = "health_days"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    month: Mapped[int] = mapped_column(Integer)
+    day: Mapped[int] = mapped_column(Integer)
+    name_el: Mapped[str] = mapped_column(String(200))
+    name_en: Mapped[str] = mapped_column(String(200))
+
+
+class AuditLog(Base):
+    """Append-only. On PostgreSQL a trigger (see migration 0001) rejects UPDATE and DELETE."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, index=True)
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    actor: Mapped[str] = mapped_column(String(200))
+    action: Mapped[str] = mapped_column(String(60))
+    entity: Mapped[str] = mapped_column(String(40))
+    entity_id: Mapped[Optional[str]] = mapped_column(String(40))
+    before: Mapped[Optional[dict]] = mapped_column(JSON)
+    after: Mapped[Optional[dict]] = mapped_column(JSON)
+
+
+class EmailOutbox(Base):
+    __tablename__ = "email_outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    to: Mapped[str] = mapped_column(String(300))
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    error: Mapped[Optional[str]] = mapped_column(Text)

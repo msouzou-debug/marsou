@@ -1,0 +1,218 @@
+"""Media library with consent records (brief 4.4)."""
+import io
+from datetime import date
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import audit, auth, rules
+from ..common import asset_out, today
+from ..config import settings
+from ..db import get_db, now
+from ..models import Approval, Asset, Consent, Post, PostAsset, Unit, User
+from ..storage import new_key, store
+
+router = APIRouter(prefix="/api/assets", tags=["assets"])
+SOURCES = ("pc", "onedrive", "sharepoint", "gdrive", "dropbox", "canva")
+
+
+def _can_see(user: User, a: Asset) -> bool:
+    g = auth.grant(user, "lib.view")
+    return g.full or a.unit_key in g.units | {"central"}  # head-office files are shared with every hospital
+
+
+def _load(db: Session, asset_id: int, user: User) -> Asset:
+    a = db.get(Asset, asset_id)
+    if not a or a.deleted_at or not _can_see(user, a):
+        raise HTTPException(404, "File not found")
+    return a
+
+
+@router.get("")
+def list_assets(q: str = "", kind: str = "", unit: str = "", user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Asset).where(Asset.deleted_at.is_(None)).order_by(Asset.id.desc())).all()
+    ql = q.strip().lower()
+    out = []
+    for a in rows:
+        if not _can_see(user, a) or (kind and a.kind != kind) or (unit and a.unit_key != unit):
+            continue
+        if ql and ql not in " ".join([a.name_el, a.name_en, a.filename, a.alt_el, a.alt_en, *(a.tags or [])]).lower():
+            continue
+        o = asset_out(a)
+        o["can_edit"] = auth.grant(user, "lib.edit").allows((), a.uploaded_by == user.id)
+        out.append(o)
+    return out
+
+
+def _thumb(data: bytes) -> bytes | None:
+    try:
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(data))
+        im.thumbnail((640, 640))
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "JPEG", quality=80)
+        return buf.getvalue()
+    except Exception:
+        return None  # SVG, HEIC without a codec, damaged file: the library shows a file-type tile instead
+
+
+@router.post("", status_code=201)
+def upload(
+    file: UploadFile = File(...), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
+    alt_en: str = Form(""), unit: str = Form("central"), tags: str = Form(""), source: str = Form("pc"),
+    has_people: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
+    consent_valid_to: Optional[date] = Form(None), consent_valid_from: Optional[date] = Form(None),
+    consent_scope: str = Form(""), person_ref: str = Form(""),
+    captions: bool = Form(False), captions_file: Optional[UploadFile] = File(None),
+    user: User = Depends(auth.require("lib.upload")), db: Session = Depends(get_db),
+):
+    if not db.get(Unit, unit):
+        raise HTTPException(422, "Unknown hospital")
+    auth.check(user, "lib.upload", (unit,))
+    size = file.size or 0
+    if size == 0:
+        raise HTTPException(422, "The file is empty")
+    if size > settings.max_file_bytes:
+        raise HTTPException(413, "The file is over the 4 GB limit")
+    if source not in SOURCES:
+        raise HTTPException(422, "Unknown source")
+    if not name_el.strip() or not alt_el.strip():
+        raise HTTPException(422, "A title and a Greek description are required")
+    kind = rules.kind_of(file.filename or "", file.content_type or "")
+    consent = None
+    if has_people:
+        if not consent_form or not consent_form.filename or not consent_valid_to:
+            raise HTTPException(422, "People appear in this file: attach the signed consent form and its expiry date")
+        if consent_valid_to < today():
+            raise HTTPException(422, "The consent has already expired")
+        ckey = new_key(unit, consent_form.filename, "consents")
+        store().put(ckey, consent_form.file, consent_form.content_type or "")
+        consent = Consent(person_ref=person_ref, form_key=ckey, form_filename=consent_form.filename,
+                          scope=consent_scope, valid_from=consent_valid_from, valid_to=consent_valid_to)
+        db.add(consent)
+        db.flush()
+    cap_key = None
+    if kind == "video":
+        if captions_file and captions_file.filename:
+            if captions_file.filename.rsplit(".", 1)[-1].lower() not in ("srt", "vtt"):
+                raise HTTPException(422, "Captions must be a .srt or .vtt file")
+            cap_key = new_key(unit, captions_file.filename, "captions")
+            store().put(cap_key, captions_file.file, "text/plain")
+        elif not captions:
+            raise HTTPException(422, "A video needs captions: built in, or a .srt / .vtt file")
+    key = new_key(unit, file.filename or "file")
+    thumb_key = None
+    if kind == "image" and size <= 60_000_000:
+        t = _thumb(file.file.read())
+        file.file.seek(0)
+        if t:
+            thumb_key = key.rsplit(".", 1)[0] + "_thumb.jpg"
+            store().put(thumb_key, io.BytesIO(t), "image/jpeg")
+    store().put(key, file.file, file.content_type or "")
+    a = Asset(name_el=name_el.strip(), name_en=name_en.strip(), storage_key=key, thumb_key=thumb_key,
+              filename=file.filename or "file", mime=file.content_type or "application/octet-stream", kind=kind,
+              size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
+              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people,
+              captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
+              consent_id=consent.id if consent else None, uploaded_by=user.id)
+    db.add(a)
+    db.flush()
+    db.refresh(a)
+    audit.log(db, user, "asset.upload", "asset", a.id, None,
+              {"name": a.name_el, "file": a.filename, "size": size, "unit": unit, "has_people": has_people,
+               "consent_to": consent_valid_to.isoformat() if consent else None})
+    return asset_out(a)
+
+
+class AssetEdit(BaseModel):
+    name_el: Optional[str] = None
+    name_en: Optional[str] = None
+    alt_el: Optional[str] = None
+    alt_en: Optional[str] = None
+    tags: Optional[list[str]] = None
+    captions: Optional[bool] = None
+    consent_valid_to: Optional[date] = None
+    consent_scope: Optional[str] = None
+
+
+@router.put("/{asset_id}")
+def edit(asset_id: int, body: AssetEdit, user: User = Depends(auth.require("lib.edit")), db: Session = Depends(get_db)):
+    a = _load(db, asset_id, user)
+    auth.check(user, "lib.edit", (), a.uploaded_by == user.id)
+    before = asset_out(a)
+    for f in ("name_el", "name_en", "alt_el", "alt_en", "tags", "captions"):
+        v = getattr(body, f)
+        if v is not None:
+            setattr(a, f, v.strip() if isinstance(v, str) else v)
+    if not a.name_el or not a.alt_el:
+        raise HTTPException(422, "A title and a Greek description are required")
+    if a.consent and body.consent_valid_to:
+        a.consent.valid_to = body.consent_valid_to
+    if a.consent and body.consent_scope is not None:
+        a.consent.scope = body.consent_scope
+    db.flush()
+    after = asset_out(a)
+    audit.log(db, user, "asset.update", "asset", a.id, {k: before[k] for k in before if before[k] != after[k]},
+              {k: after[k] for k in after if before[k] != after[k]})
+    return after
+
+
+@router.delete("/{asset_id}", status_code=204)
+def delete(asset_id: int, user: User = Depends(auth.require("lib.delete")), db: Session = Depends(get_db)):
+    """Used when consent is withdrawn: the file itself is removed, the record stays for the log.
+    Unpublished posts that carry it lose it and go back to the editor."""
+    a = _load(db, asset_id, user)
+    affected = []
+    for link in db.scalars(select(PostAsset).where(PostAsset.asset_id == a.id)).all():
+        post = db.get(Post, link.post_id)
+        if post.status == "published":
+            continue
+        post.asset_links = [l for l in post.asset_links if l.asset_id != a.id]
+        if post.status in ("review", "approved", "scheduled"):
+            post.version += 1
+            post.status = "changes"
+            db.add(Approval(post_id=post.id, version=post.version, action="changes", actor="eSocial",
+                            comment=f"Το αρχείο «{a.name_el}» διαγράφηκε από τη βιβλιοθήκη. / The file was deleted from the library."))
+        affected.append(post.id)
+    for k in (a.storage_key, a.thumb_key, a.captions_key):
+        if k:
+            store().delete(k)
+    a.deleted_at = now()
+    audit.log(db, user, "asset.delete", "asset", a.id, {"name": a.name_el, "file": a.filename}, {"posts_affected": affected})
+
+
+def _send(key: str, mime: str, filename: str, inline: bool):
+    disp = "inline" if inline else "attachment"
+    safe = filename.encode("ascii", "ignore").decode().replace('"', "") or "file"
+    return StreamingResponse(store().stream(key), media_type=mime, headers={
+        "Content-Disposition": f'{disp}; filename="{safe}"', "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"})
+
+
+@router.get("/{asset_id}/file")
+def get_file(asset_id: int, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    a = _load(db, asset_id, user)
+    return _send(a.storage_key, a.mime, a.filename, a.kind in ("image", "video", "pdf"))
+
+
+@router.get("/{asset_id}/thumb")
+def get_thumb(asset_id: int, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    a = _load(db, asset_id, user)
+    if not a.thumb_key:
+        raise HTTPException(404)
+    return _send(a.thumb_key, "image/jpeg", "thumb.jpg", True)
+
+
+@router.get("/{asset_id}/consent-form")
+def get_consent_form(asset_id: int, user: User = Depends(auth.require("lib.edit")), db: Session = Depends(get_db)):
+    a = _load(db, asset_id, user)
+    auth.check(user, "lib.edit", (), a.uploaded_by == user.id)
+    if not a.consent or not a.consent.form_key:
+        raise HTTPException(404)
+    audit.log(db, user, "consent.view", "asset", a.id)
+    return _send(a.consent.form_key, "application/octet-stream", a.consent.form_filename or "consent", False)
