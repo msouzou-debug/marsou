@@ -21,7 +21,17 @@ def send(db: Session, to: str, subject: str, body: str, attachments: list[tuple[
     note = "".join(f"\n[συνημμένο / attachment: {n}]" for n, _, _ in attachments or [])
     row = EmailOutbox(to=to, subject=subject, body=body + note)
     db.add(row)
-    if not settings.smtp_host:
+    if settings.mail_mode == "graph":
+        try:
+            from . import graph
+
+            graph.send_mail(to, subject, body, attachments)
+            row.sent_at = now()
+        except Exception as e:
+            log.warning("graph mail to %s failed: %s", to, e)
+            row.error = str(e)[:500]
+        return
+    if settings.mail_mode != "smtp" or not settings.smtp_host:
         return
     try:
         msg = EmailMessage()

@@ -23,7 +23,7 @@ def database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
-        seed.reference(db)
+        seed.reference(db, samples=True)
         seed.sample(db)
         db.commit()
     yield

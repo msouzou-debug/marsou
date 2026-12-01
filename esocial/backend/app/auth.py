@@ -150,7 +150,8 @@ def entra_login(request: Request):
     request.session.update({"oidc_state": state, "oidc_nonce": nonce})
     q = httpx.QueryParams({"client_id": settings.entra_client_id, "response_type": "code",
                            "redirect_uri": settings.public_url + "/api/auth/callback", "response_mode": "query",
-                           "scope": "openid profile email", "state": state, "nonce": nonce})
+                           "scope": "openid profile email" + (" offline_access Files.Read.All" if settings.cloud_files else ""),
+                           "state": state, "nonce": nonce})
     return RedirectResponse(f"{_authority()}/oauth2/v2.0/authorize?{q}")
 
 
@@ -187,5 +188,9 @@ def entra_callback(request: Request, code: str = "", state: str = "", db: Sessio
         db.flush()
         audit.log(db, None, "roles.sync", "user", user.id, {"roles": before}, {"roles": roles}, actor="Entra ID")
     db.flush()
+    if settings.cloud_files:
+        from . import graph
+
+        graph.save_user_tokens(db, user, tok.json())
     _login(request, db, user)
     return RedirectResponse(settings.public_url + "/")

@@ -42,13 +42,32 @@ class Settings:
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.smtp_starttls = _bool("SMTP_STARTTLS")
         self.mail_from = os.getenv("MAIL_FROM", "esocial@shso.org.cy")
+        # MAIL_MODE: smtp | graph (Microsoft Graph sendMail as the Entra application, as eFinance does) | outbox (store only)
+        self.mail_mode = os.getenv("MAIL_MODE", "smtp" if self.smtp_host else "outbox")
+        # Graph mail: same setting names as eFinance. Without its own values it uses the sign-in registration.
+        self.graph_tenant = os.getenv("GRAPH_TENANT", "") or self.entra_tenant
+        self.graph_client = os.getenv("GRAPH_CLIENT", "") or self.entra_client_id
+        self.graph_secret = os.getenv("GRAPH_SECRET", "") or self.entra_client_secret
+        self.graph_send_from = os.getenv("GRAPH_SEND_FROM", "") or self.mail_from
+        # On the e-apps server Microsoft is reached directly; only the assistant goes through the proxy (as in eFinance).
+        self.ms_use_proxy = _bool("MS_USE_PROXY", "0")
+        self.ai_proxy = os.getenv("AI_PROXY", "")
+        # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
+        self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")
+        self.earchive_token = os.getenv("EARCHIVE_TOKEN", "")
+        self.earchive_category = os.getenv("EARCHIVE_CATEGORY", "")        # decided by the owner; from eArchive's fixed list
+        self.earchive_site = os.getenv("EARCHIVE_SITE", "")                # eArchive site code used in folder_hints
+        self.earchive_sender = os.getenv("EARCHIVE_SENDER", "Γραφείο Επικοινωνίας ΟΚΥπΥ")
+        # OneDrive / SharePoint file picker: needs Entra sign-in and the delegated permission Files.Read.All
+        self.cloud_files = _bool("CLOUD_FILES", "0") and self.auth_mode == "entra"
 
         # Teams: an incoming webhook address for the Marketing channel. Empty = no Teams notices.
         self.teams_webhook = os.getenv("TEAMS_WEBHOOK_URL", "")
 
         # writing assistant: without GATEWAY_URL a built-in stub answers
-        self.gateway_url = os.getenv("CLAUDE_GATEWAY_URL", "").rstrip("/")
         self.gateway_key = os.getenv("CLAUDE_GATEWAY_KEY", "")
+        # As eFinance: the Anthropic API is called directly (through HTTPS_PROXY). A gateway address replaces it if one exists.
+        self.gateway_url = (os.getenv("CLAUDE_GATEWAY_URL", "") or ("https://api.anthropic.com" if self.gateway_key else "")).rstrip("/")
         self.gateway_model = os.getenv("CLAUDE_GATEWAY_MODEL", "claude-sonnet-5-5")
 
         if self.env == "prod":

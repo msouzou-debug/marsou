@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.2.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.3.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.2", "01/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.3", "01/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -195,14 +195,14 @@ def greek():
     cover("Μέρος Α: Ελληνικά", "Εγχειρίδιο χρήσης eSocial",
           f"Για το Τμήμα Επικοινωνίας και Μάρκετινγκ, τους συνεργάτες των νοσοκομείων και τη Διοίκηση. Έκδοση {VERSION}, {DATE}. Περιγράφει την εφαρμογή όπως έχει κατασκευαστεί.")
     P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 11. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 12.")
-    NOTE("Τα ονόματα στις εικόνες είναι ρόλοι («Συντάκτης 1», «Υπεύθυνος έγκρισης») και τα στοιχεία είναι δείγματα. Δεν αντιστοιχούν σε πραγματικά πρόσωπα ή αποτελέσματα.")
+    NOTE("Τα ονόματα στις εικόνες είναι ρόλοι («Συντάκτης 1», «Υπεύθυνος έγκρισης») και τα στοιχεία είναι δείγματα. Δεν αντιστοιχούν σε πραγματικά πρόσωπα ή αποτελέσματα. Οι σελίδες νοσοκομείων που φαίνονται στις εικόνες είναι επίσης δείγματα: ο ΟΚΥπΥ έχει σήμερα επτά λογαριασμούς, όλους κεντρικούς (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Ποιος κάνει τι")
     P("Κάθε χρήστης έχει έναν ή περισσότερους ρόλους. Ο ρόλος ορίζει τι βλέπει και τι μπορεί να αλλάξει. Όποιος έχει δύο ρόλους έχει τα δικαιώματα και των δύο. Ο πλήρης πίνακας βρίσκεται στο Παράρτημα Α.")
     T(["Ρόλος", "Τι κάνει στην πράξη"], [
         ["Συντάκτης", "Γράφει αναρτήσεις, ανεβάζει αρχεία, οργανώνει εκστρατείες, εισάγει στατιστικά και κατεβάζει αναφορές."],
         ["Υπεύθυνος έγκρισης", "Ό,τι ο συντάκτης. Εγκρίνει, απορρίπτει ή ζητά αλλαγές, ποτέ όμως σε δική του ανάρτηση. Διαγράφει αρχεία από τη βιβλιοθήκη."],
-        ["Συνεργάτης νοσοκομείου", "Γράφει αναρτήσεις και ανεβάζει υλικό μόνο για το δικό του νοσοκομείο. Δεν βλέπει τις αναρτήσεις άλλων νοσοκομείων."],
+        ["Συνεργάτης νοσοκομείου", "Ανεβάζει υλικό για το δικό του νοσοκομείο. Αναρτήσεις γράφει μόνο για λογαριασμούς του νοσοκομείου του, και σήμερα δεν υπάρχουν τέτοιοι λογαριασμοί. Ο ρόλος δεν χρησιμοποιείται προς το παρόν."],
         ["Διαχειριστής", "Ορίζει χρήστες, λογαριασμούς δικτύων, πρότυπα αναρτήσεων και ημέρες υγείας. Βλέπει το ημερολόγιο ελέγχου. Δεν εγκρίνει αναρτήσεις, εκτός αν είναι και υπεύθυνος έγκρισης."],
         ["Χειριστής εισερχομένων", "Θα απαντά σε σχόλια και μηνύματα όταν λειτουργήσουν τα εισερχόμενα (Φάση 2). Σήμερα βλέπει ημερολόγιο, εκστρατείες και στατιστικά."],
         ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."]], [4.0, 12.5])
@@ -254,6 +254,7 @@ def greek():
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη»."])
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
+    P("Όταν ενεργοποιηθεί η σύνδεση με το OneDrive, η φόρμα έχει και την επιλογή «OneDrive / SharePoint»: διαλέγετε αρχείο από τα δικά σας ή από όσα έχουν μοιραστεί μαζί σας, και το αρχείο περνά από τους ίδιους ελέγχους περιγραφής και συγκατάθεσης.")
     P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
     SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με την κατάσταση της συγκατάθεσης")
     NOTE("Αρχείο με συγκατάθεση που έληξε ή λείπει δεν μπαίνει σε ανάρτηση. Αν ανακληθεί μια συγκατάθεση, ο υπεύθυνος έγκρισης ή ο διαχειριστής διαγράφει το αρχείο. Οι αναρτήσεις που δεν έχουν δημοσιευτεί το χάνουν και επιστρέφουν στον συντάκτη.")
@@ -276,7 +277,7 @@ def greek():
     P("Πατήστε «Εξωτερική έγκριση», γράψτε το email του παραλήπτη, την ιδιότητά του και σε πόσο χρόνο λήγει ο σύνδεσμος: 24 ώρες, 72 ώρες ή 7 ημέρες. Ο παραλήπτης ανοίγει τον σύνδεσμο, ζητά κωδικό μίας χρήσης που του έρχεται με email και βλέπει μόνο αυτή την ανάρτηση, χωρίς τις εσωτερικές σημειώσεις. Εγκρίνει ή ζητά αλλαγές. Η εξωτερική έγκριση είναι δεύτερη υπογραφή και δεν αντικαθιστά τον υπεύθυνο έγκρισης του ΟΚΥπΥ.")
     SHOT("review_el.png", "Εικόνα 7. Η σελίδα του εξωτερικού ελεγκτή στο κινητό", width=5.2)
     H2("Μετά την έγκριση")
-    P("Το eSocial δεν δημοσιεύει ακόμη στα δίκτυα. Όταν ανεβάσετε την εγκεκριμένη ανάρτηση στο δίκτυο, ανοίξτε την στο eSocial και πατήστε «Σήμανση ως δημοσιευμένη». Από εκείνη τη στιγμή η ανάρτηση τηρείται ως αρχείο και δεν αλλάζει ούτε διαγράφεται.")
+    P("Το eSocial δεν δημοσιεύει ακόμη στα δίκτυα. Όταν ανεβάσετε την εγκεκριμένη ανάρτηση στο δίκτυο, ανοίξτε την στο eSocial και πατήστε «Σήμανση ως δημοσιευμένη». Από εκείνη τη στιγμή η ανάρτηση τηρείται ως αρχείο και δεν αλλάζει ούτε διαγράφεται. Όταν ενεργοποιηθεί η σύνδεση με το eArchive, η ανάρτηση καταχωρίζεται εκεί μαζί με το ιστορικό εγκρίσεων, και ο αριθμός καταχώρισης εμφανίζεται στο ιστορικό της.")
 
     H1("8. Εκστρατείες")
     P("Η οθόνη «Εκστρατείες» δείχνει χρονοδιάγραμμα όλων των εκστρατειών και μία κάρτα για καθεμία, με την πρόοδο προς τον στόχο, τον χρόνο που πέρασε και τη δαπάνη.")
@@ -326,8 +327,8 @@ def greek():
 
     H1("12. Τι δεν έχει κατασκευαστεί ακόμη")
     T(["Λειτουργία", "Πότε"], [
-        ["Αρχεία από OneDrive, SharePoint και Canva", "Φάση 1, χρειάζεται ρύθμιση από την Πληροφορική"],
-        ["Ειδοποιήσεις στο Teams για υποβολή ανάρτησης", "Έτοιμο· ενεργοποιείται όταν οριστεί το κανάλι"],
+        ["Αρχεία από OneDrive και SharePoint· καταχώριση των δημοσιευμένων αναρτήσεων στο eArchive", "Έτοιμα· ενεργοποιούνται όταν γίνουν οι ρυθμίσεις"],
+        ["Αρχεία από Canva, Google Drive και Dropbox", "Δεν έχουν κατασκευαστεί"],
         ["Απευθείας δημοσίευση στα δίκτυα, εισερχόμενα (σχόλια και μηνύματα), αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, δαπάνη από τους διαφημιστικούς λογαριασμούς, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
         ["Παρακολούθηση αναφορών στον ΟΚΥπΥ στα δίκτυα", "Φάση 3"]], [12.0, 4.5])
 
@@ -355,14 +356,14 @@ def english():
     cover("Part B: English", "eSocial user manual",
           f"For the Communications and Marketing team, hospital contributors and management. Version {VERSION}, {DATE}. It describes the application as built.")
     P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 11. What has not been built yet is listed in section 12.")
-    NOTE("The names in the figures are roles (“Συντάκτης 1”, “Υπεύθυνος έγκρισης”) and the figures are samples. They are not real people or real results.")
+    NOTE("The names in the figures are roles (“Συντάκτης 1”, “Υπεύθυνος έγκρισης”) and the figures are samples. They are not real people or real results. The hospital pages in the figures are samples too: SHSO has seven accounts today, all at head office (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Who does what")
     P("Every user has one or more roles. The role sets what they see and what they can change. A user with two roles has the rights of both. The full table is in Annex A.")
     T(["Role", "What they do in practice"], [
         ["Editor", "Writes posts, uploads files, runs campaigns, loads statistics and downloads reports."],
         ["Approver", "Everything an editor does. Approves, rejects or asks for changes, but never on their own post. Deletes files from the library."],
-        ["Hospital contributor", "Writes posts and uploads material for their own hospital only. Does not see other hospitals' posts."],
+        ["Hospital contributor", "Uploads material for their own hospital. Writes posts only for that hospital's accounts, and there are none today. The role is not in use for now."],
         ["Administrator", "Sets up users, network accounts, post templates and health days. Sees the audit log. Does not approve posts unless also an approver."],
         ["Inbox agent", "Will answer comments and messages once the inbox is live (Phase 2). Today they see the calendar, campaigns and statistics."],
         ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."]], [4.0, 12.5])
@@ -414,6 +415,7 @@ def english():
            "Click “Save to library”."])
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
+    P("Once the OneDrive connection is switched on, the form also offers “OneDrive / SharePoint”: you pick a file from your own or from those shared with you, and it goes through the same description and consent checks.")
     P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
     SHOT("library_en.png", "Figure 4. The media library with the state of each consent")
     NOTE("A file whose consent has expired or is missing cannot go into a post. If consent is withdrawn, an approver or the administrator deletes the file. Posts that have not been published lose it and go back to the editor.")
@@ -436,7 +438,7 @@ def english():
     P("Click “External approval” and enter the recipient's e-mail, their role and when the link expires: 24 hours, 72 hours or 7 days. The recipient opens the link, asks for a one-time code that arrives by e-mail and sees only that post, without the internal notes. They approve or ask for changes. External approval is a second signature and does not replace the SHSO approver.")
     SHOT("review_en.png", "Figure 7. The external reviewer's page on a phone", width=5.2)
     H2("After approval")
-    P("eSocial does not publish to the networks yet. Once you have put the approved post on the network, open it in eSocial and click “Mark as published”. From then on the post is kept as a record and cannot be changed or deleted.")
+    P("eSocial does not publish to the networks yet. Once you have put the approved post on the network, open it in eSocial and click “Mark as published”. From then on the post is kept as a record and cannot be changed or deleted. Once the eArchive connection is switched on, the post is filed there with its approval history, and the filing number shows in its history.")
 
     H1("8. Campaigns")
     P("The “Campaigns” screen shows a timeline of all campaigns and a card for each, with progress to target, time elapsed and spend.")
@@ -486,8 +488,8 @@ def english():
 
     H1("12. What has not been built yet")
     T(["Feature", "When"], [
-        ["Files from OneDrive, SharePoint and Canva", "Phase 1, needs setting up by IT"],
-        ["Teams notices when a post is submitted", "Ready; switched on once the channel is set"],
+        ["Files from OneDrive and SharePoint; filing published posts in eArchive", "Ready; switched on once the settings are made"],
+        ["Files from Canva, Google Drive and Dropbox", "Not built"],
         ["Publishing straight to the networks, the inbox (comments and messages), automatic statistics, pausing all posts in a crisis, spend from the ad accounts, the link page, phone notifications", "Phase 2"],
         ["Listening for mentions of SHSO on the networks", "Phase 3"]], [12.0, 4.5])
 

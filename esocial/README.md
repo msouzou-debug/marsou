@@ -58,15 +58,30 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 
 ## SHSO accounts and hospitals
 
-Seven official accounts are loaded as active. The owner confirmed six on 01/12/2026: Facebook `facebook.com/shsocy`,
-Instagram `@okypy.cy`, LinkedIn (company 13008676), X `@okypycy`, TikTok `@okypycy` and Threads `@okypy.cy`. The owner
-also said SHSO has a YouTube channel; a web search the same day found the channel "ΟΚΥΠΥ" (`@shsocy`, channel id
-`UCJnl9BEBAdWeTdxdRti1A9A`), and the podcast series «Διάλογοι Υγείας» on shso.org.cy/podcast. The search did not show
-the series title on the channel itself, so the owner should check that this is the channel meant.
+SHSO has seven official accounts, all at head office, and no hospital-specific ones (owner, 01/12/2026). They are the
+only accounts loaded in production: Facebook `facebook.com/shsocy`, Instagram `@okypy.cy`, LinkedIn (company 13008676),
+X `@okypycy`, TikTok `@okypycy`, Threads `@okypy.cy` and YouTube. The YouTube channel "ΟΚΥΠΥ" (`@shsocy`) was found by
+web search; it carries the podcast series «Διάλογοι Υγείας». The owner should check it is the channel meant.
 
-The prototype's Google Business Profile and per-hospital Facebook pages are loaded as "needs confirming". The
-administrator confirms, edits or switches them off under Administration → Network accounts. Units cover the nine
-hospitals, the Ambulance Service and the Health Centres.
+Three sample hospital pages exist only in dev and test data (`python -m app.seed` without `--reference`), so the
+"own hospital" rules can be exercised. The hospital-contributor role stays in the rights matrix but has nothing to post
+to today. Units cover the nine hospitals, the Ambulance Service and the Health Centres.
+
+## How eSocial connects to the rest (owner's decisions of 01/12/2026)
+
+| Connection | How | Status |
+|---|---|---|
+| Users | Four people from Marketing, through the browser, on the SHSO network or VPN like eFinance | Decided |
+| Sign-in | Microsoft Entra ID, for testing to start with | Written, **not tested**; needs an app registration |
+| E-mail | Microsoft Graph `sendMail` with raw MIME, the way eFinance does it (`MAIL_MODE=graph`, `GRAPH_*` settings) | Written, tested against a stand-in only |
+| Writing assistant | As eFinance: Anthropic API directly, through `AI_PROXY`, own key | Written, **not tested** from the server |
+| Records | Published posts (PDF with approval trail, plus images) and a monthly audit-log CSV are pushed to eArchive's ingest API on the same server | Written, tested against a stand-in; **off** until eArchive adds eSocial and the owner picks registry, category and the consent-form rule |
+| Cloud files | OneDrive and SharePoint through the user's own Microsoft token (`CLOUD_FILES=1`) | Written, tested against a stand-in only. Canva, Google Drive, Dropbox are not built |
+| Teams | Not used: e-mail is enough for four people | Code stays, switched off |
+| Ports | 127.0.0.1:5009 internal, 8446 (TLS) public; both free on 01/12/2026 | To confirm on the day |
+
+Known gaps in the eArchive hand-over: the post PDF is not PDF/A-2b yet (eArchive asks for it but does not enforce it),
+consent forms are not sent (only their reference), and videos are not sent because eArchive does not take them.
 
 ## Phones
 
@@ -76,8 +91,8 @@ so it has to be checked on the QA server with real devices.
 
 ## Not built yet
 
-OneDrive/SharePoint/Canva file sources (need Microsoft Graph permissions from IT) and LDAP sign-in (only if IT
-chooses Active Directory over Entra ID). Everything else in the v1 scope is built. Phase 2 and 3 are out of scope.
+Canva, Google Drive and Dropbox as file sources (each needs its own vendor registration), LDAP sign-in (only if IT
+later prefers Active Directory), and PDF/A-2b output for eArchive. Phase 2 and 3 are out of scope.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -140,18 +155,14 @@ Facts below come from the eFinance session's read-only check of the server on 30
 | Nightly backup timers per app | `esocial-backup.timer`: database dump (14 kept) and media mirror |
 | Pentest asks for clickjacking protection | `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
 
-**Blockers on that server, for the owner and IT**
+**Open points on that server**
 
-1. **Disk.** About 6.7 GB free. eSocial accepts files up to 4 GB and keeps a converted copy of some videos. It will not fit:
-   IT extends the disk or gives a separate volume for `/var/lib/esocial`, or `MAX_FILE_BYTES` is lowered until then.
-2. **HTTPS.** Most ports on the server are plain HTTP. Phones install the app only over HTTPS, and the sign-in cookie is
-   HTTPS-only (`COOKIE_SECURE=0` relaxes that on the internal network, as a stopgap).
-3. **Reaching it from personal phones.** The phones are personal devices (decided 30/11/2026) and the server is on the
-   internal network. IT decides how they reach it: public address behind sign-in, or VPN. No Intune.
-4. **Sign-in.** The handover says Entra ID. eFinance uses on-prem Active Directory over LDAPS and no e-app has Entra live.
-   eSocial has Entra and the dev picker only. If IT prefers AD, an LDAP sign-in has to be added.
-5. **Writing assistant.** The handover says "SHSO Claude Gateway"; eFinance calls the Anthropic API directly through the
-   proxy. eSocial posts to `<CLAUDE_GATEWAY_URL>/v1/messages`, so either works once the address, key and model are set.
+1. **Disk.** About 6.7 GB free on 30/11/2026; size of eSocial's storage still to be decided. Until then set
+   `MAX_FILE_BYTES` low (for example 200000000).
+2. **Entra app registration.** Needed before sign-in, Graph mail and the OneDrive picker can be tried.
+3. **Name and certificate** for port 8446. Entra sign-in needs an HTTPS address.
+4. **External reviewer page.** The server is reachable only on the SHSO network or VPN. IT decides whether the
+   `/r/` and `/api/public/` paths can be published to the internet.
 
 **Steps** (the install script has not been run on the real server; the database and start-up steps were rehearsed on
 Python 3.11 with production settings):
@@ -178,9 +189,10 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.2.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.2.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.2.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.2.xlsx` |
-| `docs/eSocial_Erotimata_Pliroforikis.docx` | Eleven questions for the IT Department about the installation, in Greek, with a box for each answer | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
+| `backend/app/static/docs/eSocial_Manual_v1.3.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.3.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.3.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.3.xlsx` |
+| `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
+| `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
 
 The manual and the UAT workbook are served inside the application under «Εγχειρίδια» (signed-in users only); the file

@@ -25,18 +25,20 @@ UNITS = [("central", "Κεντρικά", "Head office"), ("nic", "ΓΝ Λευκ�
          ("fam", "ΓΝ Αμμοχώστου", "Famagusta GH"), ("tro", "Νοσοκομείο Τροόδους", "Troodos Hospital"),
          ("pol", "Νοσοκομείο Πόλεως Χρυσοχούς", "Polis Chrysochous Hospital"), ("ath", "Νοσοκομείο Αθαλάσσας", "Athalassa Hospital"),
          ("amb", "Υπηρεσία Ασθενοφόρων", "Ambulance Service"), ("pfy", "Κέντρα Υγείας", "Health Centres")]
-# (network, name_el, name_en, unit, url, status). Facebook, Instagram, LinkedIn, X, TikTok and Threads were confirmed by
-# the owner on 01/12/2026. The owner also said there is a YouTube channel; a web search the same day found the channel
-# "ΟΚΥΠΥ" (@shsocy), which carries the podcast series «Διάλογοι Υγείας». "unconfirmed" = from the prototype's sample
-# list; Marketing to confirm or switch off.
-ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/shsocy/", "manual"),
-            ("ig", "@okypy.cy", None, "central", "https://www.instagram.com/okypy.cy/", "manual"),
-            ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/13008676/", "manual"),
-            ("x", "@okypycy", None, "central", "https://x.com/okypycy", "manual"), ("yt", "ΟΚΥπΥ", "SHSO", "central", "https://www.youtube.com/channel/UCJnl9BEBAdWeTdxdRti1A9A", "manual"),
-            ("tt", "@okypycy", None, "central", "https://www.tiktok.com/@okypycy", "manual"),
-            ("fb", "ΓΝ Λάρνακας", "Larnaca General Hospital", "lca", None, "unconfirmed"), ("fb", "ΓΝ Λεμεσού", "Limassol General Hospital", "lim", None, "unconfirmed"),
-            ("gbp", "ΓΝ Λευκωσίας", "Nicosia General Hospital", "nic", None, "unconfirmed"),
-            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual")]
+# (network, name_el, name_en, unit, url, status, sample). SHSO has seven official accounts, all at head office, and no
+# hospital-specific ones (owner, 01/12/2026). Facebook, Instagram, LinkedIn, X, TikTok and Threads were confirmed by the
+# owner; the YouTube channel "ΟΚΥΠΥ" (@shsocy) was found by web search the same day.
+# sample=True rows exist only in dev and test data, to exercise the "own hospital" rules. They are never loaded in production.
+ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/shsocy/", "manual", False),
+            ("ig", "@okypy.cy", None, "central", "https://www.instagram.com/okypy.cy/", "manual", False),
+            ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/13008676/", "manual", False),
+            ("x", "@okypycy", None, "central", "https://x.com/okypycy", "manual", False),
+            ("yt", "ΟΚΥπΥ", "SHSO", "central", "https://www.youtube.com/channel/UCJnl9BEBAdWeTdxdRti1A9A", "manual", False),
+            ("tt", "@okypycy", None, "central", "https://www.tiktok.com/@okypycy", "manual", False),
+            ("fb", "ΓΝ Λάρνακας (δείγμα)", "Larnaca GH (sample)", "lca", None, "unconfirmed", True),
+            ("fb", "ΓΝ Λεμεσού (δείγμα)", "Limassol GH (sample)", "lim", None, "unconfirmed", True),
+            ("gbp", "ΓΝ Λευκωσίας (δείγμα)", "Nicosia GH (sample)", "nic", None, "unconfirmed", True),
+            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual", False)]
 HEALTH_DAYS = [(2, 4, "Παγκόσμια Ημέρα κατά του Καρκίνου", "World Cancer Day"), (4, 7, "Παγκόσμια Ημέρα Υγείας", "World Health Day"),
                (5, 12, "Διεθνής Ημέρα Νοσηλευτών", "International Nurses Day"), (5, 31, "Παγκόσμια Ημέρα κατά του Καπνίσματος", "World No Tobacco Day"),
                (6, 14, "Παγκόσμια Ημέρα Εθελοντή Αιμοδότη", "World Blood Donor Day"), (9, 29, "Παγκόσμια Ημέρα Καρδιάς", "World Heart Day"),
@@ -84,14 +86,14 @@ TEMPLATES = [
 ]
 
 
-def reference(db):
-    """Safe to run again: adds what is missing, changes nothing that exists."""
+def reference(db, samples=False):
+    """Safe to run again: adds what is missing, changes nothing that exists. samples=True adds the sample hospital pages."""
     have = set(db.scalars(select(Unit.key)))
     db.add_all(Unit(key=k, name_el=el, name_en=en) for k, el, en in UNITS if k not in have)
     db.flush()
     fresh = not db.scalar(select(Account.id).limit(1))
     if fresh:
-        db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st in ACCOUNTS)
+        db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st, smp in ACCOUNTS if samples or not smp)
         db.add_all(HealthDay(month=m, day=d, name_el=el, name_en=en) for m, d, el, en in HEALTH_DAYS)
     if not db.scalar(select(PostTemplate.id).limit(1)):
         db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES)
@@ -224,7 +226,7 @@ def main():
     if not ref_only and settings.env == "prod":
         sys.exit("Sample data is not allowed in production. Use --reference.")
     with SessionLocal() as db:
-        fresh = reference(db)
+        fresh = reference(db, samples=not ref_only)
         if not ref_only:
             if db.scalar(select(User.id).limit(1)):
                 print("Users exist already: sample data skipped.")

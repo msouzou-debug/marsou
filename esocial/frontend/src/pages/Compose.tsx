@@ -221,6 +221,10 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         {post.history.length === 0 && post.comments.length === 0 && <Empty>{L("Δεν υπάρχει ιστορικό ακόμη.", "No history yet.")}</Empty>}
         <History post={post} />
         {post.external && <div className="box info">{L("Εξωτερική έγκριση: ", "External approval: ")}{post.external.role} ({post.external.email}){post.external.decision ? ", " + post.external.decision : L(", αναμένεται απάντηση έως ", ", waiting until ") + fmtDT(post.external.expires_at)}</div>}
+        {post.archive && <div className={"box " + (post.archive.status === "sent" ? "ok" : post.archive.status === "failed" ? "err" : "info")}>
+          {post.archive.status === "sent" ? L(`Καταχωρίστηκε στο eArchive με αριθμό ${post.archive.protocol_number}.`, `Filed in eArchive under number ${post.archive.protocol_number}.`)
+            : post.archive.status === "failed" ? L("Το eArchive δεν δέχτηκε την καταχώριση. Ενημερώστε τον διαχειριστή.", "eArchive refused the record. Tell the administrator.")
+              : L("Περιμένει να σταλεί στο eArchive.", "Waiting to be sent to eArchive.")}</div>}
         {post.comments.map((c: any) => <div key={c.id} className="small"><b>{c.user}</b> <span className="muted">{fmtDT(c.at)}</span><div style={{ whiteSpace: "pre-wrap" }}>{c.text}</div></div>)}
         {(can("post.edit") || can("post.approve")) && <div className="row"><input type="text" style={{ flex: 1 }} value={note} onChange={e => setNote(e.target.value)} aria-label={L("Εσωτερική σημείωση", "Internal note")} placeholder={L("Εσωτερική σημείωση (δεν τη βλέπει ο εξωτερικός ελεγκτής)", "Internal note (the external reviewer doesn't see it)")} />
           <button className="btn" disabled={!note.trim()} onClick={addNote}>{L("Προσθήκη", "Add")}</button></div>}

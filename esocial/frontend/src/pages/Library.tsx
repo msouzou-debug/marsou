@@ -21,9 +21,24 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
   const isVideo = !!file && (file.type.startsWith("video/") || /\.(mp4|mov|m4v|avi|mkv|webm|wmv|mpe?g|3gp)$/i.test(file.name));
   const tooBig = !!file && file.size > meta.max_file_bytes;
 
+  // OneDrive / SharePoint: the file is picked from the user's own Microsoft account and fetched by the server
+  const [from, setFrom] = useState<"device" | "cloud">("device");
+  const [cloud, setCloud] = useState<any>(null);
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [where, setWhere] = useState<{ tab: string; folder: string; drive: string; q: string }>({ tab: "mine", folder: "", drive: "", q: "" });
+  useEffect(() => {
+    if (from !== "cloud" || cloud) return;
+    setRows(null);
+    const t = setTimeout(() => api.get(`/assets/cloud/list?where=${where.tab}&folder=${where.folder}&drive=${where.drive}&q=${encodeURIComponent(where.q)}`).then(setRows)
+      .catch((x: any) => { setRows([]); setMsg(x.status === 409 ? L("Συνδεθείτε ξανά στο eSocial για να δείτε τα αρχεία σας στο OneDrive.", "Sign in to eSocial again to see your OneDrive files.") : L("Το OneDrive δεν απάντησε. Δοκιμάστε ξανά.", "OneDrive did not answer. Try again.")); }), 300);
+    return () => clearTimeout(t);
+  }, [from, where, cloud]);
+  const cloudIsVideo = !!cloud && /\.(mp4|mov|m4v|avi|mkv|webm|wmv|mpe?g|3gp)$/i.test(cloud.name);
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setMsg("");
     const fd = new FormData(e.currentTarget);
+    if (from === "cloud") { if (!cloud) { setMsg(L("Επιλέξτε αρχείο από το OneDrive.", "Choose a file from OneDrive.")); return; } fd.delete("file"); fd.set("cloud_item", cloud.id); fd.set("cloud_drive", cloud.drive); }
     fd.set("has_people", String(people));
     if (!people) { fd.delete("consent_form"); fd.delete("consent_valid_to"); }
     if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
@@ -33,7 +48,21 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
     try { onDone(await api.post("/assets", fd)); } catch (x: any) { typeof x.detail === "string" ? setMsg(x.detail) : err(x); } finally { setBusy(false); }
   };
   return <form onSubmit={submit}>
-    <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB", "up to 4 GB")}><input type="file" name="file" required onChange={e => setFile(e.target.files?.[0] || null)} /></Field>
+    {meta.cloud_files && <div className="seg" role="group" aria-label={L("Από πού είναι το αρχείο", "Where the file comes from")} style={{ marginBottom: 6 }}>
+      <button type="button" aria-pressed={from === "device"} onClick={() => { setFrom("device"); setCloud(null); setMsg(""); }}>{L("Από τη συσκευή", "From this device")}</button>
+      <button type="button" aria-pressed={from === "cloud"} onClick={() => { setFrom("cloud"); setFile(null); setMsg(""); }}>OneDrive / SharePoint</button></div>}
+    {from === "device" && <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB", "up to 4 GB")}><input type="file" name="file" required onChange={e => setFile(e.target.files?.[0] || null)} /></Field>}
+    {from === "cloud" && (cloud ? <div className="box info"><b>{cloud.name}</b>, {fsz(cloud.size)} <button type="button" className="btn sm" onClick={() => setCloud(null)}>{L("Άλλο αρχείο", "Another file")}</button></div> : <div className="card" style={{ padding: 10 }}>
+      <div className="row" style={{ marginBottom: 6 }}>
+        <div className="seg" role="group" aria-label={L("Φάκελος", "Location")}><button type="button" aria-pressed={where.tab === "mine"} onClick={() => setWhere({ tab: "mine", folder: "", drive: "", q: "" })}>{L("Τα αρχεία μου", "My files")}</button>
+          <button type="button" aria-pressed={where.tab === "shared"} onClick={() => setWhere({ tab: "shared", folder: "", drive: "", q: "" })}>{L("Κοινόχρηστα μαζί μου", "Shared with me")}</button></div>
+        <input type="search" value={where.q} onChange={e => setWhere({ tab: "mine", folder: "", drive: "", q: e.target.value })} placeholder={L("Αναζήτηση στο OneDrive", "Search OneDrive")} aria-label={L("Αναζήτηση στο OneDrive", "Search OneDrive")} style={{ flex: "1 1 140px" }} />
+        {where.folder && <button type="button" className="btn sm" onClick={() => setWhere({ ...where, folder: "", drive: "" })}>‹ {L("Αρχή", "Top")}</button>}</div>
+      <div className="list" style={{ maxHeight: 220, overflow: "auto" }} role="status">
+        {rows === null && <Empty>…</Empty>}{rows && rows.length === 0 && <Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty>}
+        {(rows || []).map(r => <button type="button" key={r.drive + r.id} className="item" style={{ border: 0, background: "none", textAlign: "left", cursor: "pointer", width: "100%", font: "inherit" }}
+          onClick={() => r.folder ? setWhere({ ...where, folder: r.id, drive: r.drive, q: "" }) : setCloud(r)}>
+          <span className="body">{r.folder ? "▸ " : ""}{r.name}</span>{!r.folder && <span className="small muted">{fsz(r.size)}</span>}</button>)}</div></div>)}
     {file && <p className="small muted" style={{ margin: "4px 0 0" }}>{file.name}, {fsz(file.size)}</p>}
     {tooBig && <div className="box err" role="alert">{L("Το αρχείο ξεπερνά τα 4 GB.", "The file is over the 4 GB limit.")}</div>}
     <Field label={L("Τίτλος", "Title")}><input className="w" type="text" name="name_el" required maxLength={300} /></Field>
@@ -54,7 +83,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
       </div>
       <Field label={L("Τι καλύπτει", "What it covers")} opt={L("π.χ. όλα τα δίκτυα", "e.g. all networks")}><input className="w" type="text" name="consent_scope" /></Field>
     </div>}
-    {isVideo && <div className="box info" style={{ marginTop: 10 }}>
+    {(isVideo || cloudIsVideo) && <div className="box info" style={{ marginTop: 10 }}>
       <b>{L("Το βίντεο χρειάζεται υπότιτλους.", "A video needs captions.")}</b>
       <label className="check"><input type="checkbox" name="captions" /><span>{L("Οι υπότιτλοι είναι ενσωματωμένοι στο βίντεο", "Captions are built into the video")}</span></label>
       <Field label={L("ή αρχείο υποτίτλων", "or a captions file")} opt=".srt / .vtt"><input type="file" name="captions_file" accept=".srt,.vtt" /></Field>

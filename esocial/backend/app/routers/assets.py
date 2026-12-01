@@ -63,7 +63,7 @@ def _thumb(data: bytes) -> bytes | None:
 
 @router.post("", status_code=201)
 def upload(
-    file: UploadFile = File(...), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
+    file: Optional[UploadFile] = File(None), cloud_item: str = Form(""), cloud_drive: str = Form(""), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
     alt_en: str = Form(""), unit: str = Form("central"), tags: str = Form(""), source: str = Form("pc"),
     has_people: bool = Form(False), brand: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
     consent_valid_to: Optional[date] = Form(None), consent_valid_from: Optional[date] = Form(None),
@@ -74,7 +74,23 @@ def upload(
     if not db.get(Unit, unit):
         raise HTTPException(422, "Unknown hospital")
     auth.check(user, "lib.upload", (unit,))
-    size = file.size or 0
+    if cloud_item:  # picked from OneDrive / SharePoint: the server fetches it with the user's own Microsoft token
+        from .. import graph
+
+        token = graph.user_token(db, user) if settings.cloud_files else None
+        if not token:
+            raise HTTPException(409, "Sign in again to use OneDrive")
+        try:
+            fobj, fname, fmime, size = graph.download(token, cloud_drive, cloud_item, settings.max_file_bytes)
+        except OverflowError:
+            raise HTTPException(413, "The file is over the 4 GB limit")
+        except Exception:
+            raise HTTPException(502, "The file could not be read from OneDrive")
+        source = "onedrive"
+    elif file is not None and file.filename:
+        fobj, fname, fmime, size = file.file, file.filename, file.content_type or "", file.size or 0
+    else:
+        raise HTTPException(422, "Choose a file")
     if size == 0:
         raise HTTPException(422, "The file is empty")
     if size > settings.max_file_bytes:
@@ -83,7 +99,7 @@ def upload(
         raise HTTPException(422, "Unknown source")
     if not name_el.strip() or not alt_el.strip():
         raise HTTPException(422, "A title and a Greek description are required")
-    kind = rules.kind_of(file.filename or "", file.content_type or "")
+    kind = rules.kind_of(fname or "", fmime or "")
     consent = None
     if has_people:
         if not consent_form or not consent_form.filename or not consent_valid_to:
@@ -105,22 +121,22 @@ def upload(
             store().put(cap_key, captions_file.file, "text/plain")
         elif not captions:
             raise HTTPException(422, "A video needs captions: built in, or a .srt / .vtt file")
-    key = new_key(unit, file.filename or "file")
+    key = new_key(unit, fname or "file")
     thumb_key = None
     if kind == "image" and size <= 60_000_000:
-        t = _thumb(file.file.read())
-        file.file.seek(0)
+        t = _thumb(fobj.read())
+        fobj.seek(0)
         if t:
             thumb_key = key.rsplit(".", 1)[0] + "_thumb.jpg"
             store().put(thumb_key, io.BytesIO(t), "image/jpeg")
-    store().put(key, file.file, file.content_type or "")
+    store().put(key, fobj, fmime or "")
     a = Asset(name_el=name_el.strip(), name_en=name_en.strip(), storage_key=key, thumb_key=thumb_key,
-              filename=file.filename or "file", mime=file.content_type or "application/octet-stream", kind=kind,
+              filename=fname or "file", mime=fmime or "application/octet-stream", kind=kind,
               size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
               alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, brand=brand,
               captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
               consent_id=consent.id if consent else None, uploaded_by=user.id,
-              convert_status="pending" if convert.needed(file.filename or "", kind) or kind == "video" else "none")
+              convert_status="pending" if convert.needed(fname or "", kind) or kind == "video" else "none")
     db.add(a)
     db.flush()
     db.refresh(a)
@@ -222,3 +238,19 @@ def get_consent_form(asset_id: int, user: User = Depends(auth.require("lib.edit"
         raise HTTPException(404)
     audit.log(db, user, "consent.view", "asset", a.id)
     return _send(a.consent.form_key, "application/octet-stream", a.consent.form_filename or "consent", False)
+
+
+@router.get("/cloud/list")
+def cloud_list(where: str = "mine", folder: str = "", drive: str = "", q: str = "", user: User = Depends(auth.require("lib.upload")), db: Session = Depends(get_db)):
+    """Browse the signed-in user's OneDrive, or files shared with them (SharePoint included)."""
+    from .. import graph
+
+    if not settings.cloud_files:
+        raise HTTPException(404, "Not enabled")
+    token = graph.user_token(db, user)
+    if not token:
+        raise HTTPException(409, "Sign in again to use OneDrive")
+    try:
+        return graph.list_files(token, where if where in ("mine", "shared") else "mine", folder, drive, q.strip()[:80])
+    except Exception:
+        raise HTTPException(502, "OneDrive did not answer")

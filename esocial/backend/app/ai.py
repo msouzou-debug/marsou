@@ -2,8 +2,8 @@
 
 Without CLAUDE_GATEWAY_URL a stub answers so the screens can be tested. The assistant only
 suggests: nothing it returns is saved or sent without a person pressing the button.
-The gateway is assumed to expose the Anthropic Messages API at /v1/messages. NOT TESTED
-against the real gateway from the build environment; IT to confirm path and headers.
+Set up as in eFinance: POST <address>/v1/messages with x-api-key and anthropic-version, through AI_PROXY when set.
+With a key and no address, the address is https://api.anthropic.com. NOT TESTED from the SHSO server.
 """
 import re
 
@@ -57,7 +57,8 @@ def run(action: str, text: str, **kw) -> dict:
         raise ValueError(action)
     if not settings.gateway_url:
         return {"text": _stub(action, text, **kw), "stub": True}
-    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=60,
+    # as eFinance: the proxy, when set, is used for this call only
+    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=60, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
                    headers={"x-api-key": settings.gateway_key, "anthropic-version": "2023-06-01"},
                    json={"model": settings.gateway_model, "max_tokens": 1024, "system": SYSTEM,
                          "messages": [{"role": "user", "content": PROMPTS[action].format(text=text, **kw)}]})

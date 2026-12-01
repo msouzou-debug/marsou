@@ -32,7 +32,7 @@ def meta(user: User = Depends(auth.current_user), db: Session = Depends(get_db))
                      for a in db.scalars(select(Account).order_by(Account.id))],
         "health_days": [{"id": h.id, "month": h.month, "day": h.day, "name_el": h.name_el, "name_en": h.name_en}
                         for h in db.scalars(select(HealthDay).order_by(HealthDay.month, HealthDay.day))],
-        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ai_stub": not settings.gateway_url,
+        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ai_stub": not settings.gateway_url, "cloud_files": settings.cloud_files,
         "env": settings.env, "today": today().isoformat(),
     }
 

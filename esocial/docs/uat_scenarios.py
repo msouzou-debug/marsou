@@ -1,4 +1,4 @@
-"""UAT scenarios for eSocial v1.2. One tuple per scenario:
+"""UAT scenarios for eSocial v1.3. One tuple per scenario:
 (module, role, phase, priority, preconditions, steps, expected (Greek), title (English), expected (English), automated)
 
 phase: v1 = built, v1b = v1 items not built yet, v2 / v3 = later phases.
@@ -99,8 +99,8 @@ T = [
  ("L", ALL, "v1", Hi, "Πρόγραμμα ανάγνωσης οθόνης (NVDA ή VoiceOver)", "Περιηγηθείτε στη Νέα ανάρτηση μόνο με το πληκτρολόγιο.", "Όλα τα πεδία και τα κουμπιά προσεγγίζονται με Tab, έχουν ετικέτα και φαίνεται πού βρίσκεται η εστίαση.", "Keyboard and screen reader", "Every field and button is reachable by Tab, labelled, with visible focus.", N),
  ("L", ALL, "v1", Me, "—", "Πατήστε «?» σε τρεις οθόνες. Ανοίξτε το μενού «Εγχειρίδια» και κατεβάστε τον οδηγό χρήστη.", "Η βοήθεια αφορά την οθόνη που βλέπετε, στη γλώσσα σας. Το PDF του οδηγού κατεβαίνει και ανοίγει.", "Help and manuals inside the app", "Help matches the screen and the language; the guide downloads and opens.", P),
  # ---- v1b: in the v1 scope, not usable yet
- ("D", ED, "v1b", Hi, "Λογαριασμός OneDrive με αρχεία", "Επιλέξτε αρχείο από το OneDrive ή το SharePoint.", "Το αρχείο περνά από την ίδια φόρμα περιγραφής και συγκατάθεσης και μπαίνει στη βιβλιοθήκη.", "File from OneDrive / SharePoint", "The file goes through the same form into the library.", N),
- ("F", AP, "v1b", Me, "Κανάλι Teams της ομάδας", "Ο συντάκτης υποβάλλει ανάρτηση.", "Στο κανάλι εμφανίζεται ειδοποίηση με σύνδεσμο προς την ανάρτηση.", "Teams notice", "A notice with a link appears in the channel.", N),
+ ("D", ED, "v1b", Hi, "Σύνδεση με Entra ID και ενεργή επιλογή OneDrive", "Στο ανέβασμα επιλέξτε «OneDrive / SharePoint», διαλέξτε ένα αρχείο και αποθηκεύστε.", "Το αρχείο περνά από την ίδια φόρμα περιγραφής και συγκατάθεσης και μπαίνει στη βιβλιοθήκη.", "File from OneDrive / SharePoint", "The file goes through the same form into the library.", N),
+ ("F", ED, "v1b", Hi, "Η σύνδεση με το eArchive έχει ενεργοποιηθεί", "Σημάνετε μια εγκεκριμένη ανάρτηση ως δημοσιευμένη. Περιμένετε έως δύο λεπτά και ανοίξτε το ιστορικό της.", "Το ιστορικό γράφει «Καταχωρίστηκε στο eArchive» με αριθμό. Στο eArchive υπάρχει η ανάρτηση σε PDF με το ιστορικό εγκρίσεων και τις εικόνες της.", "Published post filed in eArchive", "The history shows the eArchive number; eArchive holds the PDF with the approval trail and images.", N),
  # ---- v2
  ("F", AP, "v2", C, "Προγραμματισμένες αναρτήσεις σε τρία δίκτυα", "Πατήστε «Αναστολή όλων» και μετά «Άρση αναστολής».", "Καμία ανάρτηση δεν δημοσιεύεται όσο ισχύει η αναστολή. Η ενέργεια καταγράφεται.", "Crisis pause", "Nothing is published while paused; the action is logged.", N),
  ("F", AP, "v2", C, "Εγκεκριμένη ανάρτηση για Facebook και Instagram, συνδεδεμένα", "Περιμένετε την ώρα δημοσίευσης.", "Η ανάρτηση δημοσιεύεται στα δύο δίκτυα και η κατάσταση γίνεται «Δημοσιεύτηκε».", "Direct publishing", "The post goes out on both networks and becomes Published.", N),

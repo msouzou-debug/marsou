@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import audit, convert, mailer
+from . import archive, audit, convert, mailer
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
@@ -66,6 +66,9 @@ def tick() -> None:
         n = convert.run_pending(db)
         r = send_reminders(db)
         e = send_reports(db)
+        archive.queue_audit_month(db)
+        db.commit()
+        archive.send_pending(db)
         if n or r or e:
             log.info("converted %s file(s), sent %s reminder(s), %s scheduled report(s)", n, r, e)
 

@@ -9,11 +9,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, mailer, rules
+from .. import archive, audit, auth, mailer, rules
 from ..common import asset_out, iso, post_assets, post_blockers, post_out, post_units, today
 from ..config import settings
 from ..db import get_db, now
-from ..models import (Account, Approval, Asset, Campaign, ExternalReview, Post, PostAsset, PostComment,
+from ..models import (Account, Approval, ArchiveOutbox, Asset, Campaign, ExternalReview, Post, PostAsset, PostComment,
                       PostVersion, User, UserRole)
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
@@ -154,6 +154,8 @@ def get_post(post_id: int, user: User = Depends(auth.require("post.view")), db: 
                       .order_by(PostVersion.version.desc())).first()
     out["previous"] = prev.snapshot if prev else None  # lets the approver see what changed
     ext = db.scalars(select(ExternalReview).where(ExternalReview.post_id == post.id).order_by(ExternalReview.id.desc())).first()
+    arch = db.scalars(select(ArchiveOutbox).where(ArchiveOutbox.post_id == post.id).order_by(ArchiveOutbox.id.desc())).first()
+    out["archive"] = None if not arch else {"status": arch.status, "protocol_number": arch.protocol_number, "sent_at": iso(arch.sent_at)}
     out["external"] = None if not ext else {"email": ext.email, "role": ext.role, "expires_at": iso(ext.expires_at),
                                             "decision": ext.decision, "version": ext.version}
     return out
@@ -298,6 +300,8 @@ def mark_published(post_id: int, user: User = Depends(auth.require("post.edit"))
     post.status = "published"
     _step(db, post, "published", user)
     audit.log(db, user, "post.published", "post", post.id, None, {"version": post.version})
+    db.flush()
+    archive.queue_post(db, post)  # hand-over to eArchive, when it is switched on
     return post_out(db, post, user, detail=True)
 
 

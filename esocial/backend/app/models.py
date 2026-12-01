@@ -385,3 +385,32 @@ class AccessReview(Base):
     users: Mapped[list] = mapped_column(JSON)
     signed_by: Mapped[Optional[str]] = mapped_column(String(200))
     signed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+
+
+class UserToken(Base):
+    """The signed-in user's Microsoft Graph tokens for the OneDrive / SharePoint file picker, encrypted."""
+
+    __tablename__ = "user_tokens"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    access_enc: Mapped[str] = mapped_column(Text)
+    refresh_enc: Mapped[Optional[str]] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class ArchiveOutbox(Base):
+    """Records waiting to go to eArchive (the Organisation's document archive), sent one at a time by the worker.
+    Same pattern as eFinance: a business event writes a row; files are fingerprinted when the event happens."""
+
+    __tablename__ = "archive_outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    module: Mapped[str] = mapped_column(String(40))  # published_post | audit_log
+    source_ref: Mapped[str] = mapped_column(String(120), unique=True)
+    meta: Mapped[dict] = mapped_column(JSON)  # everything but outbox_id and sent_at
+    files: Mapped[list] = mapped_column(JSON)  # [{kind, part_name, filename, mime, size, sha256, origin, key}]
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | sent | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+    protocol_number: Mapped[Optional[str]] = mapped_column(String(80))
+    post_id: Mapped[Optional[int]] = mapped_column(ForeignKey("posts.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
