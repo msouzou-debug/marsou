@@ -250,6 +250,9 @@ def _detail_column_candidates(df: pd.DataFrame, after_row: int
 # pivot lumps daily treatments and Z-catalogue items together under FIXED
 # FEE; this is what tells them apart.
 _CLASS_DRG = ("INPATIENT",)
+# newer Ενδ. workbooks name the DRG group itself instead of «Inpatient»:
+# «MDC-06», «MDC05», «PRE_MDC», and «Error-v2» for an ungroupable claim
+_CLASS_DRG_PREFIX = ("MDC", "PREMDC", "ERROR")
 _CLASS_DAILY = ("FIXEDFEE", "FIXED FEE")
 _CLASS_ZDRUG = ("ZDRUG", "ZPROC", "ZCONSU")
 
@@ -260,7 +263,7 @@ def _classify_procedure_class(value: str) -> Optional[str]:
         return "z_drugs"
     if any(k.replace(" ", "") in up for k in _CLASS_DAILY):
         return "fixed_fee"      # daily treatments
-    if any(k in up for k in _CLASS_DRG):
+    if any(k in up for k in _CLASS_DRG) or up.startswith(_CLASS_DRG_PREFIX):
         return "drg"
     return None
 
@@ -751,6 +754,9 @@ SRA_CODE_MAP: dict[str, tuple[Bucket, str, str]] = {
     # innovative-antibiotics reimbursement): pass-throughs that belong to
     # earlier periods — kept out of every monthly cross-check
     "IS-PRIOR": (Bucket.INPATIENT, "Prior-period", "—"),
+    # «ADJ-PET CT- IS-Adjustment for PET CT»: an inpatient adjustment of the
+    # radiology day cases — not the MRI/CT quality criteria its «CT» suggests
+    "IS-PETCT": (Bucket.INPATIENT, "Adjustment", "—"),
     "PH-PRIOR": (Bucket.PHARMA, "Prior-period", "—"),
 }
 
@@ -825,6 +831,8 @@ def classify_sra_line(code: str, description: str) -> tuple[str, Bucket, str, st
             code = "PHF"        # pharmacist-fee package corrections (CRN)
         elif "HEMODIALY" in up_desc or "ΑΙΜΟΚΑΘΑΡΣ" in up_desc:
             code = "HEMO"
+        elif "PET CT" in up_desc or "PETCT" in up_desc:
+            code = "IS-PETCT"
     if code not in SRA_CODE_MAP:
         # real SRA lines are invoice-level: the stream code sits inside the
         # description («AE - HCP SERVICES») — take the first code token

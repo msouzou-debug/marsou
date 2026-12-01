@@ -562,3 +562,20 @@ def test_the_pharmacy_lines_that_leave_the_drugs_account():
                                 "412007": "HIO Catalogue Z Items",
                                 "216102": "Drugs  / HIO"})
     assert chart.account("drugs_hio") == ("216102", "Drugs  / HIO")
+
+
+def test_nicosias_specialist_units_find_their_own_centres():
+    """ΟΑΥ's «THORACIC SURGERY / CARDIO SURGERY», «ORAL AND MAXILLO-FACIAL
+    SURGERY», «NUCLEAR MEDICINE» and «SPECIALISED IN INTENSIVE CARE» are units
+    of their own in Nicosia; a hospital without the unit gets no centre."""
+    from recon.sapmaster import company_for, embedded_master
+    m = embedded_master()
+    co = company_for("F1054")
+    assert m.find_centre(co, "THORACIC SURGERY / CARDIO SURGERY", "ward").name \
+        == "ΚΑΡΔΙΟΘΩΡΑΚΟΧΕΙ-ΘΑΛ"
+    assert m.find_centre(co, "ORAL AND MAXILLO-FACIAL SURGERY", "ward").name \
+        == "ΓΝΑΘΟΠΡΟΣΩΠΟΧΕΙΡ-ΘΑΛ"
+    assert m.find_centre(co, "NUCLEAR MEDICINE", "daycare").name == "ΠΥΡΗΝΙΚΗ-ΕΙ"
+    assert m.find_centre(co, "SPECIALISED IN INTENSIVE CARE", "ward").name \
+        == "ΜΕΘ-ΓΕΝΙΚΑ"
+    assert m.find_centre(company_for("F1025"), "THORACIC SURGERY", "ward") is None

@@ -215,6 +215,9 @@ function endoBestTotal(inp) {
  * pivot lumps daily treatments and Z-catalogue items together under FIXED
  * FEE; this is what tells them apart. */
 const CLASS_DRG = ['INPATIENT'];
+// newer Ενδ. workbooks name the DRG group itself instead of «Inpatient»:
+// «MDC-06», «MDC05», «PRE_MDC», and «Error-v2» for an ungroupable claim
+const CLASS_DRG_PREFIX = ['MDC', 'PREMDC', 'ERROR'];
 const CLASS_DAILY = ['FIXEDFEE'];
 const CLASS_ZDRUG = ['ZDRUG', 'ZPROC', 'ZCONSU'];
 
@@ -222,7 +225,8 @@ function classifyProcedureClass(value) {
   const up = normLabel(cellText(value)).split(' ').join('');
   if (CLASS_ZDRUG.some((k) => up.includes(k))) return 'zDrugs';
   if (CLASS_DAILY.some((k) => up.includes(k))) return 'fixedFee';   // daily treatments
-  if (CLASS_DRG.some((k) => up.includes(k))) return 'drg';
+  if (CLASS_DRG.some((k) => up.includes(k))
+      || CLASS_DRG_PREFIX.some((k) => up.startsWith(k))) return 'drg';
   return null;
 }
 
@@ -725,6 +729,9 @@ const SRA_CODE_MAP = {
   // innovative-antibiotics reimbursement): pass-throughs that belong to
   // earlier periods — kept out of every monthly cross-check
   'IS-PRIOR': ['Inpatient', 'Prior-period', '—'],
+  // «ADJ-PET CT- IS-Adjustment for PET CT»: an inpatient adjustment of the
+  // radiology day cases — not the MRI/CT quality criteria its «CT» suggests
+  'IS-PETCT': ['Inpatient', 'Adjustment', '—'],
   'PH-PRIOR': ['Pharma', 'Prior-period', '—'],
 };
 
@@ -791,6 +798,7 @@ function classifySraLine(code, description) {
     // hemo adjustment whose bucket depends on the patient
     if (upDesc.includes('PACKAG')) code = 'PHF';
     else if (upDesc.includes('HEMODIALY') || upDesc.includes('ΑΙΜΟΚΑΘΑΡΣ')) code = 'HEMO';
+    else if (upDesc.includes('PET CT') || upDesc.includes('PETCT')) code = 'IS-PETCT';
   }
   if (!(code in SRA_CODE_MAP)) {
     const m = CODE_TOKEN_RE.exec(upDesc);

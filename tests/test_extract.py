@@ -494,3 +494,30 @@ def _two_cheques_in_one_file(first: bytes, second: bytes) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def test_newer_endo_workbooks_name_the_drg_group_not_inpatient():
+    """Nicosia Sep-2026: the detail's «Procedure Class Id» carries the DRG
+    group itself (MDC-06, MDC05, PRE_MDC, Error-v2) where older files wrote
+    «Inpatient».  All of them are DRG; FixedFee is daily care; ZDRUG / ZPROC /
+    ZCONSU are Z items; OPS procedure lines are none of the three."""
+    from recon.extract import _classify_procedure_class
+    for cls in ("MDC-06", "MDC05", "PRE_MDC", "Error-v2", "Inpatient"):
+        assert _classify_procedure_class(cls) == "drg", cls
+    assert _classify_procedure_class("FixedFee") == "fixed_fee"
+    for cls in ("ZDRUG", "ZPROC", "ZCONSU"):
+        assert _classify_procedure_class(cls) == "z_drugs"
+    for cls in ("OPSproc2", "OPSproc", "YES", "NO"):
+        assert _classify_procedure_class(cls) is None, cls
+
+
+def test_the_pet_ct_adjustment_is_inpatient_not_a_quality_criterion():
+    """«ADJ-PET CT- IS-AdjustmentforPETCT» carries a «CT» token but is an
+    inpatient adjustment of the radiology day cases; the real MRI/CT quality
+    criteria lines stay quality criteria."""
+    code, bucket, _, _ = classify_sra_line(
+        "", "30/09/2026 ADJ-PET CT- IS-AdjustmentforPETCT-SEP26 -5,373.94 EUR")
+    assert (code, bucket) == ("IS-PETCT", Bucket.INPATIENT)
+    code, bucket, _, _ = classify_sra_line(
+        "", "30/09/2026 ADJ-MRI/CT QC- CTsQualityCriteria-September2026 2,636.74 EUR")
+    assert code == "MRI" and bucket == Bucket.OUTPATIENT

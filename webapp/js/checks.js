@@ -1292,6 +1292,13 @@ function buildSplit(bundle) {
     ip.rows.push({ label: 'Ενδονοσοκομειακή — προσαρμογή παραπομπών ΤΑΕΠ (A&E-referral adjustment, GL 26xxx)',
                    amount: isAdj });
   }
+  const petCt = sraAmount(['IS-PETCT']);
+  if (petCt) {
+    /* a day-case adjustment of the radiology unit: daily column, so it books
+     * 412005 at the radiology centre like the unit's own day cases */
+    ip.rows.push({ label: 'DIAGNOSTIC RADIOLOGY — προσαρμογή PET CT (PET CT adjustment, ημερήσια νοσηλεία)',
+                   amount: petCt, fixedFee: petCt });
+  }
   const isPrior = sraAmount(['IS-PRIOR']);
   if (isPrior) {
     ip.rows.push({ label: 'Τακτοποίηση προηγούμενων περιόδων — DRG (prior-period settlement, e.g. year-end DRG true-up)',
@@ -1370,7 +1377,7 @@ function buildSplit(bundle) {
   if (kpi) {
     const pdKpi = kpiCohorts(sra);
     const rest = round2(kpi - Object.values(pdKpi).reduce((a, v) => a + v, 0));
-    pdSplitRows(out, round2(kpi - rest), pdKpi, 'ποιοτικά κριτήρια (PD KPIs)');
+    if (round2(kpi - rest)) pdSplitRows(out, round2(kpi - rest), pdKpi, 'ποιοτικά κριτήρια (PD KPIs)');
     if (rest) out.rows.push({ label: 'Ποιοτικά Κριτήρια / MRI-CT (Quality criteria)', amount: rest });
   }
   const osAdj = Object.keys(adjBySpec).length ? adjLeft : sraAmount(['OS-ADJ']);

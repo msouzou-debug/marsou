@@ -1330,6 +1330,13 @@ def build_split(bundle: ReconBundle) -> list[SplitSection]:
         ip.rows.append(SplitRow(
             "Ενδονοσοκομειακή — προσαρμογή παραπομπών ΤΑΕΠ "
             "(A&E-referral adjustment, GL 26xxx)", is_adj))
+    pet_ct = sra_amount(["IS-PETCT"])
+    if pet_ct:
+        # a day-case adjustment of the radiology unit: daily column, so it
+        # books 412005 at the radiology centre like the unit's own day cases
+        ip.rows.append(SplitRow(
+            "DIAGNOSTIC RADIOLOGY — προσαρμογή PET CT (PET CT adjustment, "
+            "ημερήσια νοσηλεία)", pet_ct, fixed_fee=pet_ct))
     is_prior = sra_amount(["IS-PRIOR"])
     if is_prior:
         ip.rows.append(SplitRow(
@@ -1417,7 +1424,8 @@ def build_split(bundle: ReconBundle) -> list[SplitSection]:
     if kpi:
         pd_kpi = _kpi_cohorts(sra)
         rest = round(kpi - sum(pd_kpi.values()), 2)
-        _pd_rows(out, round(kpi - rest, 2), pd_kpi, "ποιοτικά κριτήρια (PD KPIs)")
+        if round(kpi - rest, 2):
+            _pd_rows(out, round(kpi - rest, 2), pd_kpi, "ποιοτικά κριτήρια (PD KPIs)")
         if rest:
             out.rows.append(SplitRow(
                 "Ποιοτικά Κριτήρια / MRI-CT (Quality criteria)", rest))

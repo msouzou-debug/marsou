@@ -89,6 +89,15 @@ SPECIALTY_GREEK = {
     "OTORHINOLARYNGOLOGY": "ΩΡΛ",
     "PLASTIC SURGERY": "ΠΛΑΣΤΙΚΗ",
     "VASCULAR SURGERY": "ΑΓΓΕΙΟΧΕΙΡΟΥΡΓΙΚ",
+    # Nicosia's specialist units (ΟΑΥ: «THORACIC SURGERY / CARDIO SURGERY»,
+    # «ORAL AND MAXILLO-FACIAL SURGERY»); a hospital without the unit simply
+    # has no such centre and the line stays blank
+    "THORACIC SURGERY": "ΚΑΡΔΙΟΘΩΡΑΚΟΧΕΙ",
+    "CARDIO SURGERY": "ΚΑΡΔΙΟΘΩΡΑΚΟΧΕΙ",
+    "MAXILLO-FACIAL SURGERY": "ΓΝΑΘΟΠΡΟΣΩΠΟΧΕΙΡ",
+    "MAXILLOFACIAL SURGERY": "ΓΝΑΘΟΠΡΟΣΩΠΟΧΕΙΡ",
+    "NUCLEAR MEDICINE": "ΠΥΡΗΝΙΚΗ",
+    "INTENSIVE CARE": "ΜΕΘ",
     # Limassol types its radiology centres with a LATIN AKT, everyone else
     # with the Greek ΑΚΤ — and Kyperounta mixes the two
     "DIAGNOSTIC RADIOLOGY": ("ΑΚΤ", "AKT"),
