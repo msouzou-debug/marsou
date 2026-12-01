@@ -76,6 +76,8 @@ EN = {
     "Φύλο": "Gender",
     "Τηλέφωνο": "Telephone",
     "Τουλάχιστον 8 ψηφία": "At least 8 digits",
+    "Το αντίγραφο φυλάσσεται στον φάκελο του περιστατικού· δεν ανεβαίνει στο σύστημα.":
+        "The copy is kept in the patient's paper file; it is not uploaded to the system.",
     "Δήλωση": "Declaration",
     "Ο ασθενής δεν μπορεί να δώσει στοιχεία": "The patient cannot give their details",
     "π.χ. σε κώμα, πολυτραυματίας": "e.g. in a coma, multiple injuries",
