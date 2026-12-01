@@ -58,11 +58,12 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 
 ## SHSO accounts and hospitals
 
-Web search on 30/11/2026 confirmed four official accounts: Facebook `facebook.com/shsocy`, Instagram `@okypy.cy`,
-LinkedIn `linkedin.com/company/shsocy`, Threads `@okypy.cy`. No official X, YouTube or TikTok account was found, and
-shso.org.cy could not be opened from the build environment, so those and the per-hospital pages are loaded as
-"needs confirming". The administrator confirms, edits or switches them off under Administration → Network accounts.
-Units now cover the nine hospitals, the Ambulance Service and the Health Centres.
+The owner confirmed five official accounts on 01/12/2026, and they are loaded as active: Facebook `facebook.com/shsocy`,
+Instagram `@okypy.cy`, LinkedIn (company 13008676), X `@okypycy` and TikTok `@okypycy`. A Threads account `@okypy.cy`
+was found online on 30/11/2026 but is not on the owner's list, so it is loaded as "needs confirming" together with the
+prototype's YouTube, Google Business Profile and per-hospital Facebook pages. The administrator confirms, edits or
+switches them off under Administration → Network accounts. Units cover the nine hospitals, the Ambulance Service and
+the Health Centres.
 
 ## Phones
 

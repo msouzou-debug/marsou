@@ -25,16 +25,17 @@ UNITS = [("central", "Κεντρικά", "Head office"), ("nic", "ΓΝ Λευκ�
          ("fam", "ΓΝ Αμμοχώστου", "Famagusta GH"), ("tro", "Νοσοκομείο Τροόδους", "Troodos Hospital"),
          ("pol", "Νοσοκομείο Πόλεως Χρυσοχούς", "Polis Chrysochous Hospital"), ("ath", "Νοσοκομείο Αθαλάσσας", "Athalassa Hospital"),
          ("amb", "Υπηρεσία Ασθενοφόρων", "Ambulance Service"), ("pfy", "Κέντρα Υγείας", "Health Centres")]
-# (network, name_el, name_en, unit, url, status). The first four addresses were found online on 30/11/2026.
-# "unconfirmed" = taken from the prototype's sample list; Marketing to confirm or switch off.
+# (network, name_el, name_en, unit, url, status). Facebook, Instagram, LinkedIn, X and TikTok were confirmed by the
+# owner on 01/12/2026. Threads was found online on 30/11/2026 but is not on the owner's list. "unconfirmed" = from the
+# prototype's sample list or not on the owner's list; Marketing to confirm or switch off.
 ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/shsocy/", "manual"),
             ("ig", "@okypy.cy", None, "central", "https://www.instagram.com/okypy.cy/", "manual"),
-            ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/shsocy", "manual"),
-            ("x", "@okypy_cy", None, "central", None, "unconfirmed"), ("yt", "ΟΚΥπΥ TV", "SHSO TV", "central", None, "unconfirmed"),
-            ("tt", "@okypy", None, "central", None, "unconfirmed"),
+            ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/13008676/", "manual"),
+            ("x", "@okypycy", None, "central", "https://x.com/okypycy", "manual"), ("yt", "ΟΚΥπΥ TV", "SHSO TV", "central", None, "unconfirmed"),
+            ("tt", "@okypycy", None, "central", "https://www.tiktok.com/@okypycy", "manual"),
             ("fb", "ΓΝ Λάρνακας", "Larnaca General Hospital", "lca", None, "unconfirmed"), ("fb", "ΓΝ Λεμεσού", "Limassol General Hospital", "lim", None, "unconfirmed"),
             ("gbp", "ΓΝ Λευκωσίας", "Nicosia General Hospital", "nic", None, "unconfirmed"),
-            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual")]
+            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "unconfirmed")]
 HEALTH_DAYS = [(2, 4, "Παγκόσμια Ημέρα κατά του Καρκίνου", "World Cancer Day"), (4, 7, "Παγκόσμια Ημέρα Υγείας", "World Health Day"),
                (5, 12, "Διεθνής Ημέρα Νοσηλευτών", "International Nurses Day"), (5, 31, "Παγκόσμια Ημέρα κατά του Καπνίσματος", "World No Tobacco Day"),
                (6, 14, "Παγκόσμια Ημέρα Εθελοντή Αιμοδότη", "World Blood Donor Day"), (9, 29, "Παγκόσμια Ημέρα Καρδιάς", "World Heart Day"),
