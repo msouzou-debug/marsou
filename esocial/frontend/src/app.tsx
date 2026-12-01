@@ -12,6 +12,8 @@ import { Ideas } from "./pages/Ideas";
 import { Admin } from "./pages/Admin";
 import { Review } from "./pages/Review";
 import { Stats } from "./pages/Stats";
+import { Help, HELP } from "./pages/Help";
+import { Modal } from "./ui";
 
 const parse = () => { const [view = "overview", arg, arg2] = location.hash.replace(/^#\/?/, "").split("/"); return { view: view || "overview", arg, arg2 }; };
 export const go = (path: string) => { location.hash = "#/" + path; };
@@ -49,6 +51,7 @@ export function App() {
   const [toastMsg, setToastMsg] = useState("");
   const [drawer, setDrawer] = useState(false);
   const [reviewCount, setReviewCount] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
   const timer = useRef<any>();
 
   useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
@@ -94,11 +97,12 @@ export function App() {
     ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
     ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view")],
     ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share")],
+    ["help", L("Εγχειρίδια", "Manuals"), "help", true],
   ];
   const nav = NAV.filter(n => n[3]);
   const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
-  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, admin: Admin }[route.view] as any || Overview;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, admin: Admin, help: Help }[route.view] as any || Overview;
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">
@@ -128,6 +132,7 @@ export function App() {
           {meta.env !== "prod" && <span className="envtag">{meta.env.toUpperCase()}</span>}
           <span className="sp" />
           <span className="who muted small">{meta.me.name}</span>
+          <button className="btn" onClick={() => setHelpOpen(true)} aria-label={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} style={{ fontWeight: "bold", minWidth: 40, justifyContent: "center" }}>?</button>
           <LangSwitch lang={lang} setLang={setLang} />
         </header>
         <main className="content"><Page key={route.view + (route.arg || "") + (route.arg2 || "")} arg={route.arg} arg2={route.arg2} /></main>
@@ -139,6 +144,9 @@ export function App() {
         <a href="#/approvals" aria-current={cur("approvals")}>{ICON.approvals}{L("Εγκρίσεις", "Approvals")}{reviewCount > 0 && <span className="count">{reviewCount}</span>}</a>
         <a href="#/library" aria-current={cur("library")}>{ICON.library}{L("Αρχεία", "Files")}</a>
       </nav>
+      {helpOpen && (() => { const h = (HELP[route.view] || HELP.overview)[lang]; return <Modal title={h[0]} onClose={() => setHelpOpen(false)}>
+        <p style={{ marginTop: 0 }}>{h[1]}</p>
+        <div className="row"><span className="sp" /><a className="btn p" href="#/help" onClick={() => setHelpOpen(false)}>{L("Εγχειρίδια", "Manuals")}</a></div></Modal>; })()}
       {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
     </div>
   </AppCtx.Provider>;

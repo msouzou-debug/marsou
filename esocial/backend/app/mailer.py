@@ -40,3 +40,16 @@ def send(db: Session, to: str, subject: str, body: str, attachments: list[tuple[
     except Exception as e:  # the workflow must not fail because the mail server is down
         log.warning("mail to %s failed: %s", to, e)
         row.error = str(e)[:500]
+
+
+def teams(text: str) -> None:
+    """Posts a short notice to the Marketing channel in Teams, when TEAMS_WEBHOOK_URL is set.
+    NOT TESTED against a real webhook; newer Teams workflows may expect an Adaptive Card body."""
+    if not settings.teams_webhook:
+        return
+    try:
+        import httpx
+
+        httpx.post(settings.teams_webhook, json={"text": text}, timeout=10)
+    except Exception as e:  # a notice must never stop the workflow
+        log.warning("teams notice failed: %s", e)

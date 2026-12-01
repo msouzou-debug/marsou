@@ -175,6 +175,7 @@ class Asset(Base):
     has_people: Mapped[bool] = mapped_column(Boolean, default=False)
     captions: Mapped[bool] = mapped_column(Boolean, default=False)
     captions_key: Mapped[Optional[str]] = mapped_column(String(300))
+    brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # brand kit: approved logos, frames, templates
     # copy in the format the networks take (MP4 or JPG); the original file is always kept
     rendition_key: Mapped[Optional[str]] = mapped_column(String(300))
     rendition_mime: Mapped[Optional[str]] = mapped_column(String(120))
@@ -344,3 +345,43 @@ class ReportSchedule(Base):
     last_period_end: Mapped[Optional[date]] = mapped_column(Date)  # the last period already sent
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class ShareLink(Base):
+    """A statistics report that opens without sign-in, until it expires or is revoked (brief 4.7)."""
+
+    __tablename__ = "share_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    params: Mapped[dict] = mapped_column(JSON)  # start, end, account_id, lang
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class ShortLink(Base):
+    """Short address for a link in a post, with the campaign's UTM tags added (brief 4.2)."""
+
+    __tablename__ = "short_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(12), unique=True)
+    url: Mapped[str] = mapped_column(String(2000))
+    campaign_id: Mapped[Optional[int]] = mapped_column(ForeignKey("campaigns.id"))
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class AccessReview(Base):
+    """Quarterly list of who has access, confirmed by Marketing (rights matrix decision of 26/11/2026)."""
+
+    __tablename__ = "access_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quarter: Mapped[str] = mapped_column(String(7))  # 2026-Q4
+    generated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    generated_by: Mapped[str] = mapped_column(String(200))
+    users: Mapped[list] = mapped_column(JSON)
+    signed_by: Mapped[Optional[str]] = mapped_column(String(200))
+    signed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)

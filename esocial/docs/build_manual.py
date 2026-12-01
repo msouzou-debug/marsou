@@ -1,6 +1,8 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots docs/eSocial_Manual_v1.1.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.2.docx
+
+The output folder is the one the application serves under «Εγχειρίδια».
 
 The rights table is read from backend/app/rules.py, the same table the application enforces,
 so the manual cannot drift from the app. Screenshots come from docs/screenshots.js.
@@ -23,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.1", "30/11/2026", "admin"
+VERSION, DATE, ADMIN = "1.2", "01/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -209,6 +211,7 @@ def greek():
     H1("2. Είσοδος, γλώσσα και κινητό")
     P("Μπαίνετε με τον λογαριασμό σας στον ΟΚΥπΥ. Το eSocial δεν έχει δικό του κωδικό. Αν δεν βλέπετε μια οθόνη που περιμένετε, ο ρόλος σας δεν την περιλαμβάνει: ζητήστε αλλαγή από τον διαχειριστή.")
     P("Η εφαρμογή ανοίγει στα ελληνικά. Με τα κουμπιά ΕΛ και EN πάνω δεξιά αλλάζετε γλώσσα και η επιλογή σας κρατιέται για την επόμενη φορά.")
+    P("Το κουμπί «?» πάνω δεξιά ανοίγει σύντομη βοήθεια για την οθόνη που βλέπετε. Στο μενού «Εγχειρίδια» κατεβάζετε αυτό το εγχειρίδιο και το αρχείο ελέγχου αποδοχής.")
     H2("Εγκατάσταση στο κινητό")
     STEPS(["iPhone: ανοίξτε τη διεύθυνση του eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
            "Android: ανοίξτε τη διεύθυνση στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».",
@@ -233,6 +236,8 @@ def greek():
     P("Το κουμπί υποβολής ενεργοποιείται μόνο όταν δεν υπάρχει κανένα εμπόδιο. Τα εμπόδια φαίνονται στο κίτρινο πλαίσιο δίπλα στο κουμπί, π.χ. «Instagram: χρειάζεται εικόνα ή βίντεο» ή «Η συγκατάθεση έληξε». Δεξιά βλέπετε πώς θα φαίνεται η ανάρτηση σε κάθε δίκτυο. Με το «Αποθήκευση ως πρόχειρο» συνεχίζετε αργότερα.")
     SHOT("compose_el.png", "Εικόνα 3. Σύνταξη ανάρτησης με προεπισκόπηση ανά δίκτυο")
     NOTE("Αν αλλάξετε οτιδήποτε σε ανάρτηση που έχει υποβληθεί ή εγκριθεί, και όχι μόνο την ημερομηνία, η ανάρτηση παίρνει νέα έκδοση και επιστρέφει για έγκριση.")
+    H2("Σύντομος σύνδεσμος")
+    P("Όταν η ανάρτηση παραπέμπει σε ιστοσελίδα, πατήστε «Σύντομος σύνδεσμος» και γράψτε τη διεύθυνση. Το eSocial προσθέτει στη διεύθυνση τα στοιχεία της εκστρατείας (utm), βάζει στο κείμενο έναν σύντομο σύνδεσμο και μετρά πόσες φορές πατήθηκε.")
     H2("Πρότυπα αναρτήσεων")
     P("Στο «Ξεκινήστε από πρότυπο» υπάρχουν έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται: θέσεις εργασίας, ανακοίνωση για υπηρεσία, αλλαγή ωραρίου Εξωτερικών Ιατρείων, εκδήλωση, αιμοδοσία και άλλα. Ό,τι βρίσκεται σε αγκύλες, π.χ. [ημερομηνία], το συμπληρώνετε εσείς. Η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες στο κείμενο.")
     H2("Ο βοηθός σύνταξης")
@@ -249,11 +254,12 @@ def greek():
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη»."])
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
+    P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
     SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με την κατάσταση της συγκατάθεσης")
     NOTE("Αρχείο με συγκατάθεση που έληξε ή λείπει δεν μπαίνει σε ανάρτηση. Αν ανακληθεί μια συγκατάθεση, ο υπεύθυνος έγκρισης ή ο διαχειριστής διαγράφει το αρχείο. Οι αναρτήσεις που δεν έχουν δημοσιευτεί το χάνουν και επιστρέφουν στον συντάκτη.")
 
     H1("6. Ημερολόγιο")
-    P("Το ημερολόγιο έχει τρεις προβολές: Μήνας, Εβδομάδα και Λίστα. Κάθε ανάρτηση έχει χρώμα ανάλογα με την κατάστασή της και οι παγκόσμιες ημέρες υγείας φαίνονται με πράσινο. Φιλτράρετε ανά δίκτυο, νοσοκομείο, εκστρατεία και κατάσταση, ή βλέπετε μόνο τις δικές σας αναρτήσεις.")
+    P("Το ημερολόγιο έχει τρεις προβολές: Μήνας, Εβδομάδα και Λίστα. Κάθε ανάρτηση έχει χρώμα ανάλογα με την κατάστασή της και οι παγκόσμιες ημέρες υγείας φαίνονται με πράσινο. Φιλτράρετε ανά δίκτυο, λογαριασμό, νοσοκομείο, εκστρατεία και κατάσταση, ή βλέπετε μόνο τις δικές σας αναρτήσεις.")
     P("Για να αλλάξετε ημερομηνία, σύρετε την ανάρτηση σε άλλη ημέρα ή ανοίξτε την και αλλάξτε την ημερομηνία εκεί. Αν είχε ήδη εγκριθεί, επιστρέφει για νέα έγκριση.")
     SHOT("calendar_el.png", "Εικόνα 5. Ημερολόγιο σε προβολή εβδομάδας")
 
@@ -297,6 +303,8 @@ def greek():
     SHOT("stats_el.png", "Εικόνα 10. Στατιστικά με τα κουμπιά για την αναφορά")
     H2("Αποστολή αναφορών με email")
     P("Στο κάτω μέρος της οθόνης ορίζετε αναφορές που φεύγουν μόνες τους: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα. Επιλέγετε μορφές αρχείων και παραλήπτες. Η επιλογή «Στην ομάδα Μάρκετινγκ» στέλνει σε όλους τους ενεργούς συντάκτες, υπεύθυνους έγκρισης και διαχειριστές. Άλλες διευθύνσεις τις γράφετε μία σε κάθε γραμμή. Με το «Αποστολή τώρα» δοκιμάζετε ότι οι παραλήπτες λαμβάνουν την αναφορά.")
+    H2("Σύνδεσμος κοινοποίησης")
+    P("Με το «Δημιουργία συνδέσμου» παίρνετε μια διεύθυνση που ανοίγει την αναφορά της περιόδου χωρίς σύνδεση στο eSocial. Ορίζετε αν λήγει σε 7, 30 ή 90 ημέρες. Η διεύθυνση εμφανίζεται μία φορά: αντιγράψτε τη αμέσως. Με το «Ακύρωση» ο σύνδεσμος παύει να ανοίγει. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.")
 
     H1("10. Ιδέες")
     P("Στις «Ιδέες» η ομάδα κρατά ιδέες και συνδέσμους σε παραδείγματα άλλων οργανισμών και ψηφίζει όσες αξίζουν. Το «Μετατροπή σε πρόχειρο» ανοίγει πρόχειρη ανάρτηση με το κείμενο της ιδέας.")
@@ -307,17 +315,19 @@ def greek():
         ["Χρήστες", "Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
         ["Λογαριασμοί δικτύων", "Προσθέτετε ή αλλάζετε σελίδες και λογαριασμούς, με τη διεύθυνσή τους και το νοσοκομείο. Ένας λογαριασμός δεν διαγράφεται: απενεργοποιείται. Εδώ προσθέτετε και νοσοκομεία ή μονάδες."],
         ["Δικαιώματα ανά ρόλο", "Ο πίνακας του Παραρτήματος Α, όπως τον εφαρμόζει η εφαρμογή."],
+        ["Έλεγχος πρόσβασης", "Κάθε τρίμηνο βγάζετε τη λίστα όσων έχουν πρόσβαση, με ρόλους και τελευταία σύνδεση. Το Μάρκετινγκ την ελέγχει και η επιβεβαίωση καταγράφεται με όνομα και ώρα. Η λίστα κατεβαίνει σε CSV."],
         ["Πρότυπα αναρτήσεων", "Προσθέτετε, αλλάζετε ή βγάζετε από τη χρήση τα έτοιμα κείμενα."],
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
     SHOT("users_el.png", "Εικόνα 11. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
     SHOT("templates_el.png", "Εικόνα 12. Πρότυπα αναρτήσεων")
-    P("Κάθε τρίμηνο ο διαχειριστής ελέγχει τη λίστα των χρηστών και το Μάρκετινγκ επιβεβαιώνει ότι όλοι χρειάζονται ακόμη την πρόσβασή τους.")
+    P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
     H1("12. Τι δεν έχει κατασκευαστεί ακόμη")
     T(["Λειτουργία", "Πότε"], [
-        ["Αρχεία από OneDrive, SharePoint και Canva· ειδοποιήσεις στο Teams· σύντομοι σύνδεσμοι· σύνδεσμος κοινοποίησης αναφοράς· γραφιστικό υλικό ανά νοσοκομείο", "Φάση 1, σε εκκρεμότητα"],
+        ["Αρχεία από OneDrive, SharePoint και Canva", "Φάση 1, χρειάζεται ρύθμιση από την Πληροφορική"],
+        ["Ειδοποιήσεις στο Teams για υποβολή ανάρτησης", "Έτοιμο· ενεργοποιείται όταν οριστεί το κανάλι"],
         ["Απευθείας δημοσίευση στα δίκτυα, εισερχόμενα (σχόλια και μηνύματα), αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, δαπάνη από τους διαφημιστικούς λογαριασμούς, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
         ["Παρακολούθηση αναφορών στον ΟΚΥπΥ στα δίκτυα", "Φάση 3"]], [12.0, 4.5])
 
@@ -361,6 +371,7 @@ def english():
     H1("2. Signing in, language and phone")
     P("You sign in with your SHSO account. eSocial has no password of its own. If a screen you expect is missing, your role does not include it: ask the administrator for a change.")
     P("The application opens in Greek. The ΕΛ and EN buttons at the top right change the language, and your choice is kept for next time.")
+    P("The “?” button at the top right opens short help for the screen you are on. Under “Manuals” in the menu you can download this manual and the acceptance-test workbook.")
     H2("Installing on a phone")
     STEPS(["iPhone: open the eSocial address in Safari, tap Share, then “Add to Home Screen”.",
            "Android: open the address in Chrome, tap the three-dot menu, then “Install app”.",
@@ -385,6 +396,8 @@ def english():
     P("The submit button only works when nothing is blocking the post. Blockers are listed in the yellow box next to the button, for example “Instagram: needs an image or video” or “Consent expired”. On the right you see how the post will look on each network. “Save draft” lets you carry on later.")
     SHOT("compose_en.png", "Figure 3. The post editor with a preview for each network")
     NOTE("If you change anything in a post that has been submitted or approved, not just its date, the post gets a new version and goes back for approval.")
+    H2("Short link")
+    P("When a post points to a web page, click “Short link” and enter the address. eSocial adds the campaign's tags (utm) to the address, puts a short link into the text and counts how many times it is clicked.")
     H2("Post templates")
     P("“Start from a template” offers ready texts for recurring posts: vacancies, a service notice, a change in outpatient clinic hours, an event, blood donation and others. You fill in whatever is in square brackets, for example [date]. A post cannot be submitted while brackets remain in the text.")
     H2("The writing assistant")
@@ -401,11 +414,12 @@ def english():
            "Click “Save to library”."])
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
+    P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
     SHOT("library_en.png", "Figure 4. The media library with the state of each consent")
     NOTE("A file whose consent has expired or is missing cannot go into a post. If consent is withdrawn, an approver or the administrator deletes the file. Posts that have not been published lose it and go back to the editor.")
 
     H1("6. Calendar")
-    P("The calendar has three views: Month, Week and List. Each post is coloured by status, and health awareness days are in green. Filter by network, hospital, campaign and status, or show only your own posts.")
+    P("The calendar has three views: Month, Week and List. Each post is coloured by status, and health awareness days are in green. Filter by network, account, hospital, campaign and status, or show only your own posts.")
     P("To change a date, drag the post to another day, or open it and change the date there. If it had been approved, it goes back for a new approval.")
     SHOT("calendar_en.png", "Figure 5. The calendar in week view")
 
@@ -449,6 +463,8 @@ def english():
     SHOT("stats_en.png", "Figure 10. Statistics with the report buttons")
     H2("Reports by e-mail")
     P("At the bottom of the screen you set up reports that go out by themselves: the weekly one every Monday for the week before, the monthly one on the 1st for the month before. You choose the file formats and the recipients. “To the Marketing team” sends to every active editor, approver and administrator. Other addresses go one per line. “Send now” lets you check that the recipients receive the report.")
+    H2("Share link")
+    P("“Create a link” gives you an address that opens the report for the period without signing in to eSocial. You choose whether it expires in 7, 30 or 90 days. The address is shown once: copy it straight away. “Revoke” stops the link from opening. Give it only to people who should see the figures.")
 
     H1("10. Ideas")
     P("In “Ideas” the team keeps ideas and links to examples from other organisations and votes for the ones worth doing. “Turn into a draft” opens a draft post with the idea's text.")
@@ -459,17 +475,19 @@ def english():
         ["Users", "See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
         ["Network accounts", "Add or change pages and accounts, with their address and hospital. An account is never deleted: it is switched off. Hospitals and units are added here too."],
         ["Rights by role", "The table in Annex A, as the application enforces it."],
+        ["Access review", "Every quarter you produce the list of who has access, with roles and last sign-in. Marketing checks it and the confirmation is recorded with name and time. The list downloads as CSV."],
         ["Post templates", "Add, change or retire the ready texts."],
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
     SHOT("users_en.png", "Figure 11. Users, with a flag on those who have not signed in recently")
     SHOT("templates_en.png", "Figure 12. Post templates")
-    P("Every quarter the administrator checks the list of users and Marketing confirms that each one still needs access.")
+    P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
     H1("12. What has not been built yet")
     T(["Feature", "When"], [
-        ["Files from OneDrive, SharePoint and Canva; Teams notices; short links; a share link for a report; brand kit per hospital", "Phase 1, outstanding"],
+        ["Files from OneDrive, SharePoint and Canva", "Phase 1, needs setting up by IT"],
+        ["Teams notices when a post is submitted", "Ready; switched on once the channel is set"],
         ["Publishing straight to the networks, the inbox (comments and messages), automatic statistics, pausing all posts in a crisis, spend from the ad accounts, the link page, phone notifications", "Phase 2"],
         ["Listening for mentions of SHSO on the networks", "Phase 3"]], [12.0, 4.5])
 

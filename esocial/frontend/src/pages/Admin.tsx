@@ -146,14 +146,46 @@ function Templates() {
   </>;
 }
 
+function AccessReviews() {
+  const { L, err, toast } = useApp();
+  const [rows, setRows] = useState<any[]>([]);
+  const [open, setOpen] = useState<any>(null);
+  const load = () => api.get("/admin/access-reviews").then(setRows).catch(err);
+  useEffect(() => { load(); }, []);
+  const make = async () => { try { setOpen(await api.post("/admin/access-reviews")); load(); } catch (x) { err(x); } };
+  const sign = async () => {
+    if (!confirm(L("Επιβεβαιώνετε ότι ελέγξατε τη λίστα και ότι όλοι χρειάζονται ακόμη την πρόσβασή τους; Η επιβεβαίωση καταγράφεται με το όνομά σας.", "Do you confirm that you checked the list and that everyone still needs their access? The confirmation is recorded under your name."))) return;
+    try { setOpen(await api.post(`/admin/access-reviews/${open.id}/sign`)); toast(L("Ο έλεγχος καταγράφηκε.", "The review is recorded.")); load(); } catch (x) { err(x); }
+  };
+  return <>
+    <div className="row" style={{ marginBottom: 8 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Κάθε τρίμηνο βγάζετε τη λίστα όσων έχουν πρόσβαση, το Μάρκετινγκ την ελέγχει και η επιβεβαίωση καταγράφεται. Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση.",
+      "Every quarter you produce the list of who has access, Marketing checks it and the confirmation is recorded. Anyone who no longer needs access is switched off on the Users tab before confirming.")}</p>
+      <button className="btn p" onClick={make}>{L("Νέα λίστα για το τρέχον τρίμηνο", "New list for this quarter")}</button></div>
+    {rows.length === 0 && <Empty>{L("Δεν έχει γίνει έλεγχος πρόσβασης ακόμη.", "No access review has been done yet.")}</Empty>}
+    <table className="t resp"><thead><tr><th>{L("Τρίμηνο", "Quarter")}</th><th>{L("Λίστα από", "List by")}</th><th className="num">{L("Χρήστες", "Users")}</th><th className="num">{L("Χωρίς πρόσφατη σύνδεση", "No recent sign-in")}</th><th>{L("Επιβεβαίωση", "Confirmed")}</th><th /></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.id}><td data-l={L("Τρίμηνο", "Quarter")}>{r.quarter}</td><td data-l={L("Λίστα από", "List by")}>{r.generated_by}, {fmtDT(r.generated_at)}</td>
+        <td className="num" data-l={L("Χρήστες", "Users")}>{r.count}</td><td className="num" data-l={L("Χωρίς πρόσφατη σύνδεση", "No recent sign-in")}>{r.flagged}</td>
+        <td data-l={L("Επιβεβαίωση", "Confirmed")}>{r.signed_at ? `${r.signed_by}, ${fmtDT(r.signed_at)}` : <span className="pill review">{L("Εκκρεμεί", "Pending")}</span>}</td>
+        <td><button className="btn sm" onClick={() => api.get(`/admin/access-reviews/${r.id}`).then(setOpen).catch(err)}>{L("Προβολή", "View")}</button></td></tr>)}</tbody></table>
+    {open && <Modal wide title={L("Έλεγχος πρόσβασης ", "Access review ") + open.quarter} onClose={() => setOpen(null)}>
+      <table className="t resp"><thead><tr><th>{L("Όνομα", "Name")}</th><th>Email</th><th>{L("Ρόλοι", "Roles")}</th><th>{L("Τελευταία σύνδεση", "Last sign-in")}</th></tr></thead>
+        <tbody>{open.users.map((u: any) => <tr key={u.email}><td data-l={L("Όνομα", "Name")}>{u.name}</td><td data-l="Email">{u.email}</td><td data-l={L("Ρόλοι", "Roles")}>{u.roles.join(", ")}</td>
+          <td data-l={L("Τελευταία σύνδεση", "Last sign-in")}>{fmtDT(u.last_login) || "—"} {u.inactive && <span className="pill review">{u.idle_days == null ? L("ποτέ", "never") : L(`${u.idle_days} ημέρες`, `${u.idle_days} days`)}</span>}</td></tr>)}</tbody></table>
+      <div className="row" style={{ marginTop: 14 }}><a className="btn" href={`/api/admin/access-reviews/${open.id}/csv`} download>{L("Κατεβάστε το αρχείο (CSV)", "Download the file (CSV)")}</a><span className="sp" />
+        {open.signed_at ? <span className="small muted">{L("Επιβεβαιώθηκε από ", "Confirmed by ")}{open.signed_by}, {fmtDT(open.signed_at)}</span>
+          : <button className="btn g" onClick={sign}>{L("Επιβεβαίωση ελέγχου", "Confirm the review")}</button>}</div>
+    </Modal>}
+  </>;
+}
+
 export function Admin() {
   const { L, can } = useApp();
   const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["accounts", L("Λογαριασμοί δικτύων", "Network accounts"), can("admin.accounts")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
-    ["templates", L("Πρότυπα αναρτήσεων", "Post templates"), can("admin.settings")], ["reports", L("Αποστολή αναφορών", "Reports by e-mail"), can("stats.share")],
+    ["review", L("Έλεγχος πρόσβασης", "Access review"), can("admin.users")], ["templates", L("Πρότυπα αναρτήσεων", "Post templates"), can("admin.settings")], ["reports", L("Αποστολή αναφορών", "Reports by e-mail"), can("stats.share")],
     ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
   const [tab, setTab] = useState(tabs[0][0]);
   return <section className="card">
     <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "review" && <AccessReviews />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
   </section>;
 }

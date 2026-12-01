@@ -28,6 +28,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
     if (!people) { fd.delete("consent_form"); fd.delete("consent_valid_to"); }
     if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
     fd.set("captions", String(fd.get("captions") === "on"));
+    fd.set("brand", String(fd.get("brand") === "on"));
     setBusy(true);
     try { onDone(await api.post("/assets", fd)); } catch (x: any) { typeof x.detail === "string" ? setMsg(x.detail) : err(x); } finally { setBusy(false); }
   };
@@ -42,6 +43,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
       <Field label={L("Νοσοκομείο", "Hospital")}><select name="unit">{units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
       <Field label={L("Ετικέτες", "Tags")} opt={L("με κόμμα", "comma separated")}><input type="text" name="tags" /></Field>
     </div>
+    <label className="check"><input type="checkbox" name="brand" /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο", "SHSO brand kit: an approved logo, frame or template")}</span></label>
     <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
       <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
     {people && <div className="box info">
@@ -65,7 +67,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (a: any) => void; onC
 
 function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCancel: () => void }) {
   const { L, err } = useApp();
-  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, consent_valid_to: a.consent?.valid_to || "" });
+  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, consent_valid_to: a.consent?.valid_to || "" });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -77,6 +79,7 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
     <Field label={L("Περιγραφή (ελληνικά)", "Description (Greek)")}><textarea value={f.alt_el} onChange={set("alt_el")} required style={{ minHeight: 70 }} /></Field>
     <Field label={L("Περιγραφή (αγγλικά)", "Description (English)")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.alt_en} onChange={set("alt_en")} /></Field>
     <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
+    <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ", "SHSO brand kit")}</span></label>
     {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
     {a.consent && <Field label={L("Η συγκατάθεση ισχύει έως", "Consent valid until")}><input type="date" value={f.consent_valid_to} onChange={set("consent_valid_to")} /></Field>}
     {a.consent?.form_filename && <p className="small"><a href={`/api/assets/${a.id}/consent-form`}>{L("Έντυπο συγκατάθεσης", "Consent form")}: {a.consent.form_filename}</a></p>}
@@ -87,10 +90,10 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
 export function Library() {
   const { L, B, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
-  const [q, setQ] = useState(""); const [kind, setKind] = useState("");
+  const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [brand, setBrand] = useState(false);
   const [modal, setModal] = useState<any>(null);
-  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}`).then(setRows).catch(err);
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind]);
+  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}${brand ? "&brand=true" : ""}`).then(setRows).catch(err);
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind, brand]);
   const del = async (a: any) => {
     if (!confirm(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
     try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
@@ -99,6 +102,7 @@ export function Library() {
     <div className="row">
       <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
       <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
+      <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={brand} onChange={e => setBrand(e.target.checked)} /><span>{L("Γραφιστικό υλικό", "Brand kit")}</span></label>
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
     {rows && rows.length === 0 && <div className="card"><Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
@@ -108,6 +112,7 @@ export function Library() {
       <div className="in">
         <b>{B(a)}</b>
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
+        {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Γραφιστικό υλικό", "Brand kit")}</span>}
         <ConsentLine a={a} />
         {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}
         {a.convert_status === "failed" && <span className="neg small">{L("Η μετατροπή απέτυχε. Ανεβάστε το αρχείο ως MP4 ή JPG.", "Conversion failed. Upload the file as MP4 or JPG.")}</span>}

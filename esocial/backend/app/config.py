@@ -43,6 +43,9 @@ class Settings:
         self.smtp_starttls = _bool("SMTP_STARTTLS")
         self.mail_from = os.getenv("MAIL_FROM", "esocial@shso.org.cy")
 
+        # Teams: an incoming webhook address for the Marketing channel. Empty = no Teams notices.
+        self.teams_webhook = os.getenv("TEAMS_WEBHOOK_URL", "")
+
         # writing assistant: without GATEWAY_URL a built-in stub answers
         self.gateway_url = os.getenv("CLAUDE_GATEWAY_URL", "").rstrip("/")
         self.gateway_key = os.getenv("CLAUDE_GATEWAY_KEY", "")

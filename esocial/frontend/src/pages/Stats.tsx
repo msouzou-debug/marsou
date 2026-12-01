@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, num, pct, useApp, ymd } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
-import { Schedules } from "./Schedules";
+import { Schedules, ShareLinks } from "./Schedules";
 
 /** Report downloads. Plain links, so they also work in Safari on iPhone and in the installed app. */
 export function ExportButtons({ query }: { query: string }) {
@@ -133,6 +133,7 @@ export function Stats() {
           <tbody>{imports.map(i => <tr key={i.id}><td data-l={L("Πότε", "When")}>{fmtDT(i.at)}</td><td data-l={L("Λογαριασμός", "Account")}>{meta.nets[acc(i.account_id).network].n}: {B(acc(i.account_id))}</td>
             <td data-l={L("Αρχείο", "File")} style={{ wordBreak: "break-all" }}>{i.filename}</td><td data-l={L("Περίοδος", "Period")}>{fmtDay(i.date_from)} – {fmtDay(i.date_to)}</td><td className="num" data-l={L("Γραμμές", "Rows")}>{i.rows}</td></tr>)}</tbody></table>}</section>
     {can("stats.share") && <section className="card stack"><h2>{L("Αποστολή αναφορών με email", "Reports by e-mail")}</h2><Schedules /></section>}
+    {can("stats.share") && <section className="card stack"><h2>{L("Σύνδεσμος κοινοποίησης", "Share link")}</h2><ShareLinks start={start} end={end} account={account} /></section>}
     {modal && <Modal title={L("Εισαγωγή στατιστικών από CSV", "Import statistics from CSV")} onClose={() => setModal(false)}><Import onCancel={() => setModal(false)} onDone={() => { setModal(false); load(); }} /></Modal>}
   </div>;
 }

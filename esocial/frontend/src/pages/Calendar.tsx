@@ -12,7 +12,7 @@ export function Calendar() {
   const [month, setMonth] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; });   // any day inside the period shown
   const [posts, setPosts] = useState<any[]>([]);
   const [net, setNet] = useState(""); const [status, setStatus] = useState("");
-  const [unit, setUnit] = useState(""); const [camp, setCamp] = useState(""); const [mine, setMine] = useState(false);
+  const [unit, setUnit] = useState(""); const [camp, setCamp] = useState(""); const [accId, setAccId] = useState(""); const [mine, setMine] = useState(false);
   const [view, setViewState] = useState<"month" | "week" | "list">(() => (localStorage.getItem("esocial.calview") as any) || "month");
   const setView = (v: "month" | "week" | "list") => { setViewState(v); localStorage.setItem("esocial.calview", v); };
   const [camps, setCamps] = useState<any[]>([]);
@@ -28,10 +28,10 @@ export function Calendar() {
     const end = new Date(days[days.length - 1]); end.setDate(end.getDate() + 1);
     const q = new URLSearchParams({ start: days[0].toISOString(), end: end.toISOString() });
     if (net) q.set("network", net); if (status) q.set("status", status);
-    if (unit) q.set("unit", unit); if (camp) q.set("campaign_id", camp); if (mine) q.set("mine", "true");
+    if (unit) q.set("unit", unit); if (accId) q.set("account_id", accId); if (camp) q.set("campaign_id", camp); if (mine) q.set("mine", "true");
     api.get("/posts?" + q).then(setPosts).catch(err);
   };
-  useEffect(load, [month, view, net, status, unit, camp, mine]);
+  useEffect(load, [month, view, net, status, unit, camp, mine, accId]);
 
   const byDay = useMemo(() => { const m: Record<string, any[]> = {}; posts.forEach(p => { if (p.scheduled_at) (m[ymd(new Date(p.scheduled_at))] ||= []).push(p); }); return m; }, [posts]);
   const hday = (d: Date) => meta.health_days.filter((h: any) => h.month === d.getMonth() + 1 && h.day === d.getDate());
@@ -66,6 +66,8 @@ export function Calendar() {
     <div className="row">
       <select value={net} onChange={e => setNet(e.target.value)} aria-label={L("Δίκτυο", "Network")}>
         <option value="">{L("Όλα τα δίκτυα", "All networks")}</option>{Object.entries(meta.nets).map(([k, n]: any) => <option key={k} value={k}>{n.n}</option>)}</select>
+      <select value={accId} onChange={e => setAccId(e.target.value)} aria-label={L("Λογαριασμός", "Account")}>
+        <option value="">{L("Όλοι οι λογαριασμοί", "All accounts")}</option>{meta.accounts.filter((a: any) => a.active && (!net || a.network === net)).map((a: any) => <option key={a.id} value={a.id}>{meta.nets[a.network].s}: {B(a)}</option>)}</select>
       <select value={unit} onChange={e => setUnit(e.target.value)} aria-label={L("Νοσοκομείο", "Hospital")}>
         <option value="">{L("Όλα τα νοσοκομεία", "All hospitals")}</option>{meta.units.filter((u: any) => meta.accounts.some((a: any) => a.unit === u.key)).map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select>
       {camps.length > 0 && <select value={camp} onChange={e => setCamp(e.target.value)} aria-label={L("Εκστρατεία", "Campaign")}>

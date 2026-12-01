@@ -53,3 +53,32 @@ export function Schedules() {
     </form></Modal>}
   </>;
 }
+
+/** Share link: the report opens without sign-in until the link expires or is revoked. */
+export function ShareLinks({ start, end, account }: { start: string; end: string; account: string }) {
+  const { L, lang, err, toast } = useApp();
+  const [rows, setRows] = useState<any[]>([]);
+  const [fresh, setFresh] = useState<any>(null);
+  const [days, setDays] = useState(30);
+  const load = () => api.get("/stats/shares").then(setRows).catch(err);
+  useEffect(() => { load(); }, []);
+  const create = async () => {
+    try { setFresh(await api.post("/stats/shares", { start, end, account_id: account ? Number(account) : null, lang, days })); load(); } catch (x) { err(x); }
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(fresh.url); toast(L("Ο σύνδεσμος αντιγράφηκε.", "Link copied.")); } catch { toast(L("Επιλέξτε τον σύνδεσμο και αντιγράψτε τον.", "Select the link and copy it.")); } };
+  const revoke = async (s: any) => { if (!confirm(L("Ακύρωση του συνδέσμου; Όποιος τον έχει δεν θα μπορεί πια να ανοίξει την αναφορά.", "Revoke the link? Anyone who has it will no longer be able to open the report."))) return; try { await api.del(`/stats/shares/${s.id}`); if (fresh?.id === s.id) setFresh(null); load(); } catch (x) { err(x); } };
+  return <>
+    <p className="muted small" style={{ margin: 0 }}>{L("Ο σύνδεσμος ανοίγει την αναφορά της περιόδου που βλέπετε τώρα, χωρίς σύνδεση στο eSocial. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.",
+      "The link opens the report for the period you are looking at, without signing in to eSocial. Give it only to people who should see the figures.")}</p>
+    <div className="row"><label className="row small" style={{ gap: 6 }}>{L("Λήγει σε", "Expires in")}
+      <select value={days} onChange={e => setDays(Number(e.target.value))}><option value={7}>7 {L("ημέρες", "days")}</option><option value={30}>30 {L("ημέρες", "days")}</option><option value={90}>90 {L("ημέρες", "days")}</option></select></label>
+      <button className="btn p" onClick={create}>{L("Δημιουργία συνδέσμου", "Create a link")}</button></div>
+    {fresh && <div className="box info" role="status"><b>{L("Αντιγράψτε τον σύνδεσμο τώρα. Δεν θα εμφανιστεί ξανά.", "Copy the link now. It will not be shown again.")}</b>
+      <div className="row" style={{ marginTop: 6 }}><input type="text" readOnly value={fresh.url} onFocus={e => e.target.select()} aria-label={L("Σύνδεσμος κοινοποίησης", "Share link")} style={{ flex: "1 1 240px" }} />
+        <button className="btn" onClick={copy}>{L("Αντιγραφή", "Copy")}</button></div></div>}
+    <div className="list">{rows.map(s => <div key={s.id} className="item"><div className="body">
+      <b>{fmtDay(s.params.start)} – {fmtDay(s.params.end)}</b> <span className={"pill " + (s.live ? "approved" : "draft")}>{s.live ? L("Ισχύει", "Live") : s.revoked ? L("Ακυρώθηκε", "Revoked") : L("Έληξε", "Expired")}</span>
+      <div className="small muted">{L("λήγει ", "expires ")}{fmtDay(s.expires_at.slice(0, 10))} · {L("ανοίχτηκε ", "opened ")}{s.views} {L("φορές", "times")}</div></div>
+      {s.live && <button className="btn sm d" onClick={() => revoke(s)}>{L("Ακύρωση", "Revoke")}</button>}</div>)}</div>
+  </>;
+}

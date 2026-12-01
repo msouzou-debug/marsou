@@ -7,7 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth
 from .config import settings
-from .routers import assets, campaigns, meta, posts, public, stats
+from .routers import assets, campaigns, extras, meta, posts, public, stats
 
 app = FastAPI(title="eSocial", docs_url="/api/docs" if settings.env != "prod" else None, redoc_url=None,
               openapi_url="/api/openapi.json" if settings.env != "prod" else None)
@@ -31,7 +31,7 @@ async def guard(request: Request, call_next):
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="esocial_session",
                    max_age=settings.session_hours * 3600, same_site="lax", https_only=settings.cookie_secure)
 
-for r in (auth.router, meta.router, posts.router, assets.router, campaigns.router, public.router, stats.router):
+for r in (auth.router, meta.router, posts.router, assets.router, campaigns.router, public.router, stats.router, extras.router, extras.open_router):
     app.include_router(r)
 
 

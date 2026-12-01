@@ -1,0 +1,44 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { fsz, useApp } from "../ctx";
+import { Empty } from "../ui";
+
+/** Short help for each screen, shown by the "?" button and listed on the Manuals page. */
+export const HELP: Record<string, { el: [string, string]; en: [string, string] }> = {
+  overview: { el: ["Επισκόπηση", "Δείχνει τι βγαίνει τις επόμενες επτά ημέρες, τι περιμένει έγκριση και τι χρειάζεται προσοχή: συγκαταθέσεις που λήγουν, αναρτήσεις που σας επιστράφηκαν, ημέρες χωρίς ανάρτηση. Πατήστε μια ανάρτηση για να την ανοίξετε."],
+    en: ["Overview", "Shows what goes out in the next seven days, what is waiting for approval and what needs attention: consents about to expire, posts returned to you, days with no post. Click a post to open it."] },
+  calendar: { el: ["Ημερολόγιο", "Τρεις προβολές: Μήνας, Εβδομάδα, Λίστα. Φιλτράρετε ανά δίκτυο, λογαριασμό, νοσοκομείο, εκστρατεία και κατάσταση. Σύρετε μια ανάρτηση σε άλλη ημέρα για να αλλάξετε ημερομηνία. Αν είχε εγκριθεί, επιστρέφει για έγκριση."],
+    en: ["Calendar", "Three views: Month, Week, List. Filter by network, account, hospital, campaign and status. Drag a post to another day to change its date. If it was approved, it goes back for approval."] },
+  compose: { el: ["Νέα ανάρτηση", "Επιλέξτε λογαριασμούς, γράψτε το κείμενο ή ξεκινήστε από πρότυπο, ορίστε ημερομηνία, προσθέστε αρχεία και σημειώστε τους ελέγχους. Το κίτρινο πλαίσιο δίπλα στο κουμπί λέει τι λείπει. Ό,τι είναι σε αγκύλες [ ] το συμπληρώνετε εσείς. Ο «Σύντομος σύνδεσμος» προσθέτει τα στοιχεία της εκστρατείας σε έναν σύνδεσμο και μετρά τα κλικ."],
+    en: ["New post", "Choose accounts, write the text or start from a template, set the date, add files and tick the checks. The yellow box next to the button says what is missing. Fill in anything in square brackets [ ]. “Short link” adds the campaign's tags to a link and counts its clicks."] },
+  approvals: { el: ["Εγκρίσεις", "Όσες αναρτήσεις περιμένουν έγκριση. Έγκριση, αίτημα αλλαγών ή απόρριψη, πάντα με σχόλιο στις δύο τελευταίες. Κανείς δεν εγκρίνει δική του ανάρτηση. Οι ευαίσθητες αναρτήσεις χρειάζονται δεύτερη έγκριση. Η «Εξωτερική έγκριση» στέλνει σύνδεσμο σε πρόσωπο χωρίς λογαριασμό."],
+    en: ["Approvals", "Every post waiting for approval. Approve, request changes or reject, always with a comment for the last two. Nobody approves their own post. Sensitive posts need a second approval. “External approval” sends a link to someone without an account."] },
+  campaigns: { el: ["Εκστρατείες", "Κάθε εκστρατεία έχει στόχο, ημερομηνίες, λογαριασμούς και προϋπολογισμό ανά δίκτυο. Η οθόνη της δείχνει την πρόοδο σε σχέση με τον χρόνο, το υπόλοιπο και το κόστος ανά κλικ. Η δαπάνη καταχωρίζεται με το χέρι."],
+    en: ["Campaigns", "Each campaign has a target, dates, accounts and a budget per network. Its screen shows progress against time, the remaining budget and the cost per click. Spend is entered by hand."] },
+  ideas: { el: ["Ιδέες", "Κρατήστε ιδέες και παραδείγματα, ψηφίστε όσες αξίζουν και μετατρέψτε μια ιδέα σε πρόχειρη ανάρτηση με ένα πάτημα."],
+    en: ["Ideas", "Keep ideas and examples, vote for the ones worth doing and turn an idea into a draft post in one click."] },
+  library: { el: ["Βιβλιοθήκη πολυμέσων", "Κάθε αρχείο έχει περιγραφή και, όταν εικονίζονται πρόσωπα, έντυπο συγκατάθεσης με ημερομηνία λήξης. Αρχείο με συγκατάθεση που έληξε δεν μπαίνει σε ανάρτηση. Το «Γραφιστικό υλικό» δείχνει μόνο λογότυπα, πλαίσια και πρότυπα."],
+    en: ["Media library", "Every file has a description and, when people appear, a consent form with an expiry date. A file whose consent has expired cannot go into a post. “Brand kit” shows only logos, frames and templates."] },
+  stats: { el: ["Στατιστικά και αναφορές", "Τα στοιχεία έρχονται από τα αρχεία CSV των δικτύων: «Εισαγωγή CSV», έλεγχος, αποθήκευση. Η αναφορά κατεβαίνει σε Excel, PDF, PowerPoint και HTML. Μπορείτε να ορίσετε αποστολή με email ή να δώσετε σύνδεσμο κοινοποίησης που ανοίγει χωρίς σύνδεση."],
+    en: ["Statistics and reports", "Figures come from the networks' CSV files: Import CSV, check, save. The report downloads as Excel, PDF, PowerPoint and HTML. You can schedule it by e-mail or give out a share link that opens without sign-in."] },
+  admin: { el: ["Διαχείριση", "Χρήστες και ρόλοι, λογαριασμοί δικτύων, πρότυπα αναρτήσεων, αποστολή αναφορών, έλεγχος πρόσβασης κάθε τρίμηνο, ημερολόγιο ελέγχου και ημέρες υγείας. Κάθε χρήστης βλέπει όσες καρτέλες του επιτρέπει ο ρόλος του."],
+    en: ["Administration", "Users and roles, network accounts, post templates, reports by e-mail, the quarterly access review, the audit log and health days. Each user sees the tabs their role allows."] },
+  help: { el: ["Εγχειρίδια", "Ο οδηγός χρήστη και το αρχείο ελέγχου αποδοχής, για κατέβασμα."], en: ["Manuals", "The user guide and the acceptance-test workbook, to download."] },
+};
+
+export function Help() {
+  const { L, B, lang, err } = useApp();
+  const [docs, setDocs] = useState<any[] | null>(null);
+  useEffect(() => { api.get("/docs-list").then(setDocs).catch(err); }, []);
+  return <div className="stack">
+    <section className="card"><h2>{L("Εγχειρίδια", "Manuals")}</h2>
+      <div className="list">
+        {docs && docs.length === 0 && <Empty>{L("Δεν υπάρχουν αρχεία.", "No files.")}</Empty>}
+        {(docs || []).map(d => <div key={d.name} className="item"><div className="body"><b>{B(d, "title")}</b><div className="small muted">{d.name}, {fsz(d.size)}</div></div>
+          <a className="btn" href={`/api/docs-file/${d.name}`} download>{L("Κατεβάστε το αρχείο", "Download the file")}</a></div>)}
+      </div></section>
+    <section className="card"><h2>{L("Σύντομη βοήθεια ανά οθόνη", "Short help for each screen")}</h2>
+      <dl style={{ margin: "10px 0 0" }}>{Object.entries(HELP).filter(([k]) => k !== "help").map(([k, h]) => <div key={k} style={{ marginBottom: 12 }}>
+        <dt style={{ fontWeight: "bold" }}><a href={"#/" + k}>{h[lang][0]}</a></dt><dd style={{ margin: "2px 0 0" }}>{h[lang][1]}</dd></div>)}</dl></section>
+  </div>;
+}

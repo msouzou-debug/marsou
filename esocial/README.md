@@ -31,6 +31,12 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 | Post templates (nine generic ones, editable by the administrator); unfilled [brackets] block submission | Done, tested |
 | Reports by e-mail, weekly or monthly, to the Marketing team plus added addresses | Done, tested |
 | 60-day inactive-user flag | Done, tested |
+| Share link for a statistics report (expires, can be revoked, address shown once) | Done, tested |
+| Short links that add the campaign's UTM tags and count clicks | Done, tested |
+| Help for each screen (“?”) and the manuals inside the app | Done, tested |
+| Quarterly access review with recorded confirmation | Done, tested |
+| Brand-kit files in the library; calendar filter by account | Done, tested |
+| Teams notice when a post is submitted | Written behind `TEAMS_WEBHOOK_URL`, **not tested** |
 | Installable on phones (manifest, icons, service worker, offline shell) | Done, tested on emulated Android and iPhone screens |
 | Entra ID sign-in | Written, **not tested** (no tenant access from the build environment) |
 | Claude Gateway assistant | Written behind config, **not tested**; a stub answers until the URL is set |
@@ -66,8 +72,8 @@ so it has to be checked on the QA server with real devices.
 
 ## Not built yet
 
-Share links for reports, OneDrive/SharePoint/Canva file sources, Teams notices, short links, brand kit per hospital,
-LDAP sign-in (only if IT chooses AD over Entra ID). Phase 2 and 3 items are out of scope.
+OneDrive/SharePoint/Canva file sources (need Microsoft Graph permissions from IT) and LDAP sign-in (only if IT
+chooses Active Directory over Entra ID). Everything else in the v1 scope is built. Phase 2 and 3 are out of scope.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -164,16 +170,19 @@ and how to start the services. Later runs back up the database, install, restart
 
 Docker Compose files remain for a developer's machine (`docker compose up --build`); they were never run.
 
-## Manual and UAT pack
+## Manual, UAT pack and the questions for IT
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `docs/eSocial_Manual_v1.1.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots docs/eSocial_Manual_v1.1.docx` |
-| `docs/eSocial_UAT_v1.1.xlsx` | 81 scenarios (67 for what is built, 5 for outstanding v1 items, 9 for phase 2), defect log, summary with live formulas, sign-off | `python docs/build_uat.py docs/eSocial_UAT_v1.1.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.2.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.2.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.2.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.2.xlsx` |
+| `docs/eSocial_Erotimata_Pliroforikis.docx` | Eleven questions for the IT Department about the installation, in Greek, with a box for each answer | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
 
-The manual's rights table is read from `backend/app/rules.py`, the table the application enforces. The UAT scenarios
-are in `docs/uat_scenarios.py`. `docs/sample_meta_export.csv` is an invented file in the shape of a Meta export.
+The manual and the UAT workbook are served inside the application under «Εγχειρίδια» (signed-in users only); the file
+names are listed in `backend/app/routers/extras.py`. The manual's rights table is read from `backend/app/rules.py`.
+The UAT scenarios are in `docs/uat_scenarios.py`. `docs/sample_meta_export.csv` is an invented file in the shape of a
+Meta export.
 
 ## Layout
 

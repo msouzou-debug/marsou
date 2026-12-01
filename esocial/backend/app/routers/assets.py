@@ -33,12 +33,12 @@ def _load(db: Session, asset_id: int, user: User) -> Asset:
 
 
 @router.get("")
-def list_assets(q: str = "", kind: str = "", unit: str = "", user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+def list_assets(q: str = "", kind: str = "", unit: str = "", brand: bool = False, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
     rows = db.scalars(select(Asset).where(Asset.deleted_at.is_(None)).order_by(Asset.id.desc())).all()
     ql = q.strip().lower()
     out = []
     for a in rows:
-        if not _can_see(user, a) or (kind and a.kind != kind) or (unit and a.unit_key != unit):
+        if not _can_see(user, a) or (kind and a.kind != kind) or (unit and a.unit_key != unit) or (brand and not a.brand):
             continue
         if ql and ql not in " ".join([a.name_el, a.name_en, a.filename, a.alt_el, a.alt_en, *(a.tags or [])]).lower():
             continue
@@ -65,7 +65,7 @@ def _thumb(data: bytes) -> bytes | None:
 def upload(
     file: UploadFile = File(...), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
     alt_en: str = Form(""), unit: str = Form("central"), tags: str = Form(""), source: str = Form("pc"),
-    has_people: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
+    has_people: bool = Form(False), brand: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
     consent_valid_to: Optional[date] = Form(None), consent_valid_from: Optional[date] = Form(None),
     consent_scope: str = Form(""), person_ref: str = Form(""),
     captions: bool = Form(False), captions_file: Optional[UploadFile] = File(None),
@@ -117,7 +117,7 @@ def upload(
     a = Asset(name_el=name_el.strip(), name_en=name_en.strip(), storage_key=key, thumb_key=thumb_key,
               filename=file.filename or "file", mime=file.content_type or "application/octet-stream", kind=kind,
               size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
-              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people,
+              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, brand=brand,
               captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
               consent_id=consent.id if consent else None, uploaded_by=user.id,
               convert_status="pending" if convert.needed(file.filename or "", kind) or kind == "video" else "none")
@@ -137,6 +137,7 @@ class AssetEdit(BaseModel):
     alt_en: Optional[str] = None
     tags: Optional[list[str]] = None
     captions: Optional[bool] = None
+    brand: Optional[bool] = None
     consent_valid_to: Optional[date] = None
     consent_scope: Optional[str] = None
 
@@ -146,7 +147,7 @@ def edit(asset_id: int, body: AssetEdit, user: User = Depends(auth.require("lib.
     a = _load(db, asset_id, user)
     auth.check(user, "lib.edit", (), a.uploaded_by == user.id)
     before = asset_out(a)
-    for f in ("name_el", "name_en", "alt_el", "alt_en", "tags", "captions"):
+    for f in ("name_el", "name_en", "alt_el", "alt_en", "tags", "captions", "brand"):
         v = getattr(body, f)
         if v is not None:
             setattr(a, f, v.strip() if isinstance(v, str) else v)

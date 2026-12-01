@@ -88,7 +88,7 @@ def _apply(db: Session, post: Post, body: PostIn, user: User) -> tuple[bool, dic
 @router.get("")
 def list_posts(start: Optional[datetime] = None, end: Optional[datetime] = None, status: Optional[str] = None,
                network: Optional[str] = None, campaign_id: Optional[int] = None, mine: bool = False,
-               unit: Optional[str] = None, owner_id: Optional[int] = None,
+               unit: Optional[str] = None, owner_id: Optional[int] = None, account_id: Optional[int] = None,
                user: User = Depends(auth.require("post.view")), db: Session = Depends(get_db)):
     q = select(Post).order_by(Post.scheduled_at.is_(None), Post.scheduled_at, Post.id)
     if start:
@@ -111,6 +111,8 @@ def list_posts(start: Optional[datetime] = None, end: Optional[datetime] = None,
         if network and network not in {a.network for a in p.accounts}:
             continue
         if unit and unit not in post_units(p):
+            continue
+        if account_id and account_id not in [a.id for a in p.accounts]:
             continue
         out.append(post_out(db, p, user))
     return out
@@ -201,6 +203,7 @@ def submit(post_id: int, user: User = Depends(auth.require("post.edit")), db: Se
     for a in approvers:
         mailer.send(db, a.email, f"eSocial: ανάρτηση #{post.id} για έγκριση / post #{post.id} awaiting approval",
                     f"{user.name}\n\n{post.text_el[:500]}\n\n{settings.public_url}/#/approvals")
+    mailer.teams(f"eSocial: ανάρτηση #{post.id} για έγκριση ({user.name}). {settings.public_url}/#/approvals")
     return post_out(db, post, user, detail=True)
 
 

@@ -94,6 +94,13 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     set({ scheduled_at: t.toISOString() });
     toast(L(`Προτεινόμενη ώρα για ${meta.nets[n].n}. Η πρόταση είναι ενδεικτική μέχρι να εισαχθούν στατιστικά.`, `Suggested time for ${meta.nets[n].n}. Indicative until statistics are loaded.`));
   };
+  const shortLink = async () => {
+    const url = prompt(L("Η διεύθυνση που θέλετε να μπει στην ανάρτηση (https://…)", "The address you want in the post (https://…)"), "https://");
+    if (!url || url === "https://") return;
+    try { const r = await api.post("/links", { url: url.trim(), campaign_id: d.campaign_id }); set({ text_el: (d.text_el + " " + r.short).trim() });
+      toast(L("Ο σύντομος σύνδεσμος μπήκε στο κείμενο. Τα κλικ του μετριούνται.", "The short link was added to the text. Its clicks are counted.")); }
+    catch (e: any) { toast(e.status === 422 ? L("Η διεύθυνση πρέπει να ξεκινά με https:// και να μην έχει κενά.", "The address must start with https:// and have no spaces.") : L("Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.", "Something went wrong. Try again.")); }
+  };
   const move = (i: number) => { const a = [...d.asset_ids];[a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ asset_ids: a }); };
 
   const groups = meta.units.map((u: any) => ({ u, list: (ro ? meta.accounts.filter((a: any) => d.accounts.includes(a.id)) : myAccounts).filter((a: any) => a.unit === u.key) })).filter((g: any) => g.list.length);
@@ -127,6 +134,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
             set({ text_el: t.text_el, text_en: t.text_en || "" }); }}>
             <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
         <Field label={L("Κείμενο στα ελληνικά", "Greek text")}><textarea lang="el" value={d.text_el} onChange={e => set({ text_el: e.target.value })} style={{ minHeight: 130 }} aria-describedby="cnt" /></Field>
+        {!ro && <div className="row" style={{ justifyContent: "flex-end", marginTop: 4 }}><button type="button" className="btn sm" onClick={shortLink}>{L("Σύντομος σύνδεσμος", "Short link")}</button></div>}
         <div id="cnt" className={"small " + (minLim && d.text_el.length > minLim ? "neg" : "muted")} style={{ textAlign: "right" }}>
           {d.text_el.length}{minLim ? ` / ${minLim} ${L("χαρακτήρες (το μικρότερο όριο από τα δίκτυα που επιλέξατε)", "characters (lowest limit of the chosen networks)")}` : ` ${L("χαρακτήρες", "characters")}`}</div>
         <Field label={L("Κείμενο στα αγγλικά", "English text")} opt={L("προαιρετικό", "optional")}><textarea lang="en" value={d.text_en} onChange={e => set({ text_en: e.target.value })} style={{ minHeight: 80 }} /></Field>
