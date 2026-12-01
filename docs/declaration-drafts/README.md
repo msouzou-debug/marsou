@@ -1,12 +1,13 @@
-# Declaration drafts (01/12/2026), not in use
+# Declaration drafts (01/12/2026)
 
 Drafts for Ιατρικό Αρχείο, who own the «Δήλωση για καταβολή των εξόδων νοσηλείας των επί
-πληρωμή ασθενών». Nothing here is served by the tool; the live forms are in
-`seed/declarations/`.
+πληρωμή ασθενών». The live forms are in `seed/declarations/`. The corrected English is live; the Arabic
+is still a draft.
 
 | File | What it is |
 |---|---|
-| `en-corrected-DRAFT.pdf` | ΔΚΔ-ΕΝ-010.ΑΑ-04 with the line left in Greek («Όνομα συνοδού:») replaced by «Escort’s Name:». The Greek is covered, not removed, so it is still in the PDF's text layer: the permanent fix is in Ιατρικό Αρχείο's source Word file. |
+| `en-corrected-01-12-2026.pdf` | **In use since 01/12/2026** as `seed/declarations/en.pdf` (approved as a valid correction). |
+| (was `en-corrected-DRAFT.pdf`) | ΔΚΔ-ΕΝ-010.ΑΑ-04 with the line left in Greek («Όνομα συνοδού:») replaced by «Escort’s Name:». The Greek is covered, not removed, so it is still in the PDF's text layer: the permanent fix is in Ιατρικό Αρχείο's source Word file. |
 | `ar-DRAFT.docx` | Arabic translation of the English form, same structure and header. Code and date left blank (`ΔΚΔ-ΕΝ-0__.ΑΑ-01`) for Ιατρικό Αρχείο to assign. Marked ΣΧΕΔΙΟ / DRAFT in the page header. |
 | `ar-DRAFT-preview.pdf` | The same, rendered for viewing. |
 | `build_ar.js` | Rebuilds the Arabic docx (`node build_ar.js out.docx logo.png`). |

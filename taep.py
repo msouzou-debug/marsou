@@ -1467,6 +1467,7 @@ DECLARATION_CATEGORIES = frozenset({"600"})
 # language, put the PDF in seed/declarations/ and a line here.
 DECLARATION_LANGUAGES = (
     ("el", "Ελληνικά", "ΔΚΔ-ΕΝ-009"),
+    # 01/12/2026: the line left in Greek («Όνομα συνοδού») now reads «Escort’s Name».
     ("en", "English", "ΔΚΔ-ΕΝ-010"),
     ("ru", "Русский", "ΔΚΔ-ΕΝ-045"),
     ("fr", "Français", "ΔΚΔ-ΕΝ-047"),
