@@ -76,6 +76,7 @@ EN = {
     "Φύλο": "Gender",
     "Τηλέφωνο": "Telephone",
     "Τουλάχιστον 8 ψηφία": "At least 8 digits",
+    "σχέδιο": "draft",
     "Το αντίγραφο φυλάσσεται στον φάκελο του περιστατικού· δεν ανεβαίνει στο σύστημα.":
         "The copy is kept in the patient's paper file; it is not uploaded to the system.",
     "Δήλωση": "Declaration",

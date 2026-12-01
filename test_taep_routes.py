@@ -2809,3 +2809,19 @@ def test_the_triage_only_finder_lists_a_costing_with_no_services(client, app):
     found = {r["id"] for r in app.ctx["db_execute"](QUERY.replace("?", "%s"), (SINCE,),
                                                     fetch=True)}
     assert bare in found and priced not in found
+
+
+def test_the_arabic_declaration_is_marked_as_a_draft(client, app):
+    """01/12/2026: offered before a qualified translator has checked it, so every place
+    it appears says so: the language name, the costing button, and the form's header."""
+    from io import BytesIO
+    from pypdf import PdfReader
+    names = {code: name for code, name, _ in taep.DECLARATION_LANGUAGES}
+    assert "ΣΧΕΔΙΟ" in names["ar"]
+    form = PdfReader(taep.os.path.join(taep.DECLARATION_DIR, "ar.pdf")).pages[0].extract_text()
+    assert "DRAFT" in form
+    episode_id = create(client, app, code="600", episode_number="E-AR-DRAFT")
+    page = client.get("/taep/%d" % episode_id).get_data(as_text=True)
+    assert re.search(r'/declaration/ar"[^>]*>AR <span class="badge[^"]*">σχέδιο</span>', page)
+    filled = client.get("/taep/%d/declaration/ar" % episode_id).data
+    assert "DRAFT" in PdfReader(BytesIO(filled)).pages[0].extract_text()

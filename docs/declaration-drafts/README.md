@@ -1,8 +1,8 @@
 # Declaration drafts (01/12/2026)
 
 Drafts for Ιατρικό Αρχείο, who own the «Δήλωση για καταβολή των εξόδων νοσηλείας των επί
-πληρωμή ασθενών». The live forms are in `seed/declarations/`. The corrected English is live; the Arabic
-is still a draft.
+πληρωμή ασθενών». The live forms are in `seed/declarations/`. The corrected English is live. The Arabic is live too since 01/12/2026, **marked as a
+draft** (red header on the form, «ΣΧΕΔΙΟ» on every button), as `seed/declarations/ar.pdf`.
 
 | File | What it is |
 |---|---|

@@ -1471,6 +1471,11 @@ DECLARATION_LANGUAGES = (
     ("en", "English", "ΔΚΔ-ΕΝ-010"),
     ("ru", "Русский", "ΔΚΔ-ΕΝ-045"),
     ("fr", "Français", "ΔΚΔ-ΕΝ-047"),
+    # 01/12/2026: a DRAFT translation from the English form, not yet checked by a
+    # qualified translator or issued by Ιατρικό Αρχείο. The form says so in red at the
+    # top, and «ΣΧΕΔΙΟ» in the name marks it on every button and picker. Replace the
+    # PDF and drop the word once the issued version arrives.
+    ("ar", "العربية — ΣΧΕΔΙΟ", "σχέδιο"),
 )
 DECLARATION_DIR = os.path.join(SEED_DIR, "declarations")
 
@@ -1504,7 +1509,18 @@ DECLARATION_FIELDS = {
            "address": (118.6, 253.4, 395.4), "phone": (171.7, 232.7, 80.1),
            "day": (104.5, 150.2, 44.0), "month": (151.5, 150.2, 38.0),
            "year": (193.7, 150.2, 40.0)},
+    # Right-to-left: each blank was matched to its run on the rendered page. The date
+    # is written left to right as dd/mm/yyyy, the way Western digits read in Arabic.
+    "ar": {"episode": (113.3, 641.7, 80.0), "signer": (280.9, 611.6, 198.0),
+           "signer_id": (439.5, 593.6, 99.0), "hospital": (223.1, 557.6, 132.0),
+           "hospital2": (227.7, 539.6, 135.0), "name": (135.8, 320.0, 352.0),
+           "address": (131.8, 299.0, 374.0), "phone": (375.6, 278.0, 99.0),
+           "day": (382.7, 194.0, 36.0), "month": (424.9, 194.0, 36.0),
+           "year": (464.0, 194.0, 44.0)},
 }
+
+
+RTL_DECLARATIONS = frozenset({"ar"})
 
 
 def declaration_values(ctx, episode, today=None):
@@ -1559,7 +1575,15 @@ def render_declaration_pdf(ctx, lang, episode):
         if not value or field not in DECLARATION_FIELDS[lang]:
             continue
         x, y, room = DECLARATION_FIELDS[lang][field]
-        draw_fitted(pdf, x + 2, y, value, room - 4, font, size=10, floor=6.0)
+        if lang in RTL_DECLARATIONS and field not in ("day", "month", "year"):
+            # Right-to-left: the label is on the right, so the value sits next to it.
+            size = 10.0
+            while pdf.stringWidth(value, font, size) > room - 4 and size > 6.0:
+                size -= 0.5
+            pdf.setFont(font, size)
+            pdf.drawRightString(x + room - 2, y, value)
+        else:
+            draw_fitted(pdf, x + 2, y, value, room - 4, font, size=10, floor=6.0)
     pdf.showPage()
     pdf.save()
     # Attach to the writer first, then merge: the order every pypdf version accepts.

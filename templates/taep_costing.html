@@ -126,7 +126,7 @@
         <i class="bi bi-printer"></i> {{ t('Δήλωση') }}</span>
       {% for code, name, _ in declaration_languages %}
         <a href="/taep/{{ episode.id }}/declaration/{{ code }}" target="_blank" rel="noopener"
-           class="btn btn-outline-secondary btn-action" title="{{ name }}">{{ code | upper }}</a>
+           class="btn btn-outline-secondary btn-action" title="{{ name }}">{{ code | upper }}{% if 'ΣΧΕΔΙΟ' in name %} <span class="badge bg-warning text-dark">{{ t('σχέδιο') }}</span>{% endif %}</a>
       {% endfor %}
     </div>
     {% endif %}
