@@ -35,6 +35,5 @@ export const ACT: Record<string, [string, string]> = {
   submit: ["Υποβολή για έγκριση", "Submitted for approval"], approve: ["Έγκριση", "Approved"], changes: ["Ζητήθηκαν αλλαγές", "Changes requested"],
   reject: ["Απόρριψη", "Rejected"], moved: ["Αλλαγή ημερομηνίας, επιστροφή για έγκριση", "Date changed, sent back for approval"],
   edited: ["Αλλαγή περιεχομένου, επιστροφή για έγκριση", "Content changed, sent back for approval"],
-  extsent: ["Στάλθηκε για εξωτερική έγκριση", "Sent for external approval"], extok: ["Εξωτερική έγκριση", "External approval"],
-  extchanges: ["Εξωτερικός ελεγκτής ζήτησε αλλαγές", "External reviewer asked for changes"], published: ["Δημοσιεύτηκε", "Published"],
+  published: ["Δημοσιεύτηκε", "Published"],
 };

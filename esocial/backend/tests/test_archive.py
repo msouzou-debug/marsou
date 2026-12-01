@@ -34,10 +34,11 @@ def _publish(ed, ap, **kw):
 def test_nothing_is_queued_while_switched_off(login, db):
     pid = _publish(login(EDITOR), login(APPROVER))
     assert db.scalar(select(ArchiveOutbox).where(ArchiveOutbox.post_id == pid)) is None and archive.send_pending(db) == 0
+    assert settings.earchive_category == "Εγκύκλιοι" and settings.earchive_site == "HQ"
 
 
 def test_published_post_goes_to_earchive(login, db, monkeypatch):
-    for k, v in (("earchive_url", "http://127.0.0.1:5011/api/v1/ingest/documents"), ("earchive_token", "T"), ("earchive_category", "Επικοινωνία"), ("earchive_site", "ΚΔ")):
+    for k, v in (("earchive_url", "http://127.0.0.1:5011/api/v1/ingest/documents"), ("earchive_token", "T"), ("earchive_category", "Εγκύκλιοι"), ("earchive_site", "HQ")):
         monkeypatch.setattr(settings, k, v)
     ed = login(EDITOR)
     pid = _publish(ed, login(APPROVER))
@@ -70,7 +71,7 @@ def test_published_post_goes_to_earchive(login, db, monkeypatch):
 
 
 def test_refused_record_waits_and_outage_retries(login, db, monkeypatch):
-    for k, v in (("earchive_url", "http://127.0.0.1:5011/x"), ("earchive_token", "T"), ("earchive_category", "Επικοινωνία"), ("earchive_site", "ΚΔ")):
+    for k, v in (("earchive_url", "http://127.0.0.1:5011/x"), ("earchive_token", "T"), ("earchive_category", "Εγκύκλιοι"), ("earchive_site", "HQ")):
         monkeypatch.setattr(settings, k, v)
     ed, ap = login(EDITOR), login(APPROVER)
     p1, p2 = _publish(ed, ap), _publish(ed, ap)
@@ -81,8 +82,15 @@ def test_refused_record_waits_and_outage_retries(login, db, monkeypatch):
     r1, r2 = (db.scalar(select(ArchiveOutbox).where(ArchiveOutbox.post_id == p)) for p in (p1, p2))
     assert r1.status == "pending" and "503" in r1.last_error            # eArchive down: tried again next run
     assert r2.status == "failed" and "SCHEMA_INVALID" in r2.last_error   # refused: waits for a person
-    monkeypatch.setattr(archive.httpx, "post", lambda url, **kw: Resp(201, {"protocol_number": "N-1"}))
-    assert archive.send_pending(db) == 1
+    monkeypatch.setattr(archive.httpx, "post", lambda url, **kw: Resp(409, {"protocol_number": "ΚΔ/2026/000200"}, text="DUPLICATE_SOURCE_REF"))
+    assert archive.send_pending(db) == 1                                 # already filed earlier: marked sent with eArchive's number
+    db.expire_all()
+    assert db.get(ArchiveOutbox, r1.id).protocol_number == "ΚΔ/2026/000200"
+    p3 = _publish(ed, ap)
+    monkeypatch.setattr(archive.httpx, "post", lambda url, **kw: Resp(401, text="bad token"))
+    archive.send_pending(db)
+    db.expire_all()
+    assert db.scalar(select(ArchiveOutbox).where(ArchiveOutbox.post_id == p3)).status == "failed"   # a token problem is not retried for ever
     month = archive.queue_audit_month(db, date.today().replace(day=1) + timedelta(days=32))   # "next month": this month's log
     db.commit()
     assert month.source_ref == "audit:" + date.today().strftime("%Y-%m") and month.meta["personal_data"] is True and month.files[0]["mime"] == "text/csv"

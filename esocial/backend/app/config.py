@@ -15,8 +15,17 @@ class Settings:
         self.public_url = os.getenv("PUBLIC_URL", "http://localhost:5173").rstrip("/")
         self.timezone = os.getenv("ESOCIAL_TZ", "Asia/Nicosia")
 
-        # auth: "dev" shows a user picker (never in prod), "entra" uses Microsoft Entra ID
+        # auth: "ldap" = Windows user name and password checked against Active Directory, plus local accounts (as eFinance);
+        # "entra" = Microsoft Entra ID; "dev" = a user picker (never in prod)
         self.auth_mode = os.getenv("AUTH_MODE", "dev")
+        # Same names and meaning as eFinance's ad_* settings
+        self.ad_server = os.getenv("AD_SERVER", "")                  # one domain controller host name
+        self.ad_use_ssl = _bool("AD_USE_SSL", "0")                   # 0 = port 389 with StartTLS before the bind; 1 = LDAPS
+        self.ad_port = int(os.getenv("AD_PORT", "636" if self.ad_use_ssl else "389"))
+        self.ad_ca_file = os.getenv("AD_CA_FILE", "")                # IT's CA certificate; empty = the server's own CA store
+        self.ad_domain = os.getenv("AD_DOMAIN", "ihcis.local")       # users bind as <user name>@<domain>
+        self.login_max_fails = int(os.getenv("LOGIN_MAX_FAILS", "5"))
+        self.login_lock_minutes = int(os.getenv("LOGIN_LOCK_MINUTES", "15"))
         self.entra_tenant = os.getenv("ENTRA_TENANT_ID", "")
         self.entra_client_id = os.getenv("ENTRA_CLIENT_ID", "")
         self.entra_client_secret = os.getenv("ENTRA_CLIENT_SECRET", "")
@@ -55,8 +64,8 @@ class Settings:
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")
         self.earchive_token = os.getenv("EARCHIVE_TOKEN", "")
-        self.earchive_category = os.getenv("EARCHIVE_CATEGORY", "")        # decided by the owner; from eArchive's fixed list
-        self.earchive_site = os.getenv("EARCHIVE_SITE", "")                # eArchive site code used in folder_hints
+        self.earchive_category = os.getenv("EARCHIVE_CATEGORY", "Εγκύκλιοι")  # maps to the 3-year class «Εγκύκλιοι και ανακοινώσεις»
+        self.earchive_site = os.getenv("EARCHIVE_SITE", "HQ")                 # eArchive maps HQ to the social-media folder in registry ΚΔ
         self.earchive_sender = os.getenv("EARCHIVE_SENDER", "Γραφείο Επικοινωνίας ΟΚΥπΥ")
         # OneDrive / SharePoint file picker: needs Entra sign-in and the delegated permission Files.Read.All
         self.cloud_files = _bool("CLOUD_FILES", "0") and self.auth_mode == "entra"
@@ -71,8 +80,8 @@ class Settings:
         self.gateway_model = os.getenv("CLAUDE_GATEWAY_MODEL", "claude-sonnet-5-5")
 
         if self.env == "prod":
-            if self.auth_mode != "entra":
-                raise RuntimeError("AUTH_MODE must be 'entra' in production")
+            if self.auth_mode not in ("ldap", "entra"):
+                raise RuntimeError("AUTH_MODE must be 'ldap' or 'entra' in production")
             if self.secret_key == "dev-only-change-me":
                 raise RuntimeError("Set SECRET_KEY in production")
 

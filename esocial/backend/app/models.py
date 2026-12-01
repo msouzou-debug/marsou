@@ -19,6 +19,10 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     entra_oid: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    username: Mapped[Optional[str]] = mapped_column(String(100), unique=True)  # Windows (AD) user name, lower case
+    password_hash: Mapped[Optional[str]] = mapped_column(String(300))  # only for local accounts; AD users have none
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
     email: Mapped[str] = mapped_column(String(200), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -127,6 +131,8 @@ class Approval(Base):
 
 
 class ExternalReview(Base):
+    """Not in use: external approval by link was removed on 01/12/2026 (owner's decision). The table stays for history."""
+
     __tablename__ = "external_reviews"
     id: Mapped[int] = mapped_column(primary_key=True)
     post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))

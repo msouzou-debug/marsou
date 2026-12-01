@@ -120,6 +120,87 @@ def set_lang(body: Lang, user: User = Depends(current_user), db: Session = Depen
     return {"lang": body.lang}
 
 
+# ---------------- Windows user name and password (Active Directory), plus local accounts ----------------
+def hash_password(password: str) -> str:
+    import hashlib
+    import os
+
+    salt = os.urandom(16)
+    return "scrypt$" + salt.hex() + "$" + hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32).hex()
+
+
+def check_password(password: str, stored: str) -> bool:
+    import hashlib
+
+    try:
+        _, salt, digest = stored.split("$")
+        return secrets.compare_digest(hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32).hex(), digest)
+    except Exception:
+        return False
+
+
+def ad_bind(username: str, password: str) -> bool:
+    """True when Active Directory accepts the user name and password. Built the way eFinance does it: a direct simple
+    bind as <user>@<domain>, the certificate always checked, and on port 389 StartTLS before the bind so the password
+    never travels in clear. NOT TESTED against the SHSO directory."""
+    import ssl
+
+    import ldap3
+
+    tls = ldap3.Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=settings.ad_ca_file or None)
+    server = ldap3.Server(settings.ad_server, port=settings.ad_port, use_ssl=settings.ad_use_ssl, tls=tls, get_info=ldap3.NONE, connect_timeout=5)
+    conn = ldap3.Connection(server, user=f"{username}@{settings.ad_domain}", password=password, authentication=ldap3.SIMPLE, receive_timeout=10)
+    try:
+        if not settings.ad_use_ssl:
+            conn.open()
+            if not conn.start_tls():
+                raise OSError("StartTLS failed")  # stop: never bind without encryption
+        return bool(conn.bind())
+    finally:
+        try:
+            conn.unbind()
+        except Exception:
+            pass
+
+
+class PasswordLogin(BaseModel):
+    username: str
+    password: str
+
+
+@router.post("/login")
+def password_login(body: PasswordLogin, request: Request, db: Session = Depends(get_db)):
+    """A person gets in only if the administrator has added them to eSocial; the directory only checks the password.
+    The answer is the same for a wrong password, an unknown user and a locked account, so nothing can be probed."""
+    if settings.auth_mode != "ldap":
+        raise HTTPException(404)
+    bad = HTTPException(401, "Wrong user name or password, or the account is locked for a few minutes")
+    name = body.username.strip().lower().split("\\")[-1].split("@")[0]
+    if not name or not body.password or len(body.password) > 256 or not all(c.isalnum() or c in "._-" for c in name):
+        raise bad
+    user = db.scalar(select(User).where(User.username == name))
+    if not user or not user.active:
+        raise bad
+    if user.locked_until and user.locked_until > now():
+        raise bad
+    try:
+        ok = bool(user.password_hash) and check_password(body.password, user.password_hash)  # a local account wins, as in eFinance
+        if not ok and not user.password_hash:
+            ok = ad_bind(name, body.password)
+    except Exception:
+        raise HTTPException(503, "The directory is not answering. Try again in a moment")
+    if not ok:
+        user.failed_logins += 1
+        if user.failed_logins >= settings.login_max_fails:
+            user.locked_until, user.failed_logins = now() + timedelta(minutes=settings.login_lock_minutes), 0
+            audit.log(db, user, "login.locked", "user", user.id)
+        db.commit()
+        raise bad
+    user.failed_logins, user.locked_until = 0, None
+    _login(request, db, user)
+    return user_out(user)
+
+
 # ---------------- Entra ID ----------------
 def _authority() -> str:
     return f"https://login.microsoftonline.com/{settings.entra_tenant}"

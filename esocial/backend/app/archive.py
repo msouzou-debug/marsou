@@ -1,8 +1,8 @@
 """Hand-over of records to eArchive, by API push (eArchive ADR 0002, as described by the eArchive session on 01/12/2026).
 
 Two kinds of record: each published post with its approval trail, and the audit log once a month.
-Nothing is sent until EARCHIVE_INGEST_URL, EARCHIVE_TOKEN, EARCHIVE_CATEGORY and EARCHIVE_SITE are set, and eArchive
-has added "eSocial" to its list of sources. Consent forms are NOT sent: only a reference (owner and DPO to decide).
+Nothing is sent until EARCHIVE_INGEST_URL and EARCHIVE_TOKEN are set, and eArchive has added "eSocial" to its list of
+sources. Category "Εγκύκλιοι" (3-year class) and site code "HQ" are the owner's decision and eArchive's instruction of 01/12/2026. Consent forms are NOT sent: only a reference (owner and DPO to decide).
 Videos are not accepted by eArchive: the record names the file and keeps the link. The PDF is not PDF/A-2b yet.
 NOT TESTED against the real eArchive: only against a stand-in in the tests.
 """
@@ -187,11 +187,22 @@ def send_pending(db: Session, limit: int = 20) -> int:
                 row.status, row.sent_at, row.protocol_number, row.last_error = "sent", now(), str(j.get("protocol_number") or j.get("protocol_id") or ""), None
                 audit.log(db, None, "archive.sent", row.module, row.source_ref, None, {"protocol_number": row.protocol_number}, actor="eSocial")
                 sent += 1
-            elif r.status_code == 400:  # the record itself is refused: retrying the same thing would not help
-                row.status, row.last_error = "failed", r.text[:500]
-                audit.log(db, None, "archive.refused", row.module, row.source_ref, None, {"error": r.text[:200]}, actor="eSocial")
+            elif r.status_code == 409 and "DUPLICATE_SOURCE_REF" in r.text:
+                # already filed by an earlier send whose answer was lost: take the number eArchive gives back
+                try:
+                    j = r.json()
+                except Exception:
+                    j = {}
+                row.status, row.sent_at, row.protocol_number, row.last_error = "sent", now(), str(j.get("protocol_number") or j.get("protocol_id") or ""), None
+                audit.log(db, None, "archive.sent", row.module, row.source_ref, None, {"protocol_number": row.protocol_number, "note": "already filed"}, actor="eSocial")
+                sent += 1
+            elif r.status_code >= 500:
+                row.last_error = f"HTTP {r.status_code}: {r.text[:300]}"  # eArchive in trouble: try again on the next run
             else:
-                row.last_error = f"HTTP {r.status_code}: {r.text[:300]}"
+                # 400 schema, 401 token, 403 source, 409 idempotency, 413 size, 415 type, 422 PDF/A: sending the same thing
+                # again would never work, so the record waits for a person
+                row.status, row.last_error = "failed", f"HTTP {r.status_code}: {r.text[:400]}"
+                audit.log(db, None, "archive.refused", row.module, row.source_ref, None, {"error": row.last_error[:200]}, actor="eSocial")
         except ValueError as e:
             row.status, row.last_error = "failed", str(e)
         except Exception as e:

@@ -15,14 +15,10 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
   };
   const shot = async (p, path, name, wait) => { await p.goto(`${BASE}/#/${path}`); if (wait) await p.waitForSelector(wait); await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/${name}.png` }); };
 
-  // one-off data: statistics from the sample CSV, and an external review link
+  // one-off data: statistics from the sample CSV
   const ed0 = await open('editor', 'el');
   const api = ed0.request, H = { 'X-ESocial': '1' };
   await api.post(BASE + '/api/stats/import', { headers: H, multipart: { account_id: '1', date_format: 'mdy', commit: 'true', file: { name: 'meta_export.csv', mimeType: 'text/csv', buffer: require('fs').readFileSync(CSV) } } });
-  await api.post(BASE + '/api/posts/7/external', { headers: H, data: { email: 'medical.director@example.org', role: 'Ιατρικός Διευθυντής', hours: 72 } });
-  const mail = (await (await api.get(BASE + '/api/dev/outbox')).json()).find(m => m.to === 'medical.director@example.org');
-  const token = mail.body.match(/#\/r\/(\S+)/)[1];
-
   for (const lang of ['el', 'en']) {
     const ed = await open('editor', lang);
     await shot(ed, 'overview', `overview_${lang}`);
@@ -46,19 +42,6 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await ad.screenshot({ path: `${OUT}/templates_${lang}.png` });
     const ph = await open('editor', lang, { ...devices['iPhone 13'], deviceScaleFactor: 2 });
     await shot(ph, 'overview', `mobile_${lang}`);
-    // the external reviewer's page, on a phone, without an account
-    const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2, locale: 'el-GR' });
-    await ctx.addInitScript(l => localStorage.setItem('esocial.lang', l), lang);
-    const ex = await ctx.newPage(); await ex.goto(`${BASE}/#/r/${token}`);
-    await ex.getByRole('button', { name: /Στείλτε μου κωδικό|Send me a code/ }).click().catch(() => {});
-    await ex.waitForSelector('#otp', { timeout: 5000 }).catch(() => {});
-    if (await ex.locator('#otp').count()) {
-      const code = (await (await api.get(BASE + '/api/dev/outbox')).json()).find(m => /one-time/.test(m.subject)).body.match(/\d{6}/)[0];
-      await ex.locator('#otp').fill(code); await ex.getByRole('button', { name: /Συνέχεια|Continue/ }).click();
-      await ex.waitForSelector('.prev'); await ex.waitForTimeout(400);
-      await ex.screenshot({ path: `${OUT}/review_${lang}.png` });
-    }
-    if (lang === 'el') await new Promise(r => setTimeout(r, 61000));   // a new code can be asked for after a minute
   }
   await b.close(); console.log('screenshots saved to', OUT);
 })().catch(e => { console.error(e); process.exit(1); });

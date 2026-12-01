@@ -70,7 +70,6 @@ def post_out(db: Session, post: Post, user: User, detail: bool = False) -> dict:
             "approve": post.status == "review" and bool(auth.grant(user, "post.approve"))
             and user.id not in (post.owner_id, post.submitted_by),
             "delete": open_ and can("post.delete"),
-            "external": post.status == "review" and bool(auth.grant(user, "post.external")),
             "publish": post.status in ("approved", "scheduled") and can("post.edit"),
         },
     }

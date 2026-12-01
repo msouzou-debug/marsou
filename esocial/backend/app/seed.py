@@ -122,7 +122,7 @@ def sample(db):
     t = today()
     users = {}
     for name, email, roles in USERS:
-        u = User(name=name, email=email, roles=[UserRole(role=r, unit_key=k, granted_by="seed") for r, k in roles])
+        u = User(name=name, email=email, username=email.split("@")[0], roles=[UserRole(role=r, unit_key=k, granted_by="seed") for r, k in roles])
         db.add(u)
         users[email.split("@")[0]] = u
     db.add(User(name="Πρώην συνεργάτης (ανενεργός)", email="former.user@shso.org.cy", active=False))

@@ -96,13 +96,36 @@ INACTIVE_DAYS = 60  # decided 30/11/2026: flag only, the administrator decides
 
 def _user_row(u: User) -> dict:
     idle = (now() - u.last_login).days if u.last_login else None
-    return {"inactive": u.active and (idle is None or idle >= INACTIVE_DAYS), "idle_days": idle, "id": u.id, "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
+    return {"inactive": u.active and (idle is None or idle >= INACTIVE_DAYS), "idle_days": idle, "id": u.id, "username": u.username, "local": bool(u.password_hash), "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
             "roles": [{"role": r.role, "unit": r.unit_key, "granted_by": r.granted_by, "granted_at": iso(r.granted_at)} for r in u.roles]}
 
 
 @router.get("/admin/users")
 def users(user: User = Depends(auth.require("admin.users")), db: Session = Depends(get_db)):
     return [_user_row(u) for u in db.scalars(select(User).order_by(User.name)).unique()]
+
+
+class NewUser(BaseModel):
+    username: str = Field(pattern=r"^[A-Za-z0-9._-]{2,100}$")
+    name: str = Field(min_length=2, max_length=200)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+
+
+@router.post("/admin/users", status_code=201)
+def add_user(body: NewUser, user: User = Depends(auth.require("admin.users")), db: Session = Depends(get_db)):
+    """Adds a person by their Windows user name. They sign in with their Windows password; eSocial never stores it.
+    Roles are given afterwards with the edit screen. Local accounts are made on the server only (python -m app.users)."""
+    if settings.auth_mode == "entra":
+        raise HTTPException(409, "Users come from Entra ID")
+    uname = body.username.lower()
+    if db.scalar(select(User.id).where((User.username == uname) | (User.email == body.email.lower()))):
+        raise HTTPException(409, "A user with this user name or e-mail already exists")
+    u = User(username=uname, name=body.name.strip(), email=body.email.lower())
+    db.add(u)
+    db.flush()
+    db.refresh(u)
+    audit.log(db, user, "user.create", "user", u.id, None, {"username": uname, "email": u.email})
+    return _user_row(u)
 
 
 class RoleIn(BaseModel):

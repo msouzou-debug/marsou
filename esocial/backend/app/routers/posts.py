@@ -13,7 +13,7 @@ from .. import archive, audit, auth, mailer, rules
 from ..common import asset_out, iso, post_assets, post_blockers, post_out, post_units, today
 from ..config import settings
 from ..db import get_db, now
-from ..models import (Account, Approval, ArchiveOutbox, Asset, Campaign, ExternalReview, Post, PostAsset, PostComment,
+from ..models import (Account, Approval, ArchiveOutbox, Asset, Campaign, Post, PostAsset, PostComment,
                       PostVersion, User, UserRole)
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
@@ -153,11 +153,8 @@ def get_post(post_id: int, user: User = Depends(auth.require("post.view")), db: 
     prev = db.scalars(select(PostVersion).where(PostVersion.post_id == post.id, PostVersion.version < post.version)
                       .order_by(PostVersion.version.desc())).first()
     out["previous"] = prev.snapshot if prev else None  # lets the approver see what changed
-    ext = db.scalars(select(ExternalReview).where(ExternalReview.post_id == post.id).order_by(ExternalReview.id.desc())).first()
     arch = db.scalars(select(ArchiveOutbox).where(ArchiveOutbox.post_id == post.id).order_by(ArchiveOutbox.id.desc())).first()
     out["archive"] = None if not arch else {"status": arch.status, "protocol_number": arch.protocol_number, "sent_at": iso(arch.sent_at)}
-    out["external"] = None if not ext else {"email": ext.email, "role": ext.role, "expires_at": iso(ext.expires_at),
-                                            "decision": ext.decision, "version": ext.version}
     return out
 
 
@@ -211,7 +208,7 @@ def submit(post_id: int, user: User = Depends(auth.require("post.edit")), db: Se
 
 def _approved_count(db: Session, post: Post) -> int:
     rows = db.scalars(select(Approval).where(Approval.post_id == post.id, Approval.version == post.version,
-                                             Approval.action.in_(("approve", "extok")))).all()
+                                             Approval.action == "approve")).all()
     return len({(r.action, r.user_id or r.actor) for r in rows})
 
 
@@ -237,7 +234,7 @@ def decide(post_id: int, body: Decision, user: User = Depends(auth.require("post
         stage = _approved_count(db, post) + 1
         _step(db, post, "approve", user, body.comment, stage=stage)
         db.flush()
-        # a sensitive post needs a second approval: another approver or the external reviewer
+        # a sensitive post needs a second approval, from another approver
         if not post.sensitive or _approved_count(db, post) >= 2:
             post.status = "approved"
     else:
@@ -263,32 +260,6 @@ def comment(post_id: int, body: CommentIn, user: User = Depends(auth.require("po
     db.add(PostComment(post_id=post.id, user_id=user.id, text=body.text))
     audit.log(db, user, "post.comment", "post", post.id, None, {"text": body.text})
     return {"ok": True}
-
-
-class ExternalIn(BaseModel):
-    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
-    role: str = Field(min_length=2, max_length=120)
-    hours: int = 72
-
-
-@router.post("/{post_id}/external", status_code=201)
-def send_external(post_id: int, body: ExternalIn, user: User = Depends(auth.require("post.external")), db: Session = Depends(get_db)):
-    post = _load(db, post_id, user)
-    if post.status != "review":
-        raise HTTPException(409, "Submit the post before sending it for external approval")
-    if body.hours not in (24, 72, 168):
-        raise HTTPException(422, "Expiry must be 24 hours, 72 hours or 7 days")
-    token = secrets.token_urlsafe(32)
-    db.add(ExternalReview(post_id=post.id, version=post.version, email=body.email.lower(), role=body.role,
-                          token_hash=hashlib.sha256(token.encode()).hexdigest(),
-                          expires_at=now() + timedelta(hours=body.hours), created_by=user.id))
-    _step(db, post, "extsent", user, f"{body.role} ({body.email})")
-    audit.log(db, user, "post.external", "post", post.id, None, {"email": body.email, "role": body.role, "hours": body.hours})
-    link = f"{settings.public_url}/#/r/{token}"
-    mailer.send(db, body.email, "ΟΚΥπΥ: ανάρτηση για έγκριση / SHSO: post for your approval",
-                "Σας έχει σταλεί μια ανάρτηση του ΟΚΥπΥ για έγκριση. Ανοίξτε τον σύνδεσμο και ζητήστε κωδικό μίας χρήσης.\n"
-                "SHSO has sent you a post to approve. Open the link and ask for a one-time code.\n\n" + link)
-    return {"ok": True, "expires_at": iso(now() + timedelta(hours=body.hours))}
 
 
 @router.post("/{post_id}/published")

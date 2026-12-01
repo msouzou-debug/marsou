@@ -5,7 +5,7 @@ Built from the handover package of 30/11/2026 (build brief v0.7, prototype v0.4)
 
 This is a **server web application** that also installs on phones as a PWA. It is not a desktop app:
 several people work on the same posts, approvals need segregation of duties and a tamper-proof log,
-sign-in goes through Entra ID, and external reviewers open a public link.
+and sign-in is checked against the Organisation's Active Directory.
 
 ## What is in this build (v1 core)
 
@@ -17,7 +17,7 @@ sign-in goes through Entra ID, and external reviewers open a public link.
 | Calendar (month, drag to move, health days), phone agenda | Done |
 | Post editor: accounts, formats, GR/EN text, previews, blockers, best time, campaign hashtags | Done |
 | Approval workflow, version history, second approval for sensitive posts | Done, tested |
-| External approval by secure link + one-time code | Done, tested |
+| External approval by secure link + one-time code | **Removed** on 01/12/2026 (owner's decision) |
 | Media library with consent records, 4 GB limit, thumbnails | Done, tested |
 | Campaigns (target, budget, spend, cost per click, timeline), ideas | Done, tested |
 | Users, rights matrix, activity log export, health days | Done |
@@ -71,17 +71,19 @@ to today. Units cover the nine hospitals, the Ambulance Service and the Health C
 
 | Connection | How | Status |
 |---|---|---|
-| Users | Four people from Marketing, through the browser, on the SHSO network or VPN like eFinance | Decided |
-| Sign-in | Microsoft Entra ID, for testing to start with | Written, **not tested**; needs an app registration |
-| E-mail | Microsoft Graph `sendMail` with raw MIME, the way eFinance does it (`MAIL_MODE=graph`, `GRAPH_*` settings) | Written, tested against a stand-in only |
+| Users | Four people from Marketing, through the browser, on the SHSO network or VPN only. Nothing is exposed to the internet | Decided |
+| Sign-in | The eFinance way (`AUTH_MODE=ldap`): Windows user name and password, direct bind to Active Directory as `<user>@ihcis.local`, StartTLS before the bind, certificate always checked. Only people the administrator has added get in. Five wrong passwords lock the account for 15 minutes. Local accounts for when the directory is down (`python -m app.users`) | Written, tested with the directory stubbed; **not tested** against the SHSO directory |
+| External reviewers | Removed. A sensitive post needs two different approvers | Done |
+| E-mail | Microsoft Graph `sendMail` with raw MIME, the way eFinance does it (`MAIL_MODE=graph`, `GRAPH_*`), own registration and mailbox as for eHire | Written, tested against a stand-in only |
 | Writing assistant | As eFinance: Anthropic API directly, through `AI_PROXY`, own key | Written, **not tested** from the server |
-| Records | Published posts (PDF with approval trail, plus images) and a monthly audit-log CSV are pushed to eArchive's ingest API on the same server | Written, tested against a stand-in; **off** until eArchive adds eSocial and the owner picks registry, category and the consent-form rule |
-| Cloud files | OneDrive and SharePoint through the user's own Microsoft token (`CLOUD_FILES=1`) | Written, tested against a stand-in only. Canva, Google Drive, Dropbox are not built |
-| Teams | Not used: e-mail is enough for four people | Code stays, switched off |
+| Records | Published posts (PDF with approval trail, plus images) and a monthly audit-log CSV are pushed to eArchive's ingest API on the same server. Registry ΚΔ, category `Εγκύκλιοι` (3 years), site code `HQ`. Consent forms stay in eSocial | Written, tested against a stand-in; **off** until eArchive adds eSocial and issues its token |
+| Cloud files | The OneDrive / SharePoint picker needs Entra sign-in, so it is off | Code stays |
+| Teams | Not used | Code stays, switched off |
+| Entra ID sign-in | Not used. Still selectable with `AUTH_MODE=entra` | Code stays |
 | Ports | 127.0.0.1:5009 internal, 8446 (TLS) public; both free on 01/12/2026 | To confirm on the day |
 
-Known gaps in the eArchive hand-over: the post PDF is not PDF/A-2b yet (eArchive asks for it but does not enforce it),
-consent forms are not sent (only their reference), and videos are not sent because eArchive does not take them.
+Known gaps in the eArchive hand-over: the post PDF is not PDF/A-2b yet (accepted for now), and videos are not sent
+because eArchive does not take them. Withdrawal notices are switched off in eArchive, so eSocial does not send any.
 
 ## Phones
 
@@ -91,8 +93,8 @@ so it has to be checked on the QA server with real devices.
 
 ## Not built yet
 
-Canva, Google Drive and Dropbox as file sources (each needs its own vendor registration), LDAP sign-in (only if IT
-later prefers Active Directory), and PDF/A-2b output for eArchive. Phase 2 and 3 are out of scope.
+Canva, Google Drive and Dropbox as file sources (each needs its own vendor registration), and PDF/A-2b output for
+eArchive. Phase 2 and 3 are out of scope.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -100,8 +102,8 @@ later prefers Active Directory), and PDF/A-2b output for eArchive. Phase 2 and 3
    *Approved* until a person posts it by hand and records it. The prototype showed *Scheduled*.
 2. **Reject** is stored as its own decision but puts the post in *Changes requested*, because the brief's
    status list has no *Rejected*.
-3. **External approval is a second signature.** It never replaces the SHSO approver. A post marked as
-   sensitive needs two approvals: two approvers, or one approver plus the external reviewer.
+3. **A post marked as sensitive needs two approvals**, from two different approvers. (External approval by link
+   was removed on 01/12/2026.)
 4. **Any change to a submitted or approved post** (not only the date) starts a new version and sends it
    back for approval.
 5. **Deleting a library file** removes it from unpublished posts and returns those posts to the editor.
@@ -157,12 +159,14 @@ Facts below come from the eFinance session's read-only check of the server on 30
 
 **Open points on that server**
 
-1. **Disk.** About 6.7 GB free on 30/11/2026; size of eSocial's storage still to be decided. Until then set
+1. **Name and certificate** for port 8446. Users type their Windows password, so the site should run on TLS.
+2. **Active Directory**: IT's agreement, the domain controller's name and the CA file (the values eFinance uses).
+3. **Mailbox and app registration** for Graph mail.
+4. **Disk.** About 6.7 GB free on 30/11/2026; size of eSocial's storage still to be decided. Until then set
    `MAX_FILE_BYTES` low (for example 200000000).
-2. **Entra app registration.** Needed before sign-in, Graph mail and the OneDrive picker can be tried.
-3. **Name and certificate** for port 8446. Entra sign-in needs an HTTPS address.
-4. **External reviewer page.** The server is reachable only on the SHSO network or VPN. IT decides whether the
-   `/r/` and `/api/public/` paths can be published to the internet.
+
+After the first install, add the first administrator on the server:
+`python -m app.users add <windows user name> "<full name>" <e-mail> --roles admin,approver`.
 
 **Steps** (the install script has not been run on the real server; the database and start-up steps were rehearsed on
 Python 3.11 with production settings):
@@ -189,8 +193,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.3.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.3.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.3.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.3.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.4.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.4.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.4.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.4.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

@@ -157,65 +157,27 @@ def test_approved_post_that_moves_goes_back(login):
     assert ap.delete(f"/api/posts/{p['id']}").status_code == 409
 
 
-def _code(db, to):
-    m = db.scalars(select(EmailOutbox).where(EmailOutbox.to == to, EmailOutbox.subject.contains("one-time")).order_by(EmailOutbox.id.desc())).first()
-    return re.search(r"\d{6}", m.body).group()
-
-
-def _token(db, to):
-    m = db.scalars(select(EmailOutbox).where(EmailOutbox.to == to, EmailOutbox.body.contains("/#/r/")).order_by(EmailOutbox.id.desc())).first()
-    return re.search(r"/#/r/(\S+)", m.body).group(1)
-
-
-def test_external_approval_with_one_time_code(login, db):
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-    ed, ap = login(EDITOR), login(APPROVER)
+def test_sensitive_post_needs_two_approvers(login):
+    ed, ap, second = login(EDITOR), login(APPROVER), login(ADMIN)       # the administrator in the sample data is also an approver
     p = new_post(ed, accounts=[1], sensitive=True)
-    assert ed.post(f"/api/posts/{p['id']}/external", json={"email": "md@shso.org.cy", "role": "Medical Director"}).status_code == 409  # not submitted
     ed.post(f"/api/posts/{p['id']}/submit")
-    # sensitive: one approver is not enough
-    assert ap.post(f"/api/posts/{p['id']}/decision", json={"decision": "approve"}).json()["status"] == "review"
-    assert ap.post(f"/api/posts/{p['id']}/decision", json={"decision": "approve"}).status_code == 409  # same person twice
-    assert ed.post(f"/api/posts/{p['id']}/external", json={"email": "md@shso.org.cy", "role": "Medical Director", "hours": 24}).status_code == 201
-    token = _token(db, "md@shso.org.cy")
-    ext = TestClient(app, headers={"X-ESocial": "1"})  # no eSocial account
-    assert ext.get(f"/api/public/review/{token}").status_code == 401
-    assert ext.get("/api/public/review/wrong-token").status_code == 404
-    assert ext.post(f"/api/public/review/{token}/code").status_code == 200
-    assert ext.post(f"/api/public/review/{token}/code").status_code == 429
-    assert ext.post(f"/api/public/review/{token}/verify", json={"code": "000000"}).status_code == 401
-    db.expire_all()
-    code = _code(db, "md@shso.org.cy")
-    session = ext.post(f"/api/public/review/{token}/verify", json={"code": code}).json()["session"]
-    assert ext.post(f"/api/public/review/{token}/verify", json={"code": code}).status_code == 401  # one use
-    h = {"X-Review-Session": session}
-    view = ext.get(f"/api/public/review/{token}", headers=h).json()
-    assert view["text_el"] == TEXT and "history" not in view and "comments" not in view
-    assert ext.get("/api/posts").status_code == 401
-    r = ext.post(f"/api/public/review/{token}/decision", json={"decision": "approve"}, headers=h)
-    assert r.status_code == 200
-    assert ext.post(f"/api/public/review/{token}/decision", json={"decision": "approve"}, headers=h).status_code == 409
+    assert ap.post(f"/api/posts/{p['id']}/decision", json={"decision": "approve"}).json()["status"] == "review"   # one is not enough
+    assert ap.post(f"/api/posts/{p['id']}/decision", json={"decision": "approve"}).status_code == 409               # not the same person twice
+    assert second.post(f"/api/posts/{p['id']}/decision", json={"decision": "approve"}).json()["status"] == "approved"
     got = ed.get(f"/api/posts/{p['id']}").json()
-    assert got["status"] == "approved"
-    assert [x["action"] for x in got["history"]] == ["submit", "approve", "extsent", "extok"]
+    assert [x["action"] for x in got["history"]] == ["submit", "approve", "approve"] and "external" not in got and "external" not in got["can"]
 
 
-def test_external_alone_does_not_approve(login, db):
+def test_external_review_is_gone(login):
     from fastapi.testclient import TestClient
 
     from app.main import app
     ed = login(EDITOR)
     p = new_post(ed, accounts=[1])
     ed.post(f"/api/posts/{p['id']}/submit")
-    ed.post(f"/api/posts/{p['id']}/external", json={"email": "director@shso.org.cy", "role": "Hospital Director"})
-    token = _token(db, "director@shso.org.cy")
-    ext = TestClient(app, headers={"X-ESocial": "1"})
-    ext.post(f"/api/public/review/{token}/code")
-    s = ext.post(f"/api/public/review/{token}/verify", json={"code": _code(db, "director@shso.org.cy")}).json()["session"]
-    ext.post(f"/api/public/review/{token}/decision", json={"decision": "approve"}, headers={"X-Review-Session": s})
-    assert ed.get(f"/api/posts/{p['id']}").json()["status"] == "review"  # still needs the SHSO approver
+    assert ed.post(f"/api/posts/{p['id']}/external", json={"email": "md@shso.org.cy", "role": "x"}).status_code in (404, 405)
+    anon = TestClient(app, headers={"X-ESocial": "1"})
+    assert anon.post("/api/public/review/anything/code").status_code in (404, 405) and anon.get("/api/public/review/anything").status_code == 404
 
 
 def test_campaign_budget_and_progress(login):

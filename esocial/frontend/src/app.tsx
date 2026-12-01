@@ -10,7 +10,6 @@ import { Library } from "./pages/Library";
 import { Campaigns } from "./pages/Campaigns";
 import { Ideas } from "./pages/Ideas";
 import { Admin } from "./pages/Admin";
-import { Review } from "./pages/Review";
 import { Stats } from "./pages/Stats";
 import { Help, HELP } from "./pages/Help";
 import { Modal } from "./ui";
@@ -28,8 +27,19 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
     <div className="row"><h1>{L("Σύνδεση", "Sign in")}</h1><span className="sp" /><LangSwitch lang={lang} setLang={setLang} /></div>
     {msg && <div className="box err" role="alert">{msg}</div>}
     {mode?.mode === "entra" && <a className="btn p" href="/api/auth/login">{L("Σύνδεση με λογαριασμό ΟΚΥπΥ (Microsoft)", "Sign in with your SHSO account (Microsoft)")}</a>}
+    {mode?.mode === "ldap" && <form className="stack" onSubmit={async e => {
+      e.preventDefault(); setMsg(""); const f = new FormData(e.currentTarget);
+      try { await api.post("/auth/login", { username: f.get("username"), password: f.get("password") }); location.reload(); }
+      catch (x: any) { setMsg(x.status === 503 ? L("Ο κατάλογος χρηστών δεν απαντά. Δοκιμάστε ξανά σε λίγο.", "The user directory is not answering. Try again in a moment.")
+        : L("Λάθος όνομα χρήστη ή κωδικός, ή ο λογαριασμός είναι κλειδωμένος για λίγα λεπτά.", "Wrong user name or password, or the account is locked for a few minutes.")); }
+    }}>
+      <p className="muted" style={{ margin: 0 }}>{L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που έχετε στα Windows.", "Sign in with your Windows user name and password.")}</p>
+      <label className="f" style={{ margin: 0 }}>{L("Όνομα χρήστη", "User name")}<input className="w" type="text" name="username" autoComplete="username" autoCapitalize="off" spellCheck={false} required style={{ display: "block", marginTop: 4 }} /></label>
+      <label className="f" style={{ margin: 0 }}>{L("Κωδικός", "Password")}<input className="w" type="password" name="password" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
+      <button className="btn p">{L("Σύνδεση", "Sign in")}</button>
+    </form>}
     {mode?.mode === "dev" && <>
-      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με τον λογαριασμό σας στον ΟΚΥπΥ.", "Test environment: pick a user. In production you sign in with your SHSO account.")}</div>
+      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με το όνομα χρήστη και τον κωδικό των Windows.", "Test environment: pick a user. In production you sign in with your Windows user name and password.")}</div>
       {mode.users.map((u: any) => <button key={u.email} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }}
         onClick={() => api.post("/auth/dev-login", { email: u.email }).then(() => location.reload())}>
         <span>{u.name}</span><span className="muted small">{u.roles.join(", ")}</span></button>)}
@@ -61,8 +71,7 @@ export function App() {
     try { const m = await api.get("/meta"); setMeta(m); if (!localStorage.getItem("esocial.lang")) setLangState(m.me.lang); }
     catch { setMeta(null); }
   }, []);
-  const isReview = route.view === "r";
-  useEffect(() => { if (!isReview) reloadMeta(); }, [isReview]);
+  useEffect(() => { reloadMeta(); }, []);
   useEffect(() => { if (meta) api.get("/posts?status=review").then((p: any[]) => setReviewCount(p.length)).catch(() => { }); }, [meta, route]);
 
   const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta) api.put("/auth/lang", { lang: l }).catch(() => { }); };
@@ -82,7 +91,6 @@ export function App() {
     };
   }, [meta, lang]);
 
-  if (isReview) return <AppCtx.Provider value={ctx}><Review token={route.arg || ""} lang={lang} setLang={setLang} /></AppCtx.Provider>;
   if (meta === undefined) return <p style={{ padding: 24 }} role="status">…</p>;
   if (meta === null) return <Login lang={lang} setLang={setLang} />;
 
