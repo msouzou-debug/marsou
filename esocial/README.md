@@ -161,7 +161,7 @@ Facts below come from the eFinance session's read-only check of the server on 30
 
 1. **Name and certificate** for port 8446. Users type a password, so the site should run on TLS.
 2. **Active Directory**: later, once it is set up for eFinance. Then set `AD_ENABLED=1` and the `AD_*` values.
-3. **Mailbox and app registration** for Graph mail.
+3. **Graph mail**: tenant, application id and mailbox `esocial@shso.org.cy` are in the env example (owner, 02/12/2026). Still needed: the client secret, typed on the server, and the application permission Mail.Send with admin consent.
 4. **Disk.** About 6.7 GB free on 30/11/2026; size of eSocial's storage still to be decided. Until then set
    `MAX_FILE_BYTES` low (for example 200000000).
 
