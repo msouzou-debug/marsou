@@ -7,3 +7,4 @@ dist/
 media/
 .env
 esocial/esocial-release.tar.gz
+esocial/esocial-release-*.tar.gz
