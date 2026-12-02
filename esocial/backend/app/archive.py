@@ -2,7 +2,7 @@
 
 Two kinds of record: each published post with its approval trail, and the audit log once a month.
 Nothing is sent until EARCHIVE_INGEST_URL and EARCHIVE_TOKEN are set, and eArchive has added "eSocial" to its list of
-sources. Category "Εγκύκλιοι" (3-year class) and site code "HQ" are the owner's decision and eArchive's instruction of 01/12/2026. Consent forms are NOT sent: only a reference (owner and DPO to decide).
+sources. Category "Εγκύκλιοι" (eArchive keeps eSocial records 10 years, owner 02/12/2026) and site code "HQ" are the owner's decision and eArchive's instruction of 01/12/2026. Consent forms are NOT sent: only a reference (owner and DPO to decide).
 Videos are not accepted by eArchive: the record names the file and keeps the link. The PDF is not PDF/A-2b yet.
 NOT TESTED against the real eArchive: only against a stand-in in the tests.
 """

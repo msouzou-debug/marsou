@@ -76,7 +76,7 @@ to today. Units cover the nine hospitals, the Ambulance Service and the Health C
 | External reviewers | Removed. A sensitive post needs two different approvers | Done |
 | E-mail | Microsoft Graph `sendMail` with raw MIME, the way eFinance does it (`MAIL_MODE=graph`, `GRAPH_*`), own registration and mailbox as for eHire | Written, tested against a stand-in only |
 | Writing assistant | As eFinance: Anthropic API directly, through `AI_PROXY`, own key | Written, **not tested** from the server |
-| Records | Published posts (PDF with approval trail, plus images) and a monthly audit-log CSV are pushed to eArchive's ingest API on the same server. Registry ΚΔ, category `Εγκύκλιοι` (3 years), site code `HQ`. Consent forms stay in eSocial | Written, tested against a stand-in; **off** until eArchive adds eSocial and issues its token |
+| Records | Published posts (PDF with approval trail, plus images) and a monthly audit-log CSV are pushed to eArchive's ingest API on the same server. Registry ΚΔ, category `Εγκύκλιοι`, kept 10 years under eArchive's class «Επικοινωνία και μέσα κοινωνικής δικτύωσης» (owner, 02/12/2026), site code `HQ`. Consent forms stay in eSocial | Written, tested against a stand-in; **off** until eArchive adds eSocial and issues its token |
 | Cloud files | The OneDrive / SharePoint picker needs Entra sign-in, so it is off | Code stays |
 | Teams | Not used | Code stays, switched off |
 | Entra ID sign-in | Not used. Still selectable with `AUTH_MODE=entra` | Code stays |

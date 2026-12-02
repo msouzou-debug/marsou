@@ -66,7 +66,7 @@ class Settings:
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")
         self.earchive_token = os.getenv("EARCHIVE_TOKEN", "")
-        self.earchive_category = os.getenv("EARCHIVE_CATEGORY", "Εγκύκλιοι")  # maps to the 3-year class «Εγκύκλιοι και ανακοινώσεις»
+        self.earchive_category = os.getenv("EARCHIVE_CATEGORY", "Εγκύκλιοι")  # eArchive keeps every eSocial record 10 years, whatever the category
         self.earchive_site = os.getenv("EARCHIVE_SITE", "HQ")                 # eArchive maps HQ to the social-media folder in registry ΚΔ
         self.earchive_sender = os.getenv("EARCHIVE_SENDER", "Γραφείο Επικοινωνίας ΟΚΥπΥ")
         # OneDrive / SharePoint file picker: needs Entra sign-in and the delegated permission Files.Read.All
