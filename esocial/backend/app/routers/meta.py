@@ -32,7 +32,7 @@ def meta(user: User = Depends(auth.current_user), db: Session = Depends(get_db))
                      for a in db.scalars(select(Account).order_by(Account.id))],
         "health_days": [{"id": h.id, "month": h.month, "day": h.day, "name_el": h.name_el, "name_en": h.name_en}
                         for h in db.scalars(select(HealthDay).order_by(HealthDay.month, HealthDay.day))],
-        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ad_enabled": settings.ad_enabled, "ai_stub": not settings.gateway_url, "cloud_files": settings.cloud_files,
+        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ad_enabled": settings.ad_enabled, "pw_min": settings.password_min, "ai_stub": not settings.gateway_url, "cloud_files": settings.cloud_files,
         "env": settings.env, "today": today().isoformat(),
     }
 
@@ -109,7 +109,7 @@ class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9._-]{2,100}$")
     name: str = Field(min_length=2, max_length=200)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
-    password: Optional[str] = Field(default=None, min_length=12, max_length=256)  # temporary; the person changes it at first sign-in
+    password: Optional[str] = Field(default=None, max_length=256)  # temporary; the person changes it at first sign-in
 
 
 @router.post("/admin/users", status_code=201)
@@ -122,6 +122,8 @@ def add_user(body: NewUser, user: User = Depends(auth.require("admin.users")), d
     uname = body.username.lower()
     if db.scalar(select(User.id).where((User.username == uname) | (User.email == body.email.lower()))):
         raise HTTPException(409, "A user with this user name or e-mail already exists")
+    if body.password and not auth.password_ok(body.password):
+        raise HTTPException(422, f"The password needs {settings.password_min} characters or more")
     if not body.password and not settings.ad_enabled:
         raise HTTPException(422, "Give a temporary password: Active Directory sign-in is not switched on")
     u = User(username=uname, name=body.name.strip(), email=body.email.lower(),
@@ -134,7 +136,7 @@ def add_user(body: NewUser, user: User = Depends(auth.require("admin.users")), d
 
 
 class TempPassword(BaseModel):
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(max_length=256)
 
 
 @router.put("/admin/users/{uid}/password")
@@ -146,6 +148,8 @@ def set_password(uid: int, body: TempPassword, user: User = Depends(auth.require
         raise HTTPException(404, "User not found")
     if u.id == user.id:
         raise HTTPException(409, "Change your own password from the menu")
+    if not auth.password_ok(body.password):
+        raise HTTPException(422, f"The password needs {settings.password_min} characters or more")
     u.password_hash, u.must_change_password, u.failed_logins, u.locked_until = auth.hash_password(body.password), True, 0, None
     audit.log(db, user, "user.password.reset", "user", u.id)
     return _user_row(u)

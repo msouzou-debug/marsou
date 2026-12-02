@@ -13,6 +13,7 @@ function Users() {
   const entra = meta.auth_mode === "entra";
   const [nu, setNu] = useState<any>(null);
   const ad = !!meta.ad_enabled;
+  const min: number = meta.pw_min || 8;
   const [pw, setPw] = useState("");
   const resetPw = async () => { try { const u = await api.put(`/admin/users/${edit.id}/password`, { password: pw }); setPw(""); setEdit({ ...edit, local: u.local, must_change: u.must_change }); load();
     toast(L("Ο προσωρινός κωδικός ορίστηκε. Δώστε τον στον χρήστη· θα τον αλλάξει στην πρώτη σύνδεση.", "Temporary password set. Give it to the user; they will change it at first sign-in.")); } catch (x) { err(x); } };
@@ -30,8 +31,8 @@ function Users() {
       <Field label={ad ? L("Όνομα χρήστη στα Windows", "Windows user name") : L("Όνομα χρήστη", "User name")}><input className="w" type="text" value={nu.username} onChange={e => setNu({ ...nu, username: e.target.value })} required pattern="[A-Za-z0-9._\-]{2,100}" autoCapitalize="off" spellCheck={false} /></Field>
       <Field label={L("Ονοματεπώνυμο", "Full name")}><input className="w" type="text" value={nu.name} onChange={e => setNu({ ...nu, name: e.target.value })} required minLength={2} /></Field>
       <Field label="Email"><input className="w" type="email" value={nu.email} onChange={e => setNu({ ...nu, email: e.target.value })} required /></Field>
-      <Field label={ad ? L("Προσωρινός κωδικός (αφήστε τον κενό για σύνδεση με τον κωδικό των Windows)", "Temporary password (leave empty to sign in with the Windows password)") : L("Προσωρινός κωδικός (τουλάχιστον 12 χαρακτήρες)", "Temporary password (at least 12 characters)")}>
-        <input className="w" type="text" value={nu.password} onChange={e => setNu({ ...nu, password: e.target.value })} required={!ad} minLength={12} autoComplete="off" autoCapitalize="off" spellCheck={false} /></Field>
+      <Field label={ad ? L("Προσωρινός κωδικός (αφήστε τον κενό για σύνδεση με τον κωδικό των Windows)", "Temporary password (leave empty to sign in with the Windows password)") : L(`Προσωρινός κωδικός (τουλάχιστον ${min} χαρακτήρες)`, `Temporary password (at least ${min} characters)`)}>
+        <input className="w" type="text" value={nu.password} onChange={e => setNu({ ...nu, password: e.target.value })} required={!ad} minLength={min} autoComplete="off" autoCapitalize="off" spellCheck={false} /></Field>
       <p className="small muted">{L("Στο επόμενο βήμα ορίζετε τους ρόλους του.", "In the next step you set their roles.")}</p>
       <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={() => setNu(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Προσθήκη", "Add")}</button></div>
     </form></Modal>}
@@ -52,8 +53,8 @@ function Users() {
             {meta.units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select>}</div>; })}</>}
       {!entra && edit.username && edit.id !== meta.me.id && <><div className="f" style={{ fontWeight: "bold", margin: "14px 0 4px" }}>{L("Νέος προσωρινός κωδικός", "New temporary password")}</div>
         <p className="small muted" style={{ margin: "0 0 6px" }}>{L("Για ξεχασμένο κωδικό ή κλειδωμένο λογαριασμό. Ο χρήστης τον αλλάζει στην επόμενη σύνδεση.", "For a forgotten password or a locked account. The user changes it at the next sign-in.")}</p>
-        <div className="row"><input type="text" value={pw} onChange={e => setPw(e.target.value)} minLength={12} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={L("Νέος προσωρινός κωδικός", "New temporary password")} style={{ flex: 1, minWidth: 0 }} placeholder={L("Τουλάχιστον 12 χαρακτήρες", "At least 12 characters")} />
-          <button className="btn" disabled={pw.length < 12} onClick={resetPw}>{L("Ορισμός", "Set")}</button></div></>}
+        <div className="row"><input type="text" value={pw} onChange={e => setPw(e.target.value)} minLength={min} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={L("Νέος προσωρινός κωδικός", "New temporary password")} style={{ flex: 1, minWidth: 0 }} placeholder={L(`Τουλάχιστον ${min} χαρακτήρες`, `At least ${min} characters`)} />
+          <button className="btn" disabled={pw.length < min} onClick={resetPw}>{L("Ορισμός", "Set")}</button></div></>}
       <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" onClick={save}>{L("Αποθήκευση", "Save")}</button></div>
     </Modal>}
   </>;

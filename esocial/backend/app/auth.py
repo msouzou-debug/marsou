@@ -86,7 +86,7 @@ def me(user: User = Depends(current_user)):
 def mode(db: Session = Depends(get_db)):
     out = {"mode": settings.auth_mode}
     if settings.auth_mode == "ldap":
-        out["ad"] = settings.ad_enabled
+        out["ad"], out["pw_min"] = settings.ad_enabled, settings.password_min
     if settings.auth_mode == "dev":
         users = db.scalars(select(User).where(User.active).order_by(User.id)).all()
         out["users"] = [{"email": u.email, "name": u.name, "roles": [r.role for r in u.roles]} for u in users]
@@ -207,7 +207,8 @@ def password_login(body: PasswordLogin, request: Request, db: Session = Depends(
     return user_out(user)
 
 
-MIN_PASSWORD = 12
+def password_ok(p: str) -> bool:
+    return settings.password_min <= len(p) <= 256
 
 
 class PasswordChange(BaseModel):
@@ -223,8 +224,8 @@ def change_password(body: PasswordChange, request: Request, user: User = Depends
         raise HTTPException(409, "This account has no eSocial password")
     if len(body.current) > 256 or not check_password(body.current, u.password_hash):
         raise HTTPException(403, "The current password is wrong")
-    if not MIN_PASSWORD <= len(body.new) <= 256 or body.new == body.current or body.new.lower() in (u.username or "", u.email):
-        raise HTTPException(422, f"The new password needs {MIN_PASSWORD} characters or more and must differ from the current one")
+    if not password_ok(body.new) or body.new == body.current or body.new.lower() in (u.username or "", u.email):
+        raise HTTPException(422, f"The new password needs {settings.password_min} characters or more and must differ from the current one")
     u.password_hash, u.must_change_password = hash_password(body.new), False
     audit.log(db, u, "user.password", "user", u.id)
     return user_out(u)

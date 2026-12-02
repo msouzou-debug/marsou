@@ -50,18 +50,20 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
 
 function PasswordForm({ L, forced, onDone, onCancel }: { L: (el: string, en: string) => string; forced?: boolean; onDone: () => void; onCancel?: () => void }) {
   const [msg, setMsg] = useState("");
+  const [min, setMin] = useState(8);
+  useEffect(() => { api.get("/auth/mode").then((m: any) => m.pw_min && setMin(m.pw_min)).catch(() => { }); }, []);
   return <form className="stack" onSubmit={async e => {
     e.preventDefault(); setMsg(""); const f = new FormData(e.currentTarget);
     if (f.get("new") !== f.get("again")) { setMsg(L("Οι δύο νέοι κωδικοί διαφέρουν.", "The two new passwords differ.")); return; }
     try { await api.post("/auth/password", { current: f.get("current"), new: f.get("new") }); onDone(); }
     catch (x: any) { setMsg(x.status === 403 ? L("Ο τρέχων κωδικός είναι λάθος.", "The current password is wrong.")
-      : L("Ο νέος κωδικός θέλει τουλάχιστον 12 χαρακτήρες και πρέπει να διαφέρει από τον τρέχοντα.", "The new password needs at least 12 characters and must differ from the current one.")); }
+      : L(`Ο νέος κωδικός θέλει τουλάχιστον ${min} χαρακτήρες και πρέπει να διαφέρει από τον τρέχοντα.`, `The new password needs at least ${min} characters and must differ from the current one.`)); }
   }}>
     {forced && <p className="muted" style={{ margin: 0 }}>{L("Ο κωδικός που σας δόθηκε είναι προσωρινός. Ορίστε τον δικό σας για να συνεχίσετε.", "The password you were given is temporary. Set your own to continue.")}</p>}
     {msg && <div className="box err" role="alert">{msg}</div>}
     <label className="f" style={{ margin: 0 }}>{forced ? L("Προσωρινός κωδικός", "Temporary password") : L("Τρέχων κωδικός", "Current password")}<input className="w" type="password" name="current" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
-    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός (τουλάχιστον 12 χαρακτήρες)", "New password (at least 12 characters)")}<input className="w" type="password" name="new" autoComplete="new-password" required minLength={12} style={{ display: "block", marginTop: 4 }} /></label>
-    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός ξανά", "New password again")}<input className="w" type="password" name="again" autoComplete="new-password" required minLength={12} style={{ display: "block", marginTop: 4 }} /></label>
+    <label className="f" style={{ margin: 0 }}>{L(`Νέος κωδικός (τουλάχιστον ${min} χαρακτήρες)`, `New password (at least ${min} characters)`)}<input className="w" type="password" name="new" autoComplete="new-password" required minLength={min} style={{ display: "block", marginTop: 4 }} /></label>
+    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός ξανά", "New password again")}<input className="w" type="password" name="again" autoComplete="new-password" required minLength={min} style={{ display: "block", marginTop: 4 }} /></label>
     <div className="row"><span className="sp" />{onCancel && <button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>}<button className="btn p">{L("Αλλαγή κωδικού", "Change password")}</button></div>
   </form>;
 }

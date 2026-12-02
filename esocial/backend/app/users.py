@@ -16,14 +16,15 @@ from sqlalchemy import select
 
 from . import audit, rules
 from .auth import hash_password
+from .config import settings
 from .db import SessionLocal
 from .models import User, UserRole
 
 
 def _ask() -> str:
-    a, b = getpass.getpass("Password (12 characters or more): "), getpass.getpass("Again: ")
-    if a != b or len(a) < 12:
-        sys.exit("The passwords differ or are shorter than 12 characters.")
+    a, b = getpass.getpass(f"Password ({settings.password_min} characters or more): "), getpass.getpass("Again: ")
+    if a != b or len(a) < settings.password_min:
+        sys.exit(f"The passwords differ or are shorter than {settings.password_min} characters.")
     return a
 
 

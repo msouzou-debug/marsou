@@ -25,6 +25,7 @@ class Settings:
         self.ad_port = int(os.getenv("AD_PORT", "636" if self.ad_use_ssl else "389"))
         self.ad_ca_file = os.getenv("AD_CA_FILE", "")                # IT's CA certificate; empty = the server's own CA store
         self.ad_domain = os.getenv("AD_DOMAIN", "ihcis.local")       # users bind as <user name>@<domain>
+        self.password_min = max(6, int(os.getenv("PASSWORD_MIN_LENGTH", "8")))  # for eSocial's own accounts
         self.login_max_fails = int(os.getenv("LOGIN_MAX_FAILS", "5"))
         self.login_lock_minutes = int(os.getenv("LOGIN_LOCK_MINUTES", "15"))
         self.entra_tenant = os.getenv("ENTRA_TENANT_ID", "")

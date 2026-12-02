@@ -69,7 +69,7 @@ def test_local_account_and_admin_adds_people(monkeypatch, db, login):
     assert new.status_code == 201 and new.json()["username"] == "m.pavlou" and new.json()["roles"] == [] and new.json()["local"] is False
     assert admin.post("/api/admin/users", json={"username": "m.pavlou", "name": "Διπλός", "email": "other@shso.org.cy"}).status_code == 409
     assert admin.put(f"/api/admin/users/{new.json()['id']}", json={"roles": [{"role": "editor"}]}).json()["roles"][0]["role"] == "editor"
-    assert client().get("/api/auth/mode").json() == {"mode": "ldap", "ad": True}                               # no user list is shown outside dev
+    assert client().get("/api/auth/mode").json() == {"mode": "ldap", "ad": True, "pw_min": 8}                               # no user list is shown outside dev
 
 
 def test_local_accounts_until_the_directory_is_set_up(monkeypatch, db, login):
@@ -81,6 +81,8 @@ def test_local_accounts_until_the_directory_is_set_up(monkeypatch, db, login):
     person = {"username": "k.ioannou", "name": "Μέλος ομάδας", "email": "k.ioannou@shso.org.cy"}
     assert admin.post("/api/admin/users", json=person).status_code == 422                          # no directory, so a password is needed
     assert admin.post("/api/admin/users", json={**person, "password": "short"}).status_code == 422
+    assert settings.password_min == 8                                                              # 8 for now; PASSWORD_MIN_LENGTH raises it
+    assert admin.post("/api/admin/users", json={**person, "password": "1234567"}).status_code == 422
     new = admin.post("/api/admin/users", json={**person, "password": "Temp-Password-01"})
     assert new.status_code == 201 and new.json()["local"] is True and new.json()["must_change"] is True
     uid = new.json()["id"]
@@ -117,7 +119,7 @@ def test_local_accounts_until_the_directory_is_set_up(monkeypatch, db, login):
     acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.entity_id == str(uid)).order_by(AuditLog.id))]
     assert "user.password" in acts and "user.password.reset" in acts
     assert "Temp-Password-01" not in str([(a.before, a.after) for a in db.scalars(select(AuditLog).where(AuditLog.entity_id == str(uid)))])
-    assert client().get("/api/auth/mode").json() == {"mode": "ldap", "ad": False}
+    assert client().get("/api/auth/mode").json() == {"mode": "ldap", "ad": False, "pw_min": 8}
 
 
 def test_production_accepts_ldap(monkeypatch):
