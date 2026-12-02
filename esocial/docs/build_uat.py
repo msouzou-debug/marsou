@@ -1,5 +1,5 @@
 """Builds the eSocial UAT pack (Greek primary, English columns). Scenarios are in uat_scenarios.py.
-Usage: python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.4.xlsx"""
+Usage: python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.5.xlsx"""
 import sys
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -31,14 +31,14 @@ wb = Workbook()
 # ------------------------------------------------------------------ Instructions
 ws = wb.active; ws.title = "Οδηγίες"
 ws["A1"] = "eSocial: έλεγχος αποδοχής από τους χρήστες (UAT)"; ws["A1"].font = f_title
-ws["A2"] = "eSocial user acceptance tests (UAT) · v1.4 · 01/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
+ws["A2"] = "eSocial user acceptance tests (UAT) · v1.5 · 02/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
 rows = [
  ("Σκοπός / Purpose", "Οι χρήστες του Μάρκετινγκ, ένας συνεργάτης νοσοκομείου και ο διαχειριστής ελέγχουν ότι το eSocial κάνει ό,τι λέει η περιγραφή απαιτήσεων, πριν μπει σε παραγωγή. / Marketing users, a hospital contributor and the administrator confirm eSocial does what the brief says before go-live."),
  ("Περιβάλλον / Environment", "Ο διακομιστής των εφαρμογών του ΟΚΥπΥ, πριν δοθεί το eSocial σε χρήση. Δεν υπάρχει ξεχωριστό περιβάλλον ελέγχου. Χρησιμοποιούνται δοκιμαστικά δεδομένα και χρήστες με ονόματα ρόλων. Τίποτα δεν δημοσιεύεται στα δίκτυα. / The SHSO e-apps server, before eSocial is released for use. There is no separate test environment. Test data and role-named users are used. Nothing is posted to the networks."),
  ("Τι συμπληρώνετε / What to fill in", "Μόνο τα κίτρινα κελιά στο φύλλο «Σενάρια»: Αποτέλεσμα, Ελεγκτής, Ημερομηνία, Σχόλια, Αρ. σφάλματος. Τα σφάλματα καταγράφονται στο φύλλο «Σφάλματα». / Only the yellow cells in “Σενάρια”; log defects in “Σφάλματα”."),
  ("Αποτέλεσμα / Result", "Επιτυχία: έγινε ό,τι λέει η στήλη «Αναμενόμενο». Αποτυχία: κάτι διαφορετικό, με αριθμό σφάλματος. Μπλοκαρισμένο: δεν μπορεί να γίνει (π.χ. λείπει προϋπόθεση). Δεν έγινε: δεν έχει ελεγχθεί ακόμη."),
  ("Σοβαρότητα σφάλματος / Severity", "Κρίσιμο: σταματά βασική εργασία ή εκθέτει δεδομένα ασθενών. Υψηλό: βασική εργασία γίνεται μόνο με παράκαμψη. Μεσαίο: ενοχλεί αλλά υπάρχει εύκολη λύση. Χαμηλό: εμφάνιση ή κείμενο."),
- ("Κριτήρια έναρξης / Entry criteria", "Το eSocial λειτουργεί στον διακομιστή, οι ελεγκτές έχουν λογαριασμούς με τους σωστούς ρόλους, το εγχειρίδιο v1.4 είναι διαθέσιμο, οι αυτόματοι έλεγχοι του προγράμματος περνούν, και υπάρχει ένα πραγματικό αρχείο CSV από κάθε δίκτυο. / eSocial runs on the server, testers have accounts with the right roles, manual v1.4 is available, the build's automated tests pass, and one real CSV file per network is at hand."),
+ ("Κριτήρια έναρξης / Entry criteria", "Το eSocial λειτουργεί στον διακομιστή, οι ελεγκτές έχουν λογαριασμούς με τους σωστούς ρόλους, το εγχειρίδιο v1.5 είναι διαθέσιμο, οι αυτόματοι έλεγχοι του προγράμματος περνούν, και υπάρχει ένα πραγματικό αρχείο CSV από κάθε δίκτυο. / eSocial runs on the server, testers have accounts with the right roles, manual v1.5 is available, the build's automated tests pass, and one real CSV file per network is at hand."),
  ("Κριτήρια ολοκλήρωσης / Exit criteria", "Απόφαση 30/11/2026: όλα τα «Κρίσιμο» σενάρια της φάσης με Επιτυχία, κανένα ανοιχτό σφάλμα «Κρίσιμο», τουλάχιστον 95% του συνόλου με Επιτυχία. Η «Σύνοψη» τα υπολογίζει και δείχνει «ΝΑΙ» όταν ισχύουν και τα τρία. / Decided 30/11/2026: every Critical scenario of the phase passes, no Critical defect is open, at least 95% of all scenarios pass. The Summary works these out and shows “ΝΑΙ” when all three hold."),
  ("Υπογραφή / Sign-off", "Υπογράφουν ο ιδιοκτήτης από πλευράς υπηρεσίας (Μάρκετινγκ), ο υπεύθυνος του έργου και το Τμήμα Πληροφορικής, στο φύλλο «Σύνοψη»."),
  ("Στήλη «Στο πρωτότυπο» / “In prototype”", "Στήλη «Αυτόματος έλεγχος»: δείχνει αν το σενάριο το καλύπτουν ήδη οι αυτόματοι έλεγχοι του προγράμματος (Ναι, Μερικώς, Όχι). Δεν αντικαθιστά τον έλεγχο από τον χρήστη. Τα «Όχι» θέλουν περισσότερη προσοχή. / “Automated check” column: whether the build's automated tests already cover the scenario. It does not replace the user's check. Give the “Όχι” rows the most attention."),

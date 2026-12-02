@@ -33,18 +33,37 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
       catch (x: any) { setMsg(x.status === 503 ? L("Ο κατάλογος χρηστών δεν απαντά. Δοκιμάστε ξανά σε λίγο.", "The user directory is not answering. Try again in a moment.")
         : L("Λάθος όνομα χρήστη ή κωδικός, ή ο λογαριασμός είναι κλειδωμένος για λίγα λεπτά.", "Wrong user name or password, or the account is locked for a few minutes.")); }
     }}>
-      <p className="muted" style={{ margin: 0 }}>{L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που έχετε στα Windows.", "Sign in with your Windows user name and password.")}</p>
+      <p className="muted" style={{ margin: 0 }}>{mode.ad ? L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που έχετε στα Windows.", "Sign in with your Windows user name and password.")
+        : L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που σας έδωσε ο διαχειριστής του eSocial.", "Sign in with the user name and password the eSocial administrator gave you.")}</p>
       <label className="f" style={{ margin: 0 }}>{L("Όνομα χρήστη", "User name")}<input className="w" type="text" name="username" autoComplete="username" autoCapitalize="off" spellCheck={false} required style={{ display: "block", marginTop: 4 }} /></label>
       <label className="f" style={{ margin: 0 }}>{L("Κωδικός", "Password")}<input className="w" type="password" name="password" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
       <button className="btn p">{L("Σύνδεση", "Sign in")}</button>
     </form>}
     {mode?.mode === "dev" && <>
-      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με το όνομα χρήστη και τον κωδικό των Windows.", "Test environment: pick a user. In production you sign in with your Windows user name and password.")}</div>
+      <div className="box warn">{L("Περιβάλλον δοκιμών: επιλέξτε χρήστη. Στην παραγωγή η σύνδεση γίνεται με όνομα χρήστη και κωδικό.", "Test environment: pick a user. In production you sign in with a user name and password.")}</div>
       {mode.users.map((u: any) => <button key={u.email} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }}
         onClick={() => api.post("/auth/dev-login", { email: u.email }).then(() => location.reload())}>
         <span>{u.name}</span><span className="muted small">{u.roles.join(", ")}</span></button>)}
     </>}
   </div></main>;
+}
+
+function PasswordForm({ L, forced, onDone, onCancel }: { L: (el: string, en: string) => string; forced?: boolean; onDone: () => void; onCancel?: () => void }) {
+  const [msg, setMsg] = useState("");
+  return <form className="stack" onSubmit={async e => {
+    e.preventDefault(); setMsg(""); const f = new FormData(e.currentTarget);
+    if (f.get("new") !== f.get("again")) { setMsg(L("Οι δύο νέοι κωδικοί διαφέρουν.", "The two new passwords differ.")); return; }
+    try { await api.post("/auth/password", { current: f.get("current"), new: f.get("new") }); onDone(); }
+    catch (x: any) { setMsg(x.status === 403 ? L("Ο τρέχων κωδικός είναι λάθος.", "The current password is wrong.")
+      : L("Ο νέος κωδικός θέλει τουλάχιστον 12 χαρακτήρες και πρέπει να διαφέρει από τον τρέχοντα.", "The new password needs at least 12 characters and must differ from the current one.")); }
+  }}>
+    {forced && <p className="muted" style={{ margin: 0 }}>{L("Ο κωδικός που σας δόθηκε είναι προσωρινός. Ορίστε τον δικό σας για να συνεχίσετε.", "The password you were given is temporary. Set your own to continue.")}</p>}
+    {msg && <div className="box err" role="alert">{msg}</div>}
+    <label className="f" style={{ margin: 0 }}>{forced ? L("Προσωρινός κωδικός", "Temporary password") : L("Τρέχων κωδικός", "Current password")}<input className="w" type="password" name="current" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
+    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός (τουλάχιστον 12 χαρακτήρες)", "New password (at least 12 characters)")}<input className="w" type="password" name="new" autoComplete="new-password" required minLength={12} style={{ display: "block", marginTop: 4 }} /></label>
+    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός ξανά", "New password again")}<input className="w" type="password" name="again" autoComplete="new-password" required minLength={12} style={{ display: "block", marginTop: 4 }} /></label>
+    <div className="row"><span className="sp" />{onCancel && <button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>}<button className="btn p">{L("Αλλαγή κωδικού", "Change password")}</button></div>
+  </form>;
 }
 
 function LangSwitch({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
@@ -62,6 +81,7 @@ export function App() {
   const [drawer, setDrawer] = useState(false);
   const [reviewCount, setReviewCount] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const timer = useRef<any>();
 
   useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
@@ -69,12 +89,12 @@ export function App() {
 
   const reloadMeta = useCallback(async () => {
     try { const m = await api.get("/meta"); setMeta(m); if (!localStorage.getItem("esocial.lang")) setLangState(m.me.lang); }
-    catch { setMeta(null); }
+    catch (e: any) { setMeta(e?.status === 403 && e?.detail === "PASSWORD_CHANGE" ? "pw" : null); }
   }, []);
   useEffect(() => { reloadMeta(); }, []);
-  useEffect(() => { if (meta) api.get("/posts?status=review").then((p: any[]) => setReviewCount(p.length)).catch(() => { }); }, [meta, route]);
+  useEffect(() => { if (meta && meta !== "pw") api.get("/posts?status=review").then((p: any[]) => setReviewCount(p.length)).catch(() => { }); }, [meta, route]);
 
-  const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta) api.put("/auth/lang", { lang: l }).catch(() => { }); };
+  const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta && meta !== "pw") api.put("/auth/lang", { lang: l }).catch(() => { }); };
   const toast = (t: string) => { setToastMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToastMsg(""), 4500); };
 
   const ctx: Ctx = useMemo(() => {
@@ -82,7 +102,7 @@ export function App() {
     return {
       meta, lang, setLang, L, toast, reloadMeta,
       B: (o: any, key = "name") => !o ? "" : lang === "en" ? (o[key + "_en"] || o[key + "_el"] || "") : (o[key + "_el"] || ""),
-      can: (p: string) => !!meta?.me.perms[p],
+      can: (p: string) => !!meta?.me?.perms[p],
       err: (e: any) => {
         if (e?.status === 401) { setMeta(null); return; }
         const d = e?.detail;
@@ -93,6 +113,12 @@ export function App() {
 
   if (meta === undefined) return <p style={{ padding: 24 }} role="status">…</p>;
   if (meta === null) return <Login lang={lang} setLang={setLang} />;
+  if (meta === "pw") return <main className="login"><div className="card stack">
+    <img src="/logo/esocial_logo.svg" alt="eSocial" style={{ height: 48, alignSelf: "flex-start" }} />
+    <div className="row"><h1>{ctx.L("Νέος κωδικός", "New password")}</h1><span className="sp" /><LangSwitch lang={lang} setLang={setLang} /></div>
+    <PasswordForm L={ctx.L} forced onDone={() => location.reload()} />
+    <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => api.post("/auth/logout").then(() => location.reload())}>{ctx.L("Αποσύνδεση", "Sign out")}</button>
+  </div></main>;
 
   const { L, can } = ctx;
   const NAV: [string, string, string, boolean][] = [
@@ -130,7 +156,9 @@ export function App() {
         <div className="foot"><img src="/okypy_logo_full.png" alt="ΟΚΥπΥ / SHSO" />
           <div>{meta.me.name}</div>
           <div>{meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ")}</div>
-          <button className="btn sm" style={{ marginTop: 8 }} onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
+          <div className="row" style={{ marginTop: 8, gap: 6 }}>
+            <button className="btn sm" onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
+            {meta.me.local && <button className="btn sm" onClick={() => setPwOpen(true)}>{L("Αλλαγή κωδικού", "Change password")}</button>}</div>
         </div>
       </aside>
       <div className="main">
@@ -155,6 +183,8 @@ export function App() {
       {helpOpen && (() => { const h = (HELP[route.view] || HELP.overview)[lang]; return <Modal title={h[0]} onClose={() => setHelpOpen(false)}>
         <p style={{ marginTop: 0 }}>{h[1]}</p>
         <div className="row"><span className="sp" /><a className="btn p" href="#/help" onClick={() => setHelpOpen(false)}>{L("Εγχειρίδια", "Manuals")}</a></div></Modal>; })()}
+      {pwOpen && <Modal title={L("Αλλαγή κωδικού", "Change password")} onClose={() => setPwOpen(false)}>
+        <PasswordForm L={L} onCancel={() => setPwOpen(false)} onDone={() => { setPwOpen(false); toast(L("Ο κωδικός άλλαξε.", "Password changed.")); }} /></Modal>}
       {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
     </div>
   </AppCtx.Provider>;

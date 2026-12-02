@@ -32,7 +32,7 @@ def meta(user: User = Depends(auth.current_user), db: Session = Depends(get_db))
                      for a in db.scalars(select(Account).order_by(Account.id))],
         "health_days": [{"id": h.id, "month": h.month, "day": h.day, "name_el": h.name_el, "name_en": h.name_en}
                         for h in db.scalars(select(HealthDay).order_by(HealthDay.month, HealthDay.day))],
-        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ai_stub": not settings.gateway_url, "cloud_files": settings.cloud_files,
+        "max_file_bytes": settings.max_file_bytes, "auth_mode": settings.auth_mode, "ad_enabled": settings.ad_enabled, "ai_stub": not settings.gateway_url, "cloud_files": settings.cloud_files,
         "env": settings.env, "today": today().isoformat(),
     }
 
@@ -96,7 +96,7 @@ INACTIVE_DAYS = 60  # decided 30/11/2026: flag only, the administrator decides
 
 def _user_row(u: User) -> dict:
     idle = (now() - u.last_login).days if u.last_login else None
-    return {"inactive": u.active and (idle is None or idle >= INACTIVE_DAYS), "idle_days": idle, "id": u.id, "username": u.username, "local": bool(u.password_hash), "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
+    return {"inactive": u.active and (idle is None or idle >= INACTIVE_DAYS), "idle_days": idle, "id": u.id, "username": u.username, "local": bool(u.password_hash), "must_change": u.must_change_password, "name": u.name, "email": u.email, "active": u.active, "last_login": iso(u.last_login),
             "roles": [{"role": r.role, "unit": r.unit_key, "granted_by": r.granted_by, "granted_at": iso(r.granted_at)} for r in u.roles]}
 
 
@@ -109,22 +109,45 @@ class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9._-]{2,100}$")
     name: str = Field(min_length=2, max_length=200)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+    password: Optional[str] = Field(default=None, min_length=12, max_length=256)  # temporary; the person changes it at first sign-in
 
 
 @router.post("/admin/users", status_code=201)
 def add_user(body: NewUser, user: User = Depends(auth.require("admin.users")), db: Session = Depends(get_db)):
-    """Adds a person by their Windows user name. They sign in with their Windows password; eSocial never stores it.
-    Roles are given afterwards with the edit screen. Local accounts are made on the server only (python -m app.users)."""
+    """Adds a person. With a temporary password it is a local account: only the scrypt hash is kept and the person must
+    choose their own password at first sign-in. Without one, the person signs in with the Windows password (needs
+    AD_ENABLED=1). Roles are given afterwards with the edit screen."""
     if settings.auth_mode == "entra":
         raise HTTPException(409, "Users come from Entra ID")
     uname = body.username.lower()
     if db.scalar(select(User.id).where((User.username == uname) | (User.email == body.email.lower()))):
         raise HTTPException(409, "A user with this user name or e-mail already exists")
-    u = User(username=uname, name=body.name.strip(), email=body.email.lower())
+    if not body.password and not settings.ad_enabled:
+        raise HTTPException(422, "Give a temporary password: Active Directory sign-in is not switched on")
+    u = User(username=uname, name=body.name.strip(), email=body.email.lower(),
+             password_hash=auth.hash_password(body.password) if body.password else None, must_change_password=bool(body.password))
     db.add(u)
     db.flush()
     db.refresh(u)
-    audit.log(db, user, "user.create", "user", u.id, None, {"username": uname, "email": u.email})
+    audit.log(db, user, "user.create", "user", u.id, None, {"username": uname, "email": u.email, "local": bool(body.password)})
+    return _user_row(u)
+
+
+class TempPassword(BaseModel):
+    password: str = Field(min_length=12, max_length=256)
+
+
+@router.put("/admin/users/{uid}/password")
+def set_password(uid: int, body: TempPassword, user: User = Depends(auth.require("admin.users")), db: Session = Depends(get_db)):
+    """The administrator gives a person a temporary password (forgotten password, or a first local account). It also
+    lifts a lock. The person must change it at the next sign-in. For your own password use the change-password screen."""
+    u = db.get(User, uid)
+    if not u or not u.username or settings.auth_mode == "entra":
+        raise HTTPException(404, "User not found")
+    if u.id == user.id:
+        raise HTTPException(409, "Change your own password from the menu")
+    u.password_hash, u.must_change_password, u.failed_logins, u.locked_until = auth.hash_password(body.password), True, 0, None
+    audit.log(db, user, "user.password.reset", "user", u.id)
     return _user_row(u)
 
 

@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.4.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.5.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.4", "01/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.5", "02/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -208,7 +208,7 @@ def greek():
         ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."]], [4.0, 12.5])
 
     H1("2. Είσοδος, γλώσσα και κινητό")
-    P("Μπαίνετε με το όνομα χρήστη και τον κωδικό που έχετε στα Windows, από υπολογιστή στο δίκτυο του ΟΚΥπΥ ή μέσω VPN. Το eSocial δεν έχει δικό του κωδικό και δεν αποθηκεύει τον κωδικό σας. Μετά από πέντε λάθος προσπάθειες ο λογαριασμός κλειδώνει για 15 λεπτά. Αν δεν βλέπετε μια οθόνη που περιμένετε, ο ρόλος σας δεν την περιλαμβάνει: ζητήστε αλλαγή από τον διαχειριστή.")
+    P("Μπαίνετε με το όνομα χρήστη και τον προσωρινό κωδικό που σας δίνει ο διαχειριστής, από υπολογιστή στο δίκτυο του ΟΚΥπΥ ή μέσω VPN. Στην πρώτη σύνδεση το eSocial σάς ζητά να ορίσετε δικό σας κωδικό, με 12 χαρακτήρες ή περισσότερους. Τον αλλάζετε όποτε θέλετε με το κουμπί «Αλλαγή κωδικού», κάτω αριστερά. Μετά από πέντε λάθος προσπάθειες ο λογαριασμός κλειδώνει για 15 λεπτά. Αν ξεχάσετε τον κωδικό, ο διαχειριστής σάς δίνει νέο προσωρινό. Όταν συνδεθεί το eSocial με το Active Directory του Οργανισμού, θα μπαίνετε με τον κωδικό των Windows. Αν δεν βλέπετε μια οθόνη που περιμένετε, ο ρόλος σας δεν την περιλαμβάνει: ζητήστε αλλαγή από τον διαχειριστή.")
     P("Η εφαρμογή ανοίγει στα ελληνικά. Με τα κουμπιά ΕΛ και EN πάνω δεξιά αλλάζετε γλώσσα και η επιλογή σας κρατιέται για την επόμενη φορά.")
     P("Το κουμπί «?» πάνω δεξιά ανοίγει σύντομη βοήθεια για την οθόνη που βλέπετε. Στο μενού «Εγχειρίδια» κατεβάζετε αυτό το εγχειρίδιο και το αρχείο ελέγχου αποδοχής.")
     H2("Εγκατάσταση στο κινητό")
@@ -308,7 +308,7 @@ def greek():
     H1("11. Διαχείριση")
     P("Η οθόνη «Διαχείριση» έχει καρτέλες. Κάθε χρήστης βλέπει όσες του επιτρέπει ο ρόλος του.")
     T(["Καρτέλα", "Τι κάνετε εκεί"], [
-        ["Χρήστες", "Προσθέτετε ένα άτομο με το όνομα χρήστη που έχει στα Windows και του δίνετε ρόλους. Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
+        ["Χρήστες", "Προσθέτετε ένα άτομο με όνομα χρήστη και προσωρινό κωδικό, και του δίνετε ρόλους. Τον προσωρινό κωδικό τον δίνετε στο άτομο προφορικά ή με ξεχωριστό μήνυμα· το eSocial δεν τον στέλνει και δεν τον εμφανίζει ξανά. Από την «Αλλαγή» ορίζετε νέο προσωρινό κωδικό, όταν κάποιος ξεχάσει τον δικό του ή κλειδωθεί. Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
         ["Λογαριασμοί δικτύων", "Προσθέτετε ή αλλάζετε σελίδες και λογαριασμούς, με τη διεύθυνσή τους και το νοσοκομείο. Ένας λογαριασμός δεν διαγράφεται: απενεργοποιείται. Εδώ προσθέτετε και νοσοκομεία ή μονάδες."],
         ["Δικαιώματα ανά ρόλο", "Ο πίνακας του Παραρτήματος Α, όπως τον εφαρμόζει η εφαρμογή."],
         ["Έλεγχος πρόσβασης", "Κάθε τρίμηνο βγάζετε τη λίστα όσων έχουν πρόσβαση, με ρόλους και τελευταία σύνδεση. Το Μάρκετινγκ την ελέγχει και η επιβεβαίωση καταγράφεται με όνομα και ώρα. Η λίστα κατεβαίνει σε CSV."],
@@ -366,7 +366,7 @@ def english():
         ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."]], [4.0, 12.5])
 
     H1("2. Signing in, language and phone")
-    P("You sign in with your Windows user name and password, from a computer on the SHSO network or over VPN. eSocial has no password of its own and does not store yours. After five wrong attempts the account locks for 15 minutes. If a screen you expect is missing, your role does not include it: ask the administrator for a change.")
+    P("You sign in with the user name and temporary password the administrator gives you, from a computer on the SHSO network or over VPN. At first sign-in eSocial asks you to set your own password, 12 characters or more. You can change it any time with “Change password”, bottom left. After five wrong attempts the account locks for 15 minutes. If you forget your password, the administrator gives you a new temporary one. Once eSocial is connected to the Organisation's Active Directory, you will sign in with your Windows password. If a screen you expect is missing, your role does not include it: ask the administrator for a change.")
     P("The application opens in Greek. The ΕΛ and EN buttons at the top right change the language, and your choice is kept for next time.")
     P("The “?” button at the top right opens short help for the screen you are on. Under “Manuals” in the menu you can download this manual and the acceptance-test workbook.")
     H2("Installing on a phone")
@@ -466,7 +466,7 @@ def english():
     H1("11. Administration")
     P("The “Administration” screen has tabs. Each user sees the ones their role allows.")
     T(["Tab", "What you do there"], [
-        ["Users", "Add a person by their Windows user name and give them roles. See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
+        ["Users", "Add a person with a user name and a temporary password, and give them roles. Pass the temporary password on in person or in a separate message; eSocial does not send it and does not show it again. Under “Edit” you set a new temporary password when someone forgets theirs or gets locked out. See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
         ["Network accounts", "Add or change pages and accounts, with their address and hospital. An account is never deleted: it is switched off. Hospitals and units are added here too."],
         ["Rights by role", "The table in Annex A, as the application enforces it."],
         ["Access review", "Every quarter you produce the list of who has access, with roles and last sign-in. Marketing checks it and the confirmation is recorded with name and time. The list downloads as CSV."],

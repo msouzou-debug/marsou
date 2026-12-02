@@ -5,7 +5,7 @@ Built from the handover package of 30/11/2026 (build brief v0.7, prototype v0.4)
 
 This is a **server web application** that also installs on phones as a PWA. It is not a desktop app:
 several people work on the same posts, approvals need segregation of duties and a tamper-proof log,
-and sign-in is checked against the Organisation's Active Directory.
+and people sign in with a user name and password (eSocial's own for now, Active Directory later).
 
 ## What is in this build (v1 core)
 
@@ -72,7 +72,7 @@ to today. Units cover the nine hospitals, the Ambulance Service and the Health C
 | Connection | How | Status |
 |---|---|---|
 | Users | Four people from Marketing, through the browser, on the SHSO network or VPN only. Nothing is exposed to the internet | Decided |
-| Sign-in | The eFinance way (`AUTH_MODE=ldap`): Windows user name and password, direct bind to Active Directory as `<user>@ihcis.local`, StartTLS before the bind, certificate always checked. Only people the administrator has added get in. Five wrong passwords lock the account for 15 minutes. Local accounts for when the directory is down (`python -m app.users`) | Written, tested with the directory stubbed; **not tested** against the SHSO directory |
+| Sign-in | User name and password (`AUTH_MODE=ldap`). Active Directory is not set up for eFinance yet (owner, 02/12/2026), so `AD_ENABLED=0`: every account is local, the administrator sets a temporary password on the Users screen, the person must set their own (12+ characters) at first sign-in, only a scrypt hash is stored. With `AD_ENABLED=1`, the eFinance way: direct bind to Active Directory as `<user>@ihcis.local`, StartTLS before the bind, certificate always checked. Only people the administrator has added get in. Five wrong passwords lock the account for 15 minutes. | Local accounts tested. Directory sign-in written, tested with the directory stubbed; **not tested** against the SHSO directory |
 | External reviewers | Removed. A sensitive post needs two different approvers | Done |
 | E-mail | Microsoft Graph `sendMail` with raw MIME, the way eFinance does it (`MAIL_MODE=graph`, `GRAPH_*`), own registration and mailbox as for eHire | Written, tested against a stand-in only |
 | Writing assistant | As eFinance: Anthropic API directly, through `AI_PROXY`, own key | Written, **not tested** from the server |
@@ -159,14 +159,15 @@ Facts below come from the eFinance session's read-only check of the server on 30
 
 **Open points on that server**
 
-1. **Name and certificate** for port 8446. Users type their Windows password, so the site should run on TLS.
-2. **Active Directory**: IT's agreement, the domain controller's name and the CA file (the values eFinance uses).
+1. **Name and certificate** for port 8446. Users type a password, so the site should run on TLS.
+2. **Active Directory**: later, once it is set up for eFinance. Then set `AD_ENABLED=1` and the `AD_*` values.
 3. **Mailbox and app registration** for Graph mail.
 4. **Disk.** About 6.7 GB free on 30/11/2026; size of eSocial's storage still to be decided. Until then set
    `MAX_FILE_BYTES` low (for example 200000000).
 
 After the first install, add the first administrator on the server:
-`python -m app.users add <windows user name> "<full name>" <e-mail> --roles admin,approver`.
+`python -m app.users add <user name> "<full name>" <e-mail> --roles admin,approver --local` (it asks for the password).
+The administrator then adds the other three people from the Users screen.
 
 **Steps** (the install script has not been run on the real server; the database and start-up steps were rehearsed on
 Python 3.11 with production settings):
@@ -193,8 +194,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.4.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.4.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.4.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.4.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.5.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.5.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.5.xlsx` | 83 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.5.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

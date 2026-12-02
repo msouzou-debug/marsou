@@ -12,26 +12,33 @@ function Users() {
   useEffect(() => { load(); }, []);
   const entra = meta.auth_mode === "entra";
   const [nu, setNu] = useState<any>(null);
-  const addUser = async (e: FormEvent) => { e.preventDefault(); try { const u = await api.post("/admin/users", nu); setNu(null); await load(); setEdit(JSON.parse(JSON.stringify(u))); } catch (x) { err(x); } };
+  const ad = !!meta.ad_enabled;
+  const [pw, setPw] = useState("");
+  const resetPw = async () => { try { const u = await api.put(`/admin/users/${edit.id}/password`, { password: pw }); setPw(""); setEdit({ ...edit, local: u.local, must_change: u.must_change }); load();
+    toast(L("Ο προσωρινός κωδικός ορίστηκε. Δώστε τον στον χρήστη· θα τον αλλάξει στην πρώτη σύνδεση.", "Temporary password set. Give it to the user; they will change it at first sign-in.")); } catch (x) { err(x); } };
+  const addUser = async (e: FormEvent) => { e.preventDefault(); try { const u = await api.post("/admin/users", { ...nu, password: nu.password || undefined }); setNu(null); await load(); setEdit(JSON.parse(JSON.stringify(u))); } catch (x) { err(x); } };
   const roleName = (r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${B(meta.units.find((u: any) => u.key === r.unit))})` : "");
   const save = async () => {
     try { await api.put(`/admin/users/${edit.id}`, entra ? { active: edit.active } : { active: edit.active, roles: edit.roles.map((r: any) => ({ role: r.role, unit: r.unit })) }); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (e) { err(e); }
   };
   const toggle = (role: string, on: boolean) => setEdit({ ...edit, roles: on ? [...edit.roles, { role, unit: role === "contrib" ? meta.units.find((u: any) => u.key !== "central")?.key : null }] : edit.roles.filter((r: any) => r.role !== role) });
   return <>
-    {!entra && <div className="row" style={{ marginBottom: 12 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Προσθέτετε ένα άτομο με το όνομα χρήστη που έχει στα Windows. Συνδέεται με τον κωδικό των Windows· το eSocial δεν τον αποθηκεύει.", "Add a person by their Windows user name. They sign in with their Windows password; eSocial does not store it.")}</p>
-      <button className="btn p" onClick={() => setNu({ username: "", name: "", email: "" })}>+ {L("Νέος χρήστης", "New user")}</button></div>}
+    {!entra && <div className="row" style={{ marginBottom: 12 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{ad ? L("Προσθέτετε ένα άτομο με το όνομα χρήστη που έχει στα Windows. Συνδέεται με τον κωδικό των Windows· το eSocial δεν τον αποθηκεύει.", "Add a person by their Windows user name. They sign in with their Windows password; eSocial does not store it.")
+        : L("Προσθέτετε ένα άτομο με όνομα χρήστη και προσωρινό κωδικό. Στην πρώτη σύνδεση ορίζει τον δικό του κωδικό.", "Add a person with a user name and a temporary password. At first sign-in they set their own password.")}</p>
+      <button className="btn p" onClick={() => setNu({ username: "", name: "", email: "", password: "" })}>+ {L("Νέος χρήστης", "New user")}</button></div>}
     {nu && <Modal title={L("Νέος χρήστης", "New user")} onClose={() => setNu(null)}><form onSubmit={addUser}>
-      <Field label={L("Όνομα χρήστη στα Windows", "Windows user name")}><input className="w" type="text" value={nu.username} onChange={e => setNu({ ...nu, username: e.target.value })} required pattern="[A-Za-z0-9._\-]{2,100}" autoCapitalize="off" spellCheck={false} /></Field>
+      <Field label={ad ? L("Όνομα χρήστη στα Windows", "Windows user name") : L("Όνομα χρήστη", "User name")}><input className="w" type="text" value={nu.username} onChange={e => setNu({ ...nu, username: e.target.value })} required pattern="[A-Za-z0-9._\-]{2,100}" autoCapitalize="off" spellCheck={false} /></Field>
       <Field label={L("Ονοματεπώνυμο", "Full name")}><input className="w" type="text" value={nu.name} onChange={e => setNu({ ...nu, name: e.target.value })} required minLength={2} /></Field>
       <Field label="Email"><input className="w" type="email" value={nu.email} onChange={e => setNu({ ...nu, email: e.target.value })} required /></Field>
+      <Field label={ad ? L("Προσωρινός κωδικός (αφήστε τον κενό για σύνδεση με τον κωδικό των Windows)", "Temporary password (leave empty to sign in with the Windows password)") : L("Προσωρινός κωδικός (τουλάχιστον 12 χαρακτήρες)", "Temporary password (at least 12 characters)")}>
+        <input className="w" type="text" value={nu.password} onChange={e => setNu({ ...nu, password: e.target.value })} required={!ad} minLength={12} autoComplete="off" autoCapitalize="off" spellCheck={false} /></Field>
       <p className="small muted">{L("Στο επόμενο βήμα ορίζετε τους ρόλους του.", "In the next step you set their roles.")}</p>
       <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={() => setNu(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Προσθήκη", "Add")}</button></div>
     </form></Modal>}
     {rows.some(u => u.inactive) && <div className="box warn" style={{ marginBottom: 12 }}>{L(`${rows.filter(u => u.inactive).length} χρήστες δεν έχουν συνδεθεί για 60 ημέρες ή περισσότερο. Ελέγξτε αν χρειάζονται ακόμη πρόσβαση.`, `${rows.filter(u => u.inactive).length} users have not signed in for 60 days or more. Check whether they still need access.`)}</div>}
     {entra && <div className="box info" style={{ marginBottom: 12 }}>{L("Οι ρόλοι έρχονται από τις ομάδες του Entra ID σε κάθε σύνδεση. Για αλλαγή ρόλου, αλλάξτε την ομάδα του χρήστη εκεί.", "Roles come from Entra ID groups at every sign-in. To change a role, change the user's group there.")}</div>}
     <table className="t resp"><thead><tr><th>{L("Όνομα", "Name")}</th><th>Email</th><th>{L("Ρόλοι", "Roles")}</th><th>{L("Τελευταία σύνδεση", "Last sign-in")}</th><th>{L("Κατάσταση", "Status")}</th><th /></tr></thead>
-      <tbody>{rows.map(u => <tr key={u.id}><td data-l={L("Όνομα", "Name")}>{u.name}{u.username && <div className="small muted">{u.username}{u.local && L(" · τοπικός λογαριασμός", " · local account")}</div>}</td><td data-l="Email">{u.email}</td><td data-l={L("Ρόλοι", "Roles")}>{u.roles.map(roleName).join(", ") || "—"}</td>
+      <tbody>{rows.map(u => <tr key={u.id}><td data-l={L("Όνομα", "Name")}>{u.name}{u.username && <div className="small muted">{u.username}{u.local && ad && L(" · τοπικός λογαριασμός", " · local account")}{u.must_change && L(" · προσωρινός κωδικός", " · temporary password")}</div>}</td><td data-l="Email">{u.email}</td><td data-l={L("Ρόλοι", "Roles")}>{u.roles.map(roleName).join(", ") || "—"}</td>
         <td data-l={L("Τελευταία σύνδεση", "Last sign-in")}>{fmtDT(u.last_login) || "—"}</td>
         <td data-l={L("Κατάσταση", "Status")}><span className={"pill " + (u.active ? "approved" : "draft")}>{u.active ? L("Ενεργός", "Active") : L("Απενεργοποιημένος", "Disabled")}</span>
           {u.inactive && <> <span className="pill review">{u.idle_days == null ? L("Δεν έχει συνδεθεί ποτέ", "Never signed in") : L(`Χωρίς σύνδεση ${u.idle_days} ημέρες`, `No sign-in for ${u.idle_days} days`)}</span></>}</td>
@@ -43,6 +50,10 @@ function Users() {
           <label className="check" style={{ flex: 1 }}><input type="checkbox" checked={!!r} onChange={e => toggle(k, e.target.checked)} /><span>{L(meta.rnames[k].el, meta.rnames[k].en)}</span></label>
           {k === "contrib" && r && <select value={r.unit || ""} aria-label={L("Νοσοκομείο", "Hospital")} onChange={e => setEdit({ ...edit, roles: edit.roles.map((x: any) => x.role === "contrib" ? { ...x, unit: e.target.value } : x) })}>
             {meta.units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select>}</div>; })}</>}
+      {!entra && edit.username && edit.id !== meta.me.id && <><div className="f" style={{ fontWeight: "bold", margin: "14px 0 4px" }}>{L("Νέος προσωρινός κωδικός", "New temporary password")}</div>
+        <p className="small muted" style={{ margin: "0 0 6px" }}>{L("Για ξεχασμένο κωδικό ή κλειδωμένο λογαριασμό. Ο χρήστης τον αλλάζει στην επόμενη σύνδεση.", "For a forgotten password or a locked account. The user changes it at the next sign-in.")}</p>
+        <div className="row"><input type="text" value={pw} onChange={e => setPw(e.target.value)} minLength={12} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={L("Νέος προσωρινός κωδικός", "New temporary password")} style={{ flex: 1, minWidth: 0 }} placeholder={L("Τουλάχιστον 12 χαρακτήρες", "At least 12 characters")} />
+          <button className="btn" disabled={pw.length < 12} onClick={resetPw}>{L("Ορισμός", "Set")}</button></div></>}
       <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" onClick={save}>{L("Αποθήκευση", "Save")}</button></div>
     </Modal>}
   </>;

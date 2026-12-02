@@ -21,6 +21,7 @@ class User(Base):
     entra_oid: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     username: Mapped[Optional[str]] = mapped_column(String(100), unique=True)  # Windows (AD) user name, lower case
     password_hash: Mapped[Optional[str]] = mapped_column(String(300))  # only for local accounts; AD users have none
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # temporary password set by the administrator
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
     email: Mapped[str] = mapped_column(String(200), unique=True)

@@ -4,8 +4,9 @@
     python -m app.users add <user name> "<full name>" <e-mail> --roles admin --local     (asks for a password)
     python -m app.users password <user name>                                             (new password for a local account)
 
-A person added without --local signs in with their Windows password, which eSocial never stores.
-A local account is for the case where the directory is unreachable; its password is stored only as a scrypt hash.
+A local account's password is stored only as a scrypt hash. Until Active Directory is set up (AD_ENABLED=0) every
+account is local: create the first administrator here with --local, the rest from the Users screen.
+With AD_ENABLED=1 a person added without --local signs in with their Windows password, which eSocial never stores.
 """
 import argparse
 import getpass
@@ -51,9 +52,9 @@ def main() -> None:
             print(f"Added {u.username} ({', '.join(roles)})" + (" as a local account." if a.local else ". Signs in with the Windows password."))
         else:
             u = db.scalar(select(User).where(User.username == a.username.lower()))
-            if not u or not u.password_hash:
-                sys.exit("No local account with this user name.")
-            u.password_hash, u.failed_logins, u.locked_until = hash_password(_ask()), 0, None
+            if not u:
+                sys.exit("No user with this user name.")
+            u.password_hash, u.failed_logins, u.locked_until, u.must_change_password = hash_password(_ask()), 0, None, False
             audit.log(db, None, "user.password", "user", u.id, actor="server command line")
             print("Password changed.")
         db.commit()

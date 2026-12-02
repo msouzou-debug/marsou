@@ -1,5 +1,7 @@
 """Sign-in and the rights layer.
 
+AUTH_MODE=ldap: user name and password. A local account (password kept only as a scrypt hash) is checked first;
+with AD_ENABLED=1 a person without a local password is checked by Active Directory.
 AUTH_MODE=entra: Microsoft Entra ID (OpenID Connect, authorization code flow). Roles come
 from the user's Entra groups on every sign-in.
 AUTH_MODE=dev: a user picker for development and UAT rehearsal. Refused in production.
@@ -30,6 +32,8 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, uid)
     if not user or not user.active:
         raise HTTPException(401, "Not signed in")
+    if user.must_change_password and not request.url.path.startswith("/api/auth/"):
+        raise HTTPException(403, "PASSWORD_CHANGE")  # a temporary password opens nothing but the change-password screen
     return user
 
 
@@ -62,7 +66,7 @@ def user_out(user: User) -> dict:
     for p in rules.PMAP:
         g = grant(user, p)
         perms[p] = {"full": g.full, "units": sorted(g.units), "own": g.own} if g else None
-    return {"id": user.id, "name": user.name, "email": user.email, "lang": user.lang,
+    return {"id": user.id, "name": user.name, "email": user.email, "lang": user.lang, "local": bool(user.password_hash), "must_change": user.must_change_password,
             "roles": [{"role": r.role, "unit": r.unit_key} for r in user.roles], "perms": perms}
 
 
@@ -81,6 +85,8 @@ def me(user: User = Depends(current_user)):
 @router.get("/mode")
 def mode(db: Session = Depends(get_db)):
     out = {"mode": settings.auth_mode}
+    if settings.auth_mode == "ldap":
+        out["ad"] = settings.ad_enabled
     if settings.auth_mode == "dev":
         users = db.scalars(select(User).where(User.active).order_by(User.id)).all()
         out["users"] = [{"email": u.email, "name": u.name, "roles": [r.role for r in u.roles]} for u in users]
@@ -185,7 +191,7 @@ def password_login(body: PasswordLogin, request: Request, db: Session = Depends(
         raise bad
     try:
         ok = bool(user.password_hash) and check_password(body.password, user.password_hash)  # a local account wins, as in eFinance
-        if not ok and not user.password_hash:
+        if not ok and not user.password_hash and settings.ad_enabled:
             ok = ad_bind(name, body.password)
     except Exception:
         raise HTTPException(503, "The directory is not answering. Try again in a moment")
@@ -199,6 +205,29 @@ def password_login(body: PasswordLogin, request: Request, db: Session = Depends(
     user.failed_logins, user.locked_until = 0, None
     _login(request, db, user)
     return user_out(user)
+
+
+MIN_PASSWORD = 12
+
+
+class PasswordChange(BaseModel):
+    current: str
+    new: str
+
+
+@router.post("/password")
+def change_password(body: PasswordChange, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A person with a local account changes their own password. Needed after the administrator sets a temporary one."""
+    u = db.get(User, user.id)
+    if not u.password_hash:
+        raise HTTPException(409, "This account has no eSocial password")
+    if len(body.current) > 256 or not check_password(body.current, u.password_hash):
+        raise HTTPException(403, "The current password is wrong")
+    if not MIN_PASSWORD <= len(body.new) <= 256 or body.new == body.current or body.new.lower() in (u.username or "", u.email):
+        raise HTTPException(422, f"The new password needs {MIN_PASSWORD} characters or more and must differ from the current one")
+    u.password_hash, u.must_change_password = hash_password(body.new), False
+    audit.log(db, u, "user.password", "user", u.id)
+    return user_out(u)
 
 
 # ---------------- Entra ID ----------------

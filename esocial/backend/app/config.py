@@ -19,6 +19,7 @@ class Settings:
         # "entra" = Microsoft Entra ID; "dev" = a user picker (never in prod)
         self.auth_mode = os.getenv("AUTH_MODE", "dev")
         # Same names and meaning as eFinance's ad_* settings
+        self.ad_enabled = _bool("AD_ENABLED", "0")                   # 0 = local accounts only, until Active Directory is set up
         self.ad_server = os.getenv("AD_SERVER", "")                  # one domain controller host name
         self.ad_use_ssl = _bool("AD_USE_SSL", "0")                   # 0 = port 389 with StartTLS before the bind; 1 = LDAPS
         self.ad_port = int(os.getenv("AD_PORT", "636" if self.ad_use_ssl else "389"))
@@ -77,7 +78,7 @@ class Settings:
         self.gateway_key = os.getenv("CLAUDE_GATEWAY_KEY", "")
         # As eFinance: the Anthropic API is called directly (through HTTPS_PROXY). A gateway address replaces it if one exists.
         self.gateway_url = (os.getenv("CLAUDE_GATEWAY_URL", "") or ("https://api.anthropic.com" if self.gateway_key else "")).rstrip("/")
-        self.gateway_model = os.getenv("CLAUDE_GATEWAY_MODEL", "claude-sonnet-5-5")
+        self.gateway_model = os.getenv("CLAUDE_GATEWAY_MODEL", "claude-sonnet-5")
 
         if self.env == "prod":
             if self.auth_mode not in ("ldap", "entra"):

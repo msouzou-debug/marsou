@@ -65,9 +65,9 @@ systemctl daemon-reload
 if [ "$FIRST" -eq 1 ]; then
   echo
   echo "First install done, services NOT started yet. Next, by hand:"
-  echo "  a) sudoedit $ENVF      (PUBLIC_URL, AD_* sign-in, GRAPH_* mail, assistant, eArchive; see the comments in the file)"
-  echo "  a2) first administrator, by Windows user name:"
-  echo "      sudo -u esocial bash -c 'set -a; . $ENVF; set +a; cd $APP/current/backend && $APP/venv/bin/python -m app.users add <user name> \"<full name>\" <e-mail> --roles admin,approver'"
+  echo "  a) sudoedit $ENVF      (PUBLIC_URL, GRAPH_* mail, assistant, eArchive; see the comments in the file)"
+  echo "  a2) first administrator (asks for a password, 12 characters or more):"
+  echo "      sudo -u esocial bash -c 'set -a; . $ENVF; set +a; cd $APP/current/backend && $APP/venv/bin/python -m app.users add <user name> \"<full name>\" <e-mail> --roles admin,approver --local'"
   echo "  b) systemctl enable --now esocial esocial-worker esocial-backup.timer"
   echo "  c) curl --noproxy '*' -s http://127.0.0.1:5009/api/health"
   echo "  d) nginx: cp $REL/deploy/nginx-esocial.conf /etc/nginx/sites-available/esocial ; edit the port and name ;"
