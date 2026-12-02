@@ -42,6 +42,9 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 def get_db():
     db = SessionLocal()
     try:
+        from . import runtime  # here, not at the top: runtime needs the models, which need this module
+
+        runtime.refresh(db)  # settings saved on the Settings screen, re-read at most every half minute
         yield db
         db.commit()
     except Exception:

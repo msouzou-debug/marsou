@@ -60,7 +60,7 @@ label.f{max-width:100%;min-width:0}
 label.f select,label.f input{max-width:100%}
 select{text-overflow:ellipsis}
 label.f .opt{font-weight:normal;color:var(--muted)}
-input[type=text],input[type=email],input[type=date],input[type=datetime-local],input[type=number],input[type=search],select,textarea{
+input[type=text],input[type=password],input[type=email],input[type=date],input[type=datetime-local],input[type=number],input[type=search],select,textarea{
   border:1px solid #9AA7B4;border-radius:8px;padding:8px 10px;background:var(--white);min-height:40px;max-width:100%}
 textarea{width:100%;min-height:110px;resize:vertical}
 input.w,select.w{width:100%}
@@ -183,3 +183,13 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
 .pw input{display:block;padding-right:46px}
 .pw button{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:40px;height:calc(100% - 4px);min-height:36px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--blue-deep,#165a96);border-radius:6px;cursor:pointer}
 .pw button:focus-visible{outline:2px solid var(--blue,#1a73b8);outline-offset:1px}
+
+.setg{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 14px;min-width:0}
+.setg legend{font-weight:bold;color:var(--blue-ink);padding:0 6px}
+.setf{margin:0 0 12px;max-width:640px}
+.setf>label:not(.check){display:block;font-weight:bold;margin-bottom:4px}
+.setf select{max-width:100%}
+.seth{margin-top:4px}
+.link{background:none;border:0;padding:0;color:var(--blue-deep);text-decoration:underline;cursor:pointer;font:inherit}
+.savebar{position:sticky;bottom:0;background:var(--white);padding:10px 0;border-top:1px solid var(--line)}
+.setg .btn{white-space:normal;text-align:left;max-width:100%}

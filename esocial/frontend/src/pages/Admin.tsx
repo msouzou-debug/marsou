@@ -3,6 +3,7 @@ import { api } from "../api";
 import { fmtDT, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
 import { Schedules } from "./Schedules";
+import { Settings } from "./Settings";
 
 function Users() {
   const { L, B, meta, err, toast } = useApp();
@@ -205,10 +206,10 @@ export function Admin() {
   const { L, can } = useApp();
   const tabs = [["users", L("Χρήστες", "Users"), can("admin.users")], ["accounts", L("Λογαριασμοί δικτύων", "Network accounts"), can("admin.accounts")], ["rights", L("Δικαιώματα ανά ρόλο", "Rights by role"), true],
     ["review", L("Έλεγχος πρόσβασης", "Access review"), can("admin.users")], ["templates", L("Πρότυπα αναρτήσεων", "Post templates"), can("admin.settings")], ["reports", L("Αποστολή αναφορών", "Reports by e-mail"), can("stats.share")],
-    ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
+    ["settings", L("Ρυθμίσεις συνδέσεων", "Connection settings"), can("admin.settings")], ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
   const [tab, setTab] = useState(tabs[0][0]);
   return <section className="card">
     <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "review" && <AccessReviews />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "review" && <AccessReviews />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "settings" && <Settings />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
   </section>;
 }

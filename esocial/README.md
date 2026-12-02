@@ -157,6 +157,12 @@ Facts below come from the eFinance session's read-only check of the server on 30
 | Nightly backup timers per app | `esocial-backup.timer`: database dump (14 kept) and media mirror |
 | Pentest asks for clickjacking protection | `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
 
+**Connection settings screen** (Administration, administrator only): mail (Graph), the assistant's key and model, eArchive
+and sign-in rules can be set there, with no server access. A saved value wins over the settings file and reaches both
+web processes and the worker within 30 seconds. Secrets are encrypted with a key derived from `SECRET_KEY`, never
+returned to the browser and never written to the audit log. Changing `SECRET_KEY` makes saved secrets unreadable; the
+screen then asks for them again. Test buttons: a message to yourself, one question to the assistant.
+
 **Open points on that server**
 
 1. **Name and certificate** for port 8446. Users type a password, so the site should run on TLS.

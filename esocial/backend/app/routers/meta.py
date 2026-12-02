@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, rules
+from .. import ai, audit, auth, rules, runtime
 from ..common import TZ, asset_out, iso, post_out, post_units, today, visible_accounts
 from ..config import settings
 from ..db import get_db
@@ -192,6 +192,69 @@ def edit_user(uid: int, body: UserEdit, user: User = Depends(auth.require("admin
     audit.log(db, user, "user.update", "user", u.id, {"active": before["active"], "roles": [(r["role"], r["unit"]) for r in before["roles"]]},
               {"active": after["active"], "roles": [(r["role"], r["unit"]) for r in after["roles"]]})
     return after
+
+
+# ---------------- connection settings (administrator only) ----------------
+class SettingsIn(BaseModel):
+    values: dict = {}
+    reset: list[str] = []
+
+
+@router.get("/admin/settings")
+def settings_get(user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    return {"groups": runtime.GROUPS, "fields": runtime.describe(db), "refresh_seconds": runtime.REFRESH}
+
+
+@router.put("/admin/settings")
+def settings_put(body: SettingsIn, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    """Saves what changed. A key, secret or token is stored encrypted, is never returned and never enters the audit log."""
+    try:
+        changed = runtime.save(db, body.values, body.reset, user.name)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, str(e))
+    if changed:
+        audit.log(db, user, "settings.update", "settings", None, {k: v[0] for k, v in changed.items()}, {k: v[1] for k, v in changed.items()})
+    return {"changed": sorted(changed), "fields": runtime.describe(db)}
+
+
+def _why(e: Exception) -> str:
+    """A short reason an administrator can act on. Never the request itself, which may carry a key."""
+    import httpx
+
+    if isinstance(e, httpx.HTTPStatusError):
+        try:
+            j = e.response.json()
+            err = j.get("error")
+            msg = j.get("error_description") or (err.get("message") if isinstance(err, dict) else err) or ""
+        except Exception:
+            msg = ""
+        return f"HTTP {e.response.status_code}. {str(msg)[:300]}".strip()
+    return type(e).__name__ + ": " + str(e)[:200]
+
+
+@router.post("/admin/settings/test/{what}")
+def settings_test(what: str, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+    """Tries a connection with the saved settings: a test message to the administrator, or one question to the assistant."""
+    runtime.refresh(db, force=True)
+    try:
+        if what == "mail":
+            if settings.mail_mode != "graph":
+                return {"ok": False, "error": "outbox"}
+            from .. import graph
+
+            graph.send_mail(user.email, "eSocial: δοκιμή αποστολής / test message", "Το eSocial μπορεί να στέλνει email.\neSocial can send e-mail.")
+            out = {"ok": True, "to": user.email}
+        elif what == "assistant":
+            r = ai.run("hashtags", "Παγκόσμια Ημέρα Υγείας")
+            out = {"ok": not r["stub"], "error": "no_key" if r["stub"] else None, "text": r["text"][:200]}
+        else:
+            raise HTTPException(404)
+    except HTTPException:
+        raise
+    except Exception as e:
+        out = {"ok": False, "error": _why(e)}
+    audit.log(db, user, "settings.test", "settings", what, None, {"ok": out["ok"]})
+    return out
 
 
 @router.get("/admin/audit")

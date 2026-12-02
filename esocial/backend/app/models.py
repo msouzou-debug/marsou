@@ -421,3 +421,13 @@ class ArchiveOutbox(Base):
     post_id: Mapped[Optional[int]] = mapped_column(ForeignKey("posts.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+
+
+class AppSetting(Base):
+    """A connection setting saved from the Settings screen. It wins over the settings file. Secrets are encrypted."""
+
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(200))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)

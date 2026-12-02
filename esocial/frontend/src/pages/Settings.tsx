@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { fmtDT, useApp } from "../ctx";
+
+type F = { key: string; group: string; type: string; source: string; value?: any; set?: boolean; unreadable?: boolean; choices?: string[]; min?: number; max?: number; updated_by?: string; updated_at?: string };
+
+// [Greek, English, optional hint in Greek, hint in English]
+const LABEL: Record<string, string[]> = {
+  mail_mode: ["Τρόπος αποστολής", "How mail is sent"],
+  graph_tenant: ["Tenant ID", "Tenant ID"],
+  graph_client: ["Client ID της καταχώρισης εφαρμογής", "Client ID of the app registration"],
+  graph_secret: ["Client secret", "Client secret", "Το δίνει το Τμήμα Πληροφορικής. Χρειάζεται και το δικαίωμα Mail.Send.", "Issued by the IT Department. The Mail.Send permission is needed too."],
+  graph_send_from: ["Θυρίδα αποστολέα", "Sender mailbox"],
+  gateway_key: ["Κλειδί API (Anthropic)", "API key (Anthropic)", "Χωρίς κλειδί ο βοηθός δίνει δοκιμαστικές απαντήσεις.", "Without a key the assistant gives canned test answers."],
+  gateway_model: ["Μοντέλο", "Model"],
+  ai_proxy: ["Proxy για τον βοηθό", "Proxy for the assistant", "Μόνο οι κλήσεις του βοηθού περνούν από εδώ.", "Only the assistant's calls go through it."],
+  earchive_url: ["Διεύθυνση καταχώρισης", "Ingest address", "Αν μείνει κενή, δεν στέλνεται τίποτα στο eArchive.", "Left empty, nothing is sent to eArchive."],
+  earchive_token: ["Κλειδί του eSocial στο eArchive", "eSocial's key in eArchive"],
+  earchive_category: ["Κατηγορία", "Category", "Όπως ακριβώς τη γράφει το eArchive.", "Exactly as eArchive spells it."],
+  earchive_site: ["Κωδικός μονάδας", "Site code"],
+  earchive_sender: ["Αποστολέας", "Sender"],
+  password_min: ["Ελάχιστο μήκος κωδικού", "Shortest password", "Ισχύει για νέους κωδικούς. Όσοι υπάρχουν μένουν ως έχουν μέχρι να αλλάξουν.", "Applies to new passwords. Existing ones stay until changed."],
+  login_max_fails: ["Λάθος προσπάθειες πριν από το κλείδωμα", "Wrong attempts before the lock"],
+  login_lock_minutes: ["Λεπτά κλειδώματος", "Minutes locked"],
+  ad_enabled: ["Σύνδεση με τον κωδικό των Windows (Active Directory)", "Sign-in with the Windows password (Active Directory)", "Όποιος έχει κωδικό στο eSocial συνεχίζει να μπαίνει με αυτόν.", "Anyone with an eSocial password keeps signing in with it."],
+  ad_server: ["Domain controller", "Domain controller"],
+  ad_port: ["Θύρα", "Port"],
+  ad_use_ssl: ["LDAPS (αλλιώς StartTLS στη θύρα 389)", "LDAPS (otherwise StartTLS on port 389)"],
+  ad_ca_file: ["Αρχείο πιστοποιητικού CA στον διακομιστή", "CA certificate file on the server"],
+  ad_domain: ["Domain", "Domain"],
+};
+const GROUP: Record<string, string[]> = {
+  mail: ["Αποστολή email", "E-mail"], assistant: ["Βοηθός σύνταξης", "Writing assistant"],
+  archive: ["Καταχώριση στο eArchive", "Filing in eArchive"], signin: ["Σύνδεση χρηστών", "Sign-in"],
+};
+const CHOICE: Record<string, string[]> = { graph: ["Microsoft Graph", "Microsoft Graph"], outbox: ["Μόνο καταγραφή, χωρίς αποστολή", "Record only, send nothing"] };
+
+export function Settings() {
+  const { L, err, toast, reloadMeta } = useApp();
+  const [data, setData] = useState<{ groups: string[]; fields: F[]; refresh_seconds: number } | null>(null);
+  const [edit, setEdit] = useState<Record<string, any>>({});
+  const [show, setShow] = useState<Record<string, boolean>>({});
+  const [test, setTest] = useState<Record<string, any>>({});
+  const load = () => api.get("/admin/settings").then(d => { setData(d); setEdit({}); }).catch(err);
+  useEffect(() => { load(); }, []);
+  if (!data) return <p role="status">…</p>;
+  const dirty = Object.keys(edit).length > 0;
+  const save = async () => {
+    try { const r = await api.put("/admin/settings", { values: edit }); setData({ ...data, fields: r.fields }); setEdit({}); reloadMeta();
+      toast(r.changed.length ? L("Αποθηκεύτηκε. Ισχύει παντού σε μισό λεπτό το πολύ.", "Saved. In force everywhere within half a minute.") : L("Δεν άλλαξε τίποτα.", "Nothing changed.")); } catch (e) { err(e); }
+  };
+  const reset = async (key: string) => { try { const r = await api.put("/admin/settings", { reset: [key] }); setData({ ...data, fields: r.fields }); setEdit(({ [key]: _, ...rest }) => rest); reloadMeta(); } catch (e) { err(e); } };
+  const run = async (what: string) => {
+    setTest({ ...test, [what]: "…" });
+    try { setTest({ ...test, [what]: await api.post(`/admin/settings/test/${what}`) }); } catch (e) { setTest({ ...test, [what]: null }); err(e); }
+  };
+  const val = (f: F) => f.key in edit ? edit[f.key] : f.value;
+  const put = (key: string, v: any) => setEdit({ ...edit, [key]: v });
+  const testMsg = (what: string) => {
+    const t = test[what]; if (!t) return null; if (t === "…") return <span className="muted small" role="status">…</span>;
+    if (t.ok) return <div className="box ok" role="status">{what === "mail" ? L(`Στάλθηκε δοκιμαστικό μήνυμα στο ${t.to}. Ελέγξτε τα εισερχόμενά σας.`, `A test message went to ${t.to}. Check your inbox.`) : L(`Ο βοηθός απάντησε: ${t.text}`, `The assistant answered: ${t.text}`)}</div>;
+    return <div className="box err" role="alert">{t.error === "outbox" ? L("Ο τρόπος αποστολής είναι «Μόνο καταγραφή». Επιλέξτε Microsoft Graph και αποθηκεύστε.", "Mail is set to “Record only”. Choose Microsoft Graph and save.")
+      : t.error === "no_key" ? L("Δεν έχει οριστεί κλειδί API.", "No API key is set.") : L(`Δεν πέτυχε: ${t.error}`, `It failed: ${t.error}`)}</div>;
+  };
+  return <>
+    <div className="box info" style={{ marginBottom: 12 }}>{L("Ό,τι αποθηκεύετε εδώ υπερισχύει του αρχείου ρυθμίσεων του διακομιστή. Κλειδιά και κωδικοί αποθηκεύονται κρυπτογραφημένα και δεν εμφανίζονται ξανά: η οθόνη δείχνει μόνο αν έχουν οριστεί. Κάθε αλλαγή γράφεται στο ημερολόγιο ελέγχου, χωρίς τις τιμές των κλειδιών.",
+      "What you save here wins over the server's settings file. Keys and secrets are stored encrypted and are never shown again: the screen only says whether one is set. Every change goes to the audit log, without the keys' values.")}</div>
+    {data.groups.map(g => <fieldset key={g} className="setg">
+      <legend>{L(GROUP[g][0], GROUP[g][1])}</legend>
+      {data.fields.filter(f => f.group === g).map(f => { const lb = LABEL[f.key]; const id = "set-" + f.key; return <div key={f.key} className="setf">
+        {f.type === "bool" ? <label className="check"><input id={id} type="checkbox" checked={!!val(f)} onChange={e => put(f.key, e.target.checked)} /><span>{L(lb[0], lb[1])}</span></label>
+          : <><label htmlFor={id}>{L(lb[0], lb[1])}</label>
+            {f.type === "choice" ? <select id={id} value={val(f)} onChange={e => put(f.key, e.target.value)}>{f.choices!.map(c => <option key={c} value={c}>{L(CHOICE[c][0], CHOICE[c][1])}</option>)}</select>
+              : f.type === "secret" ? <span className="pw" style={{ marginTop: 0 }}><input id={id} className="w" type={show[f.key] ? "text" : "password"} autoComplete="new-password" value={edit[f.key] || ""} onChange={e => put(f.key, e.target.value)}
+                placeholder={f.set ? L("Έχει οριστεί. Αφήστε το κενό για να μείνει ως έχει.", "Set. Leave empty to keep it.") : L("Δεν έχει οριστεί", "Not set")} />
+                <button type="button" aria-pressed={!!show[f.key]} onClick={() => setShow({ ...show, [f.key]: !show[f.key] })} aria-label={show[f.key] ? L("Απόκρυψη", "Hide") : L("Εμφάνιση όσων γράφετε", "Show what you type")}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{show[f.key] && <path d="M4 4l16 16" />}</svg></button></span>
+                : <input id={id} className="w" type={f.type === "int" ? "number" : "text"} min={f.min} max={f.max} value={val(f) ?? ""} onChange={e => put(f.key, e.target.value)} autoCapitalize="off" spellCheck={false} />}</>}
+        <div className="small muted seth">
+          {f.unreadable && <span className="pill review">{L("Πρέπει να γραφτεί ξανά", "Must be typed again")}</span>}{" "}
+          {f.type === "secret" && <span className={"pill " + (f.set ? "approved" : "draft")}>{f.set ? L("Έχει οριστεί", "Set") : L("Δεν έχει οριστεί", "Not set")}</span>}{" "}
+          {f.source === "screen" ? <>{L("Αποθηκεύτηκε από την οθόνη", "Saved on this screen")}{f.updated_by ? ` · ${f.updated_by}, ${fmtDT(f.updated_at!)}` : ""} · <button type="button" className="link" onClick={() => reset(f.key)}>{L("Επαναφορά στο αρχείο ρυθμίσεων", "Back to the settings file")}</button></>
+            : f.source === "file" ? L("Από το αρχείο ρυθμίσεων του διακομιστή", "From the server's settings file") : ""}
+          {lb[2] && <div>{L(lb[2], lb[3])}</div>}
+        </div></div>; })}
+      {(g === "mail" || g === "assistant") && <div className="row" style={{ marginTop: 8 }}>
+        <button type="button" className="btn" disabled={dirty} onClick={() => run(g)}>{g === "mail" ? L("Αποστολή δοκιμαστικού μηνύματος σε εμένα", "Send me a test message") : L("Δοκιμή του βοηθού", "Test the assistant")}</button>
+        {dirty && <span className="small muted">{L("Αποθηκεύστε πρώτα τις αλλαγές.", "Save your changes first.")}</span>}</div>}
+      {(g === "mail" || g === "assistant") && <div style={{ marginTop: 8 }}>{testMsg(g)}</div>}
+    </fieldset>)}
+    <div className="row savebar"><span className="sp" /><button className="btn" disabled={!dirty} onClick={() => setEdit({})}>{L("Ακύρωση αλλαγών", "Discard changes")}</button>
+      <button className="btn p" disabled={!dirty} onClick={save}>{L("Αποθήκευση", "Save")}</button></div>
+  </>;
+}

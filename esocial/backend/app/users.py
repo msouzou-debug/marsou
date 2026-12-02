@@ -39,6 +39,9 @@ def main() -> None:
     pw.add_argument("username")
     a = ap.parse_args()
     with SessionLocal() as db:
+        from . import runtime
+
+        runtime.refresh(db, force=True)  # the shortest password may have been changed on the Settings screen
         if a.cmd == "add":
             roles = [r.strip() for r in a.roles.split(",") if r.strip()]
             if any(r not in rules.RKEYS or r == "contrib" for r in roles):

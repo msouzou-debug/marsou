@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import archive, audit, convert, mailer
+from . import archive, audit, convert, mailer, runtime
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
@@ -63,6 +63,7 @@ def send_reports(db: Session, on=None) -> int:
 
 def tick() -> None:
     with SessionLocal() as db:
+        runtime.refresh(db, force=True)  # settings saved on the Settings screen
         n = convert.run_pending(db)
         r = send_reminders(db)
         e = send_reports(db)
