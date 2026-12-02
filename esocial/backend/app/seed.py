@@ -33,7 +33,7 @@ ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/sh
             ("ig", "@okypy.cy", None, "central", "https://www.instagram.com/okypy.cy/", "manual", False),
             ("li", "ΟΚΥπΥ - State Health Services Organisation", None, "central", "https://www.linkedin.com/company/13008676/", "manual", False),
             ("x", "@okypycy", None, "central", "https://x.com/okypycy", "manual", False),
-            ("yt", "ΟΚΥπΥ", "SHSO", "central", "https://www.youtube.com/channel/UCJnl9BEBAdWeTdxdRti1A9A", "manual", False),
+            ("yt", "ΟΚΥπΥ", "SHSO", "central", "https://www.youtube.com/@shsocy", "manual", False),
             ("tt", "@okypycy", None, "central", "https://www.tiktok.com/@okypycy", "manual", False),
             ("fb", "ΓΝ Λάρνακας (δείγμα)", "Larnaca GH (sample)", "lca", None, "unconfirmed", True),
             ("fb", "ΓΝ Λεμεσού (δείγμα)", "Limassol GH (sample)", "lim", None, "unconfirmed", True),
