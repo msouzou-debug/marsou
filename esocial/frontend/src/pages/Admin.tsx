@@ -208,8 +208,15 @@ export function Admin() {
     ["review", L("Έλεγχος πρόσβασης", "Access review"), can("admin.users")], ["templates", L("Πρότυπα αναρτήσεων", "Post templates"), can("admin.settings")], ["reports", L("Αποστολή αναφορών", "Reports by e-mail"), can("stats.share")],
     ["settings", L("Ρυθμίσεις συνδέσεων", "Connection settings"), can("admin.settings")], ["audit", L("Ημερολόγιο ελέγχου", "Audit log"), can("admin.audit")], ["days", L("Ημέρες υγείας", "Health days"), can("admin.settings")]].filter(t => t[2]) as [string, string, boolean][];
   const [tab, setTab] = useState(tabs[0][0]);
-  return <section className="card">
-    <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "review" && <AccessReviews />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "settings" && <Settings />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+  return <section className="card adm">
+    <nav className="adm-nav" aria-label={L("Ενότητες διαχείρισης", "Administration sections")}>
+      {tabs.map(([k, l]) => <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}
+    </nav>
+    <label className="adm-pick">{L("Ενότητα", "Section")}
+      <select value={tab} onChange={e => setTab(e.target.value)}>{tabs.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <div className="adm-body">
+      <h2 className="adm-title">{tabs.find(t => t[0] === tab)![1]}</h2>
+      {tab === "users" && <Users />}{tab === "accounts" && <Accounts />}{tab === "review" && <AccessReviews />}{tab === "templates" && <Templates />}{tab === "reports" && <Schedules />}{tab === "rights" && <Rights />}{tab === "settings" && <Settings />}{tab === "audit" && <Audit />}{tab === "days" && <HealthDays />}
+    </div>
   </section>;
 }

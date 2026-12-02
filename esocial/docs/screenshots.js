@@ -38,7 +38,7 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await shot(ap, 'approvals', `approvals_${lang}`, 'article');
     const ad = await open('admin', lang);
     await shot(ad, 'admin', `users_${lang}`, 'table');
-    await ad.getByRole('tab', { name: /Πρότυπα αναρτήσεων|Post templates/ }).click(); await ad.waitForTimeout(500);
+    await ad.getByRole('button', { name: /Πρότυπα αναρτήσεων|Post templates/ }).click(); await ad.waitForTimeout(500);
     await ad.screenshot({ path: `${OUT}/templates_${lang}.png` });
     const ph = await open('editor', lang, { ...devices['iPhone 13'], deviceScaleFactor: 2 });
     await shot(ph, 'overview', `mobile_${lang}`);
