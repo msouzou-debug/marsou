@@ -1,3 +1,4 @@
+import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { AppCtx, Ctx, Lang } from "./ctx";
@@ -36,7 +37,7 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
       <p className="muted" style={{ margin: 0 }}>{mode.ad ? L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που έχετε στα Windows.", "Sign in with your Windows user name and password.")
         : L("Συνδεθείτε με το όνομα χρήστη και τον κωδικό που σας έδωσε ο διαχειριστής του eSocial.", "Sign in with the user name and password the eSocial administrator gave you.")}</p>
       <label className="f" style={{ margin: 0 }}>{L("Όνομα χρήστη", "User name")}<input className="w" type="text" name="username" autoComplete="username" autoCapitalize="off" spellCheck={false} required style={{ display: "block", marginTop: 4 }} /></label>
-      <label className="f" style={{ margin: 0 }}>{L("Κωδικός", "Password")}<input className="w" type="password" name="password" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
+      <label className="f" style={{ margin: 0 }}>{L("Κωδικός", "Password")}<PwInput L={L} name="password" autoComplete="current-password" required /></label>
       <button className="btn p">{L("Σύνδεση", "Sign in")}</button>
     </form>}
     {mode?.mode === "dev" && <>
@@ -46,6 +47,16 @@ function Login({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
         <span>{u.name}</span><span className="muted small">{u.roles.join(", ")}</span></button>)}
     </>}
   </div></main>;
+}
+
+function PwInput({ L, ...props }: { L: (el: string, en: string) => string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return <span className="pw">
+    <input className="w" type={show ? "text" : "password"} {...props} />
+    <button type="button" aria-pressed={show} onClick={() => setShow(!show)} aria-label={show ? L("Απόκρυψη κωδικού", "Hide password") : L("Εμφάνιση κωδικού", "Show password")} title={show ? L("Απόκρυψη κωδικού", "Hide password") : L("Εμφάνιση κωδικού", "Show password")}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{show && <path d="M4 4l16 16" />}</svg>
+    </button></span>;
 }
 
 function PasswordForm({ L, forced, onDone, onCancel }: { L: (el: string, en: string) => string; forced?: boolean; onDone: () => void; onCancel?: () => void }) {
@@ -61,9 +72,9 @@ function PasswordForm({ L, forced, onDone, onCancel }: { L: (el: string, en: str
   }}>
     {forced && <p className="muted" style={{ margin: 0 }}>{L("Ο κωδικός που σας δόθηκε είναι προσωρινός. Ορίστε τον δικό σας για να συνεχίσετε.", "The password you were given is temporary. Set your own to continue.")}</p>}
     {msg && <div className="box err" role="alert">{msg}</div>}
-    <label className="f" style={{ margin: 0 }}>{forced ? L("Προσωρινός κωδικός", "Temporary password") : L("Τρέχων κωδικός", "Current password")}<input className="w" type="password" name="current" autoComplete="current-password" required style={{ display: "block", marginTop: 4 }} /></label>
-    <label className="f" style={{ margin: 0 }}>{L(`Νέος κωδικός (τουλάχιστον ${min} χαρακτήρες)`, `New password (at least ${min} characters)`)}<input className="w" type="password" name="new" autoComplete="new-password" required minLength={min} style={{ display: "block", marginTop: 4 }} /></label>
-    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός ξανά", "New password again")}<input className="w" type="password" name="again" autoComplete="new-password" required minLength={min} style={{ display: "block", marginTop: 4 }} /></label>
+    <label className="f" style={{ margin: 0 }}>{forced ? L("Προσωρινός κωδικός", "Temporary password") : L("Τρέχων κωδικός", "Current password")}<PwInput L={L} name="current" autoComplete="current-password" required /></label>
+    <label className="f" style={{ margin: 0 }}>{L(`Νέος κωδικός (τουλάχιστον ${min} χαρακτήρες)`, `New password (at least ${min} characters)`)}<PwInput L={L} name="new" autoComplete="new-password" required minLength={min} /></label>
+    <label className="f" style={{ margin: 0 }}>{L("Νέος κωδικός ξανά", "New password again")}<PwInput L={L} name="again" autoComplete="new-password" required minLength={min} /></label>
     <div className="row"><span className="sp" />{onCancel && <button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>}<button className="btn p">{L("Αλλαγή κωδικού", "Change password")}</button></div>
   </form>;
 }
