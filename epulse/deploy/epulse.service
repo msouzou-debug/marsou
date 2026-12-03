@@ -1,0 +1,21 @@
+[Unit]
+Description=ePulse web application (OKYpY)
+After=network.target postgresql.service
+
+[Service]
+User=epulse
+Group=epulse
+WorkingDirectory=/opt/epulse/current/backend
+EnvironmentFile=/etc/epulse/epulse.env
+ExecStart=/opt/epulse/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port ${EPULSE_PORT} --workers 2 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/epulse/web.log
+StandardError=append:/var/log/epulse/web.log
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

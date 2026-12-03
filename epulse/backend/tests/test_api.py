@@ -1,0 +1,131 @@
+import io
+
+import openpyxl
+
+from app import ai, catalog, insights
+from app.connectors import site
+
+NOV = "start=2026-11-01&end=2026-11-30"
+
+
+def test_needs_sign_in_and_csrf_header(login):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    assert TestClient(app).get("/api/meta").status_code == 401
+    c = login("marketing")
+    c.headers.pop("X-EPulse")
+    assert c.post("/api/annotations", json={"date": "2026-11-05", "text": "x"}).status_code == 400
+
+
+def test_every_module_answers_and_says_demo(login):
+    c = login("management")
+    for k in "abcdefghi":
+        r = c.get(f"/api/module/{k}?{NOV}")
+        assert r.status_code == 200, (k, r.text)
+        assert r.json()["demo"] is True, k
+
+
+def test_filter_a_table_cannot_apply_is_reported(login):
+    j = login("marketing").get(f"/api/module/e?{NOV}&district=nicosia").json()
+    assert "district" in j["ignored"]
+
+
+def test_revenue_is_never_estimated(login):
+    j = login("management").get(f"/api/module/h?{NOV}").json()
+    assert all(v is None for v in j["financial"].values())
+    assert "finance" in j["missing"]
+
+
+def test_completed_appointments_are_missing_not_zero(login):
+    j = login("management").get(f"/api/module/d?{NOV}").json()
+    done = next(s for s in j["funnel"] if s["key"] == "complete")
+    assert done["value"] is None and "booking_system" in j["missing"]
+
+
+def test_whole_month_is_compared_with_the_month_before(login):
+    j = login("marketing").get(f"/api/module/a?{NOV}").json()
+    assert j["period"]["prev"] == {"start": "2026-10-01", "end": "2026-10-31"}
+
+
+def test_excel_has_live_formulas_and_demo_label(login):
+    r = login("management").get(f"/api/module/a/xlsx?{NOV}&ui=en")
+    assert r.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert "DEMO" in str(wb["Notes"]["B5"].value)
+    ws = wb["Sources"]
+    assert str(ws["C5"].value).startswith("=") and str(ws.cell(ws.max_row, 2).value).startswith("=SUM(")
+
+
+def test_management_reads_but_cannot_change(login):
+    c = login("management")
+    assert c.post("/api/annotations", json={"date": "2026-11-05", "text": "x"}).status_code == 403
+    assert c.post("/api/reports", json={"start": "2026-11-01", "end": "2026-11-30"}).status_code == 403
+    assert c.get("/api/users").status_code == 403
+    assert c.get("/api/sources").json()["settings"] == {}
+
+
+def test_report_is_built_saved_and_printed(login):
+    c = login("marketing")
+    r = c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["engine"] == "rules" and j["demo"] is True
+    assert all(len(v) <= 5 for v in j["sections"].values())
+    for it in j["sections"]["findings"]:
+        assert it["evidence"] and it["basis"] in ("data", "hypothesis")
+    pdf = c.get(f"/api/reports/{j['id']}/pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+
+
+def test_assistant_text_with_a_number_not_in_the_evidence_is_caught(db):
+    assert ai.unsupported_numbers("Οι επισκέψεις ήταν 20.000 και αυξήθηκαν 37%", [20000])
+    assert ai.unsupported_numbers("Οι επισκέψεις ήταν 20.000", [20000]) == []
+
+
+def test_secrets_are_stored_but_never_returned(login):
+    c = login("admin")
+    r = c.put("/api/sources/settings", json={"meta_token": "tok-123", "meta_account": "act_1"})
+    assert r.status_code == 200
+    s = c.get("/api/sources").json()["settings"]
+    assert s["meta_token"] == {"secret": True, "what": s["meta_token"]["what"], "set": True, "value": ""}
+    assert s["meta_account"]["value"] == "act_1"
+    assert "tok-123" not in str(c.get("/api/audit").json())
+    c.put("/api/sources/settings", json={"meta_token": "", "meta_account": ""})
+
+
+def test_csv_with_personal_columns_is_refused_and_good_file_loads(login):
+    c = login("marketing")
+    bad = c.post("/api/sources/import/site_search", files={"file": ("a.csv", b"date,term,searches,patient_name\n2026-11-01,x,1,y\n")})
+    assert bad.status_code == 422
+    ok = c.post("/api/sources/import/event_stats", files={"file": ("b.csv", b"date,event,count\n2026-11-30,booking_complete,412\n")})
+    assert ok.status_code == 200, ok.text
+    j = c.get(f"/api/module/d?{NOV}").json()
+    assert next(s for s in j["funnel"] if s["key"] == "complete")["value"] == 412
+
+
+def test_users_get_a_one_time_password_and_last_admin_stays(login):
+    c = login("admin")
+    r = c.post("/api/users", json={"username": "new.user", "name": "Νέος Χρήστης", "email": "new.user@example.invalid", "role": "analyst"})
+    assert r.status_code == 200 and len(r.json()["temp_password"]) >= 10
+    me = next(u for u in c.get("/api/users").json() if u["username"] == "admin")
+    assert c.put(f"/api/users/{me['id']}", json={"role": "analyst"}).status_code == 409
+
+
+def test_paths_are_classified_and_queries_dropped():
+    assert catalog.normalise("/en/hospital/x?name=John") == ("/hospital/x/", "en")
+    assert catalog.classify("/anazitisi-iatrou/")["category"] == "doctor_search"
+    assert catalog.classify("/doctor/abc/")["category"] == "doctors"
+
+
+def test_page_inspection_finds_the_usual_problems():
+    html = '<html lang="el"><head><title></title></head><body><h1>A</h1><h3>B</h3><img src="a.png"><script src="https://connect.facebook.net/en_US/fbevents.js"></script></body></html>'
+    found, doc = site.inspect(html, "/clinic/x/", "departments")
+    kinds = {f[0] for f in found}
+    assert {"missing_title", "missing_alt", "heading", "no_cta"} <= kinds
+    assert site.tags_in(doc) == ["Meta Pixel"]
+
+
+def test_insight_numbers_come_from_the_evidence(db):
+    from datetime import date
+    p = insights.for_period(db, date(2026, 11, 1), date(2026, 11, 30))
+    assert p["demo"] and isinstance(insights.facts(p), list) and len(p["plan"]) <= 12

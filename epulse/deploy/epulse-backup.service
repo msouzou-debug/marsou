@@ -1,0 +1,9 @@
+[Unit]
+Description=ePulse nightly backup (database)
+
+[Service]
+Type=oneshot
+User=epulse
+Group=epulse
+EnvironmentFile=/etc/epulse/epulse.env
+ExecStart=/opt/epulse/current/deploy/backup.sh

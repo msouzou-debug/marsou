@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { pick, useApp, useT } from "../ctx";
+import { Panel, Table, useFmt } from "../ui";
+
+const STATE: Record<string, [string, string]> = { connected: ["Συνδεδεμένο", "Connected"], ready: ["Έτοιμο για πρώτη λήψη", "Ready for a first run"], missing: ["Λείπουν ρυθμίσεις", "Settings missing"], error: ["Η τελευταία λήψη απέτυχε", "Last run failed"], idle: ["Δεν έχει τρέξει", "Not run yet"] };
+const FIELDS: Record<string, [string, string]> = {
+  google_sa_json: ["Κλειδί λογαριασμού υπηρεσίας Google (αρχείο JSON)", "Google service-account key (JSON file)"], ga4_property: ["GA4 Property ID", "GA4 Property ID"], gsc_site: ["Property του Search Console, π.χ. sc-domain:shso.org.cy", "Search Console property, e.g. sc-domain:shso.org.cy"],
+  gads_customer: ["Google Ads Customer ID", "Google Ads Customer ID"], gads_login_customer: ["Google Ads Manager ID (αν υπάρχει)", "Google Ads Manager ID (if any)"], meta_account: ["Διαφημιστικός λογαριασμός Meta (act_…)", "Meta ad account (act_…)"], meta_token: ["Token του system user στο Meta (ads_read)", "Meta system-user token (ads_read)"],
+  psi_key: ["Κλειδί PageSpeed Insights", "PageSpeed Insights key"], cms_url: ["Διεύθυνση WordPress REST (προαιρετικό)", "WordPress REST address (optional)"], ai_key: ["Κλειδί ψηφιακού βοηθού (Anthropic)", "Assistant key (Anthropic)"], ai_model: ["Μοντέλο ψηφιακού βοηθού (προαιρετικό)", "Assistant model (optional)"],
+};
+const TABLES: Record<string, [string, string]> = { totals: ["Σύνολα ιστοσελίδας", "Site totals"], traffic: ["Κίνηση ανά πηγή", "Traffic by source"], page_stats: ["Σελίδες", "Pages"], event_stats: ["Ενέργειες", "Events"], hour_stats: ["Ώρες", "Hours"], tech_stats: ["Φυλλομετρητές", "Browsers"], search_stats: ["Αναζητήσεις Google", "Google queries"], site_search: ["Αναζήτηση ιστοσελίδας", "Site search"], ad_stats: ["Διαφημίσεις", "Ads"] };
+
+export function Sources() {
+  const { user, meta, lang, reload } = useApp(); const T = useT(); const f = useFmt();
+  const [d, setD] = useState<any>(null); const [runs, setRuns] = useState<any[]>([]); const [vals, setVals] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [csvTable, setCsvTable] = useState("event_stats");
+  const load = () => { api.get("/sources").then(setD); api.get("/sources/runs").then(setRuns); };
+  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
+  if (!d) return <div className="loading">{T("Φόρτωση…", "Loading…")}</div>;
+  const say = (ok: boolean, text: string) => setMsg({ ok, text });
+  const save = () => api.put("/sources/settings", vals).then(() => { setVals({}); say(true, T("Αποθηκεύτηκε.", "Saved.")); load(); reload(); }).catch((e) => say(false, e.message));
+  const sync = (k: string) => api.post(`/sources/${k}/sync`, {}).then(() => { say(true, T("Η λήψη ξεκίνησε. Η κατάσταση ανανεώνεται μόνη της.", "The run has started. The status refreshes by itself.")); load(); }).catch((e) => say(false, e.message));
+  const upload = (file: File) => { const fd = new FormData(); fd.append("file", file); api.post(`/sources/import/${csvTable}`, fd).then((r) => { say(true, T(`Φορτώθηκαν ${r.rows} γραμμές (${r.dates}).`, `${r.rows} rows loaded (${r.dates}).`)); load(); reload(); }).catch((e) => say(false, e.message)); };
+  return (<>
+    {msg && <div className={"panel " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
+    <div className="grid g2">{d.connectors.map((c: any) => (
+      <Panel key={c.key} title={pick(c, lang)} actions={<span className={"state " + c.state}>{T(...STATE[c.state])}</span>}>
+        <p className="small">{pick(c.needs, lang)}</p>
+        {c.last && <p className="note">{T("Τελευταία λήψη", "Last run")}: {f.stamp(c.last.started)} · {c.last.status === "ok" ? `${f.n(c.last.rows)} ${T("γραμμές", "rows")}` : c.last.status === "running" ? T("σε εξέλιξη", "in progress") : T("σφάλμα", "error")}{c.last.message && <span className="p">{c.last.message}</span>}</p>}
+        <div className="row" style={{ marginTop: 10 }}>
+          {user.perms.sync && <button className="btn" disabled={c.state === "missing" || c.last?.status === "running"} onClick={() => sync(c.key)}>{T("Λήψη τώρα", "Run now")}</button>}
+          <span className="small muted">{T("Δεν έχει δοκιμαστεί ακόμη με τους λογαριασμούς του ΟΚΥπΥ.", "Not yet tested against SHSO's accounts.")}</span>
+        </div>
+      </Panel>))}
+    </div>
+
+    <Panel title={T("Πηγές που δεν συνδέονται σήμερα", "Sources that cannot be connected today")} sub={T("Τίποτα δεν εκτιμάται στη θέση τους.", "Nothing is estimated in their place.")}>
+      <table><tbody>{d.not_connected.map((n: any) => <tr key={n.key}><td style={{ width: 240 }}><b>{pick(n, lang)}</b></td><td>{pick(n.what, lang)}</td></tr>)}</tbody></table>
+    </Panel>
+
+    {user.perms.sources && (
+      <Panel title={T("Ρυθμίσεις σύνδεσης", "Connection settings")} sub={T("Τα κλειδιά αποθηκεύονται κρυπτογραφημένα και δεν εμφανίζονται ξανά.", "Keys are stored encrypted and are never shown again.")}>
+        <div className="form" style={{ maxWidth: 760 }}>
+          {Object.entries(d.settings).map(([k, s]: any) => (
+            <label key={k}>{T(...(FIELDS[k] || [k, k]))} {s.set && <span className="chip green">{s.secret ? T("έχει οριστεί", "set") : s.value}</span>}
+              {k === "google_sa_json" ? <textarea rows={3} placeholder={s.set ? T("Επικολλήστε νέο κλειδί για αντικατάσταση", "Paste a new key to replace it") : '{ "type": "service_account", … }'} value={vals[k] ?? ""} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+                : <input type={s.secret ? "password" : "text"} autoComplete="off" placeholder={s.secret && s.set ? "••••••••" : ""} value={vals[k] ?? (s.secret ? "" : s.value)} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />}
+            </label>))}
+          <div className="row"><button className="btn pri" disabled={!Object.keys(vals).length} onClick={save}>{T("Αποθήκευση", "Save")}</button>
+            <button className="btn" onClick={() => api.post("/sources/ai-test").then((r) => say(r.ok, (r.ok ? T("Ο ψηφιακός βοηθός απάντησε: ", "The assistant answered: ") : T("Ο ψηφιακός βοηθός δεν απάντησε: ", "The assistant did not answer: ")) + r.answer))}>{T("Δοκιμή ψηφιακού βοηθού", "Test the assistant")}</button></div>
+          {!d.proxy && <p className="note">{T("Δεν έχει οριστεί proxy (HTTPS_PROXY) στο αρχείο ρυθμίσεων του διακομιστή. Χωρίς αυτό οι λήψεις από Google και Meta δεν θα φτάνουν έξω.", "No proxy (HTTPS_PROXY) is set in the server's settings file. Without it, runs against Google and Meta will not get out.")}</p>}
+        </div>
+      </Panel>)}
+
+    {user.perms.sync && (
+      <Panel title={T("Φόρτωση αρχείου CSV", "Upload a CSV file")} sub={T("Μόνο συγκεντρωτικά ποσά ανά ημέρα. Αρχείο με στήλες προσωπικών στοιχείων απορρίπτεται.", "Daily aggregated counts only. A file with personal columns is refused.")}>
+        <div className="row"><select className="in" style={{ width: 260 }} value={csvTable} onChange={(e) => setCsvTable(e.target.value)}>{Object.keys(d.csv_tables).map((k) => <option key={k} value={k}>{T(...TABLES[k])}</option>)}</select>
+          <input type="file" accept=".csv,text/csv" onChange={(e) => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ""; }} /></div>
+        <p className="note">{T("Στήλες", "Columns")}: <code>{d.csv_tables[csvTable].join(", ")}</code>. {csvTable === "event_stats" && T("Για ραντεβού που έκλεισαν, από το σύστημα ραντεβού: event = booking_complete.", "For appointments booked, from the booking system: event = booking_complete.")}</p>
+      </Panel>)}
+
+    <Panel title={T("Τι πρέπει να στέλνει η ιστοσελίδα στο GA4", "What the website must send to GA4")} sub={T("Σχέδιο μέτρησης για τον συνεργάτη που διαχειρίζεται την ιστοσελίδα. Κανένα συμβάν δεν μεταφέρει προσωπικά στοιχεία.", "Tracking plan for the agency that runs the website. No event carries personal data.")}>
+      <Table limit={20} rows={meta.events} cols={[{ k: "ga4", label: T("Όνομα συμβάντος στο GA4", "GA4 event name"), fmt: (v) => <code>{v}</code> }, { k: lang, label: T("Τι μετρά", "What it counts") }]} />
+    </Panel>
+
+    <div className="grid g2">
+      <Panel title={T("Τι είναι αποθηκευμένο", "What is stored")} sub={T(`Ημερήσια σύνολα μόνο. Διατηρούνται ${d.retention_months} μήνες.`, `Daily totals only. Kept for ${d.retention_months} months.`)}>
+        <Table limit={12} rows={Object.entries(d.counts).map(([k, v]: any) => ({ k, ...v, real: Object.entries(v.by_origin).filter(([o]) => o !== "demo").reduce((a, [, n]: any) => a + n, 0), demo: v.by_origin.demo || 0 }))}
+          cols={[{ k: "k", label: T("Πίνακας", "Table"), fmt: (v) => T(...(TABLES[v] || [v, v])) }, { k: "real", label: T("Πραγματικές γραμμές", "Real rows"), num: true }, { k: "demo", label: T("Δοκιμαστικές", "Demo"), num: true }, { k: "from", label: T("Από", "From"), fmt: (v) => f.date(v) }, { k: "to", label: T("Έως", "To"), fmt: (v) => f.date(v) }]} />
+        {user.perms.sources && <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn" onClick={() => confirm(T("Να σβηστούν όλα τα δοκιμαστικά δεδομένα;", "Delete all demo data?")) && api.del("/sources/demo").then(() => { load(); reload(); })}>{T("Διαγραφή δοκιμαστικών δεδομένων", "Delete demo data")}</button>
+          <button className="btn" onClick={() => api.post("/sources/demo").then(() => { load(); reload(); }).catch((e) => say(false, e.message))}>{T("Δημιουργία δοκιμαστικών δεδομένων", "Create demo data")}</button></div>}
+      </Panel>
+      <Panel title={T("Ιστορικό λήψεων", "Run history")}>
+        <Table limit={10} rows={runs} cols={[{ k: "started", label: T("Πότε", "When"), fmt: (v) => f.stamp(v) }, { k: "connector", label: T("Πηγή", "Source") }, { k: "status", label: T("Αποτέλεσμα", "Result"), fmt: (v) => <span className={"state " + (v === "ok" ? "connected" : v === "error" ? "error" : "ready")}>{v}</span> }, { k: "rows", label: T("Γραμμές", "Rows"), num: true }, { k: "message", label: T("Μήνυμα", "Message"), fmt: (v, r) => <span className="small">{v}<span className="p">{r.actor}</span></span> }]} />
+      </Panel>
+    </div>
+  </>);
+}
