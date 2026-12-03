@@ -5,7 +5,7 @@ import { Admin, Help } from "./pages/Admin";
 import { Insights, Reports } from "./pages/Insights";
 import { MODULE_PAGES } from "./pages/Modules";
 import { Sources } from "./pages/Sources";
-import { Missing, PulseStrip, useFmt } from "./ui";
+import { Missing, PulseStrip, PwInput, useFmt } from "./ui";
 
 const useHash = () => {
   const [h, set] = useState(location.hash.replace(/^#\/?/, "") || "a");
@@ -70,7 +70,7 @@ function Login({ onDone }: { onDone: () => void }) {
         ) : (
           <form className="form" onSubmit={go}>
             <label>{T("Όνομα χρήστη", "User name")}<input value={u} onChange={(e) => setU(e.target.value)} autoFocus autoComplete="username" /></label>
-            <label>{T("Κωδικός", "Password")}<input type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></label>
+            <label>{T("Κωδικός", "Password")}<PwInput value={p} onChange={setP} autoComplete="current-password" /></label>
             {err && <div className="err small">{err}</div>}
             <button className="btn pri" style={{ justifyContent: "center" }}>{T("Είσοδος", "Sign in")}</button>
           </form>
@@ -90,9 +90,9 @@ function ChangePassword({ onDone }: { onDone: () => void }) {
       <h1 style={{ fontSize: 22 }}>{T("Ορίστε δικό σας κωδικό", "Set your own password")}</h1>
       <p className="muted">{T("Ο προσωρινός κωδικός ισχύει μόνο για την πρώτη είσοδο.", "The temporary password works for the first sign-in only.")}</p>
       <form className="form" onSubmit={go}>
-        <label>{T("Προσωρινός κωδικός", "Temporary password")}<input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoFocus /></label>
-        <label>{T("Νέος κωδικός", "New password")}<input type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" /></label>
-        <label>{T("Νέος κωδικός, ξανά", "New password, again")}<input type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></label>
+        <label>{T("Προσωρινός κωδικός", "Temporary password")}<PwInput value={cur} onChange={setCur} autoFocus /></label>
+        <label>{T("Νέος κωδικός", "New password")}<PwInput value={a} onChange={setA} autoComplete="new-password" /></label>
+        <label>{T("Νέος κωδικός, ξανά", "New password, again")}<PwInput value={b} onChange={setB} autoComplete="new-password" /></label>
         {err && <div className="err small">{err}</div>}
         <button className="btn pri" style={{ justifyContent: "center" }}>{T("Αποθήκευση", "Save")}</button>
       </form>

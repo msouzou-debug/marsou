@@ -134,3 +134,7 @@ td .p { color: var(--soft); font-size: 12.5px; display: block; overflow-wrap: an
 }
 @media (prefers-reduced-motion: no-preference) { .pulse path.live { stroke-dasharray: 2400; stroke-dashoffset: 2400; animation: draw 1.4s ease-out forwards; } @keyframes draw { to { stroke-dashoffset: 0; } } }
 @media print { .side, .filters, .btn { display: none !important; } .shell { display: block; } }
+
+.pw { position: relative; display: block; } .pw input { width: 100%; padding-right: 42px; }
+.pw .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--muted, #58595B); cursor: pointer; border-radius: 6px; }
+.pw .eye:hover { color: var(--deep, #1B75BB); } .pw .eye:focus-visible { outline: 2px solid var(--blue, #069FEC); outline-offset: 1px; }

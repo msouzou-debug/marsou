@@ -20,7 +20,7 @@ from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target,
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.0.0"
+VERSION = "1.0.2"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
