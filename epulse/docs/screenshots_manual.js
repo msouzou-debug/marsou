@@ -1,0 +1,29 @@
+// Screenshots for the manual, Greek and English. Needs the dev server:  node docs/screenshots_manual.js http://localhost:8123 [only,list]
+const { chromium } = require('playwright');
+const path = require('path');
+const base = process.argv[2] || 'http://localhost:8123';
+const only = process.argv[3] ? process.argv[3].split(',') : null;
+const out = path.join(__dirname, 'shots_manual');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1360, height: 850 }, deviceScaleFactor: 1.5 });
+  const p = await ctx.newPage();
+  const shot = async (lang, name) => { if (!only || only.includes(name)) await p.screenshot({ path: path.join(out, lang, name + '.png') }); };
+  await p.goto(base + '/'); await p.waitForTimeout(600);
+  await shot('el', 'login');
+  await p.click('button:has-text("English")'); await p.waitForTimeout(300); await shot('en', 'login');
+  await p.click('button:has-text("Ελληνικά")'); await p.waitForTimeout(300);
+  await p.click('.form button >> nth=0'); await p.waitForTimeout(900);
+  for (const lang of ['el', 'en']) {
+    if (lang === 'en') { await p.click('.foot button:has-text("English")'); await p.waitForTimeout(600); }
+    for (const r of ['a', 'c', 'd', 'e', 'g', 'h', 'i', 'j', 'reports', 'sources', 'admin', 'help']) {
+      await p.goto(base + '/#/' + r); await p.waitForTimeout(1300); await shot(lang, r);
+    }
+  }
+  await p.click('.foot button:has-text("Ελληνικά")'); await p.waitForTimeout(300);
+  // the logo as PNG for the cover
+  const lp = await ctx.newPage(); await lp.setViewportSize({ width: 700, height: 240 });
+  await lp.setContent('<body style="margin:0;background:#fff;display:grid;place-items:center;height:240px"><img src="' + base + '/logo/epulse_logo.svg" style="height:150px"></body>');
+  await lp.waitForTimeout(500); await lp.screenshot({ path: path.join(out, 'epulse_logo.png') });
+  await b.close(); console.log('done');
+})();

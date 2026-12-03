@@ -194,7 +194,7 @@ export function Table({ cols, rows, limit = 12, empty }: { cols: Col[]; rows: an
 }
 
 /** Page title with its path underneath: the cell most tables start with. */
-export const pageCell = (_: any, r: any) => <><span>{r.title || r.path}</span>{r.title && r.title !== r.path && <span className="p">{r.path}</span>}</>;
+export const pageCell = (_: any, r: any) => <><span>{r.title || r.path}</span>{r.title && r.title !== r.path && <span className="p">{r.path}</span>}{String(r.path || "").startsWith("/") && <a className="p" href={"https://www.shso.org.cy" + r.path} target="_blank" rel="noreferrer" title={r.path} style={{ marginLeft: 6 }}>↗</a>}</>;
 
 export function Seg({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return <div className="seg">{options.map(([k, l]) => <button key={k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>)}</div>;

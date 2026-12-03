@@ -91,7 +91,15 @@ export function Help() {
     ["Δοκιμαστικά δεδομένα", "Demo data", "Αριθμοί που έφτιαξε το σύστημα για να φαίνονται οι οθόνες πριν συνδεθούν οι πηγές. Φέρουν πάντα την ένδειξη DEMO και σβήνονται μόλις έρθουν πραγματικά στοιχεία.", "Numbers made up by the system so the screens can be seen before the sources are connected. They always carry the DEMO label and are deleted once real figures arrive."],
     ["Δεν μετριέται", "Not measured", "Το στοιχείο δεν υπάρχει σε καμία συνδεδεμένη πηγή. Δεν εμφανίζεται μηδέν ούτε εκτίμηση.", "The figure exists in no connected source. Neither zero nor an estimate is shown."],
   ];
+  const [docs, setDocs] = useState<any[] | null>(null);
+  useEffect(() => { api.get("/docs-list").then(setDocs).catch(() => setDocs([])); }, []);
+  const kb = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
   return (<>
+    <Panel title={T("Εγχειρίδια", "Manuals")} sub={T("Ο οδηγός χρήστη και διαχειριστή, και το αρχείο ελέγχου αποδοχής (UAT).", "The user and administrator guide, and the acceptance-test workbook (UAT).")}>
+      {docs && docs.length === 0 && <p className="muted">{T("Δεν υπάρχουν αρχεία.", "No files.")}</p>}
+      <table><tbody>{(docs || []).map((d) => <tr key={d.name}><td><b>{T(d.el, d.en)}</b><div className="small muted">{d.name} · {kb(d.size)}</div></td>
+        <td style={{ textAlign: "right" }}><a className="btn" href={`/api/docs-file/${d.name}`} download>{T("Κατεβάστε το αρχείο", "Download the file")}</a></td></tr>)}</tbody></table>
+    </Panel>
     <Panel title={T("Πώς διαβάζονται οι δείκτες", "How to read the indicators")}>
       <table><tbody>{defs.map(([a, b, c, d]) => <tr key={a}><td style={{ width: 220 }}><b>{T(a, b)}</b></td><td>{T(c, d)}</td></tr>)}</tbody></table>
     </Panel>

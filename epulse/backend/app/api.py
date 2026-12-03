@@ -1,9 +1,11 @@
 """Everything the screens call, apart from sign-in (auth.py)."""
+import os
 import threading
 from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -455,3 +457,27 @@ def audit_log(action: str = "", limit: int = 200, user: User = Depends(require("
     if action:
         st = st.where(AuditLog.action.startswith(action))
     return [{"id": a.id, "at": iso(a.at), "actor": a.actor, "action": a.action, "entity": a.entity, "entity_id": a.entity_id, "detail": a.detail} for a in db.scalars(st)]
+
+
+# ---------------- manuals and the acceptance-test workbook ----------------
+DOCS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "docs")
+DOCS = [  # file, Greek title, English title. Built by docs/build_manual.py and docs/build_uat.py.
+    ("ePulse_Manual_v1.0.pdf", "Οδηγός χρήστη και διαχειριστή (PDF)", "User and administrator guide (PDF)"),
+    ("ePulse_Manual_v1.0.docx", "Οδηγός χρήστη και διαχειριστή (Word)", "User and administrator guide (Word)"),
+    ("ePulse_UAT_v1.0.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)"),
+]
+
+
+@router.get("/docs-list")
+def docs_list(user: User = Depends(current_user)):
+    return [{"name": n, "el": el, "en": en, "size": os.path.getsize(os.path.join(DOCS_DIR, n))}
+            for n, el, en in DOCS if os.path.exists(os.path.join(DOCS_DIR, n))]
+
+
+@router.get("/docs-file/{name}")
+def docs_file(name: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if name not in [d[0] for d in DOCS] or not os.path.exists(os.path.join(DOCS_DIR, name)):
+        raise HTTPException(404, "Not found")
+    audit.log(db, user, "manual.download", "doc", None, {"file": name})
+    db.commit()
+    return FileResponse(os.path.join(DOCS_DIR, name), filename=name)

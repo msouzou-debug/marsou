@@ -42,7 +42,7 @@ which period, which filters and whether the data is demo.
 
 ## Tested and not tested
 
-Tested here: all nine modules, findings, PDF and Excel on demo data; sign-in, roles, CSV upload, settings; 16 automated
+Tested here: all nine modules, findings, PDF and Excel on demo data; sign-in, roles, CSV upload, settings; 17 automated
 tests; the database migration on SQLite; every screen opened in a browser.
 
 Not tested: the connectors against real Google and Meta accounts (no access existed), the website check against
@@ -76,6 +76,28 @@ The script prints the remaining steps: edit the settings file, copy the users fr
 (`deploy/import-users.sh`), start the services, publish the address (`deploy/publish-http.sh`). It restarts only
 ePulse's own service and never reloads nginx by itself, except `publish-http.sh`, which reloads nginx only after
 `nginx -t` passes.
+
+## Manuals and acceptance tests
+
+The Manuals screen in the tool serves three files from `backend/app/static/docs`: the user and administrator guide
+(PDF and Word, Greek then English) and the UAT workbook (67 scenarios, 59 on demo data and 8 for the real
+connections). To rebuild them after a change:
+
+```bash
+node docs/screenshots_manual.js http://localhost:8123
+```
+
+```bash
+python docs/build_manual.py docs/brand_assets docs/shots_manual backend/app/static/docs/ePulse_Manual_v1.0.docx
+```
+
+```bash
+soffice --headless --convert-to pdf --outdir backend/app/static/docs backend/app/static/docs/ePulse_Manual_v1.0.docx
+```
+
+```bash
+python docs/build_uat.py backend/app/static/docs/ePulse_UAT_v1.0.xlsx
+```
 
 More: `docs/ARCHITECTURE.md`, `docs/CONNECTIONS.md`, `docs/FEATURE_MATRIX.md`, `docs/GOVERNANCE.md`,
 `docs/AITIMATA_SYNDESEON.md` (Greek, for the agency and IT).

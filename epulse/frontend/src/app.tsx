@@ -121,13 +121,13 @@ function Shell() {
   const [pulse, setPulse] = useState<number[]>([]);
   const q = qs(filters, lang);
   useEffect(() => { api.get(`/module/a?${q}`).then((d) => setPulse(d.series.map((s: any) => s.sessions))).catch(() => setPulse([])); }, [filters.start, filters.end]);
-  const extra: [string, string, string, boolean][] = [["reports", "Αναφορές", "Reports", true], ["sources", "Πηγές δεδομένων", "Data sources", true], ["admin", "Διαχείριση", "Administration", user.perms.users || user.perms.annotate], ["help", "Βοήθεια", "Help", true]];
+  const extra: [string, string, string, boolean][] = [["reports", "Αναφορές", "Reports", true], ["sources", "Πηγές δεδομένων", "Data sources", true], ["admin", "Διαχείριση", "Administration", user.perms.users || user.perms.annotate], ["help", "Εγχειρίδια", "Manuals", true]];
   const mod = NAV.find((n) => n[0] === route);
   const titles: Record<string, [string, string, string, string]> = {
     reports: ["Αναφορές", "Reports", "Μηνιαία και τριμηνιαία αναφορά για τη Διοίκηση, σε PDF.", "Monthly and quarterly report for management, as PDF."],
     sources: ["Πηγές δεδομένων", "Data sources", "Από πού έρχονται τα στοιχεία, τι λείπει και τι χρειάζεται για να συνδεθεί.", "Where the figures come from, what is missing and what each connection needs."],
     admin: ["Διαχείριση", "Administration", "Χρήστες, στόχοι, κατάλογος σελίδων και ημερολόγιο ελέγχου.", "Users, targets, page catalogue and audit log."],
-    help: ["Βοήθεια", "Help", "Τι σημαίνει κάθε δείκτης και πώς διαβάζεται.", "What each indicator means and how to read it."],
+    help: ["Εγχειρίδια", "Manuals", "Ο οδηγός, το αρχείο ελέγχου αποδοχής και τι σημαίνει κάθε δείκτης.", "The guide, the acceptance-test workbook and what each indicator means."],
   };
   const title = mod ? T(mod[2], mod[3]) : T(titles[route]?.[0] || "", titles[route]?.[1] || "");
   const sub = mod ? T(...SUBS[route]) : T(titles[route]?.[2] || "", titles[route]?.[3] || "");
