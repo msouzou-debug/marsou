@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Makes ePulse reachable on the internal network over plain HTTP, port 8084 (as eFinance on 8081 and
+# Makes ePulse reachable on the internal network over plain HTTP, port 8085 (as eFinance on 8081 and
 # eSocial on 8083). Run by the owner:  sudo bash publish-http.sh
 # It adds ONE nginx site file for ePulse, checks the whole nginx configuration and reloads nginx only if the
 # check passes. It changes two lines in ePulse's settings file and restarts only ePulse's web service.
 # Passwords cross the internal network unencrypted until the TLS address replaces this one.
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
-PORT="${1:-8084}"
+PORT="${1:-8085}"
 ENVF="${ENVF:-/etc/epulse/epulse.env}"; TPL="${TPL:-/opt/epulse/current/deploy/nginx-epulse.conf}"
 AVAIL="${AVAIL:-/etc/nginx/sites-available/epulse}"; ENABLED="${ENABLED:-/etc/nginx/sites-enabled/epulse}"
 IP="${IP:-$(hostname -I | awk '{print $1}')}"
@@ -16,8 +16,8 @@ echo "1/5 Checks"
 if [ ! -e "$AVAIL" ] && ss -ltn 2>/dev/null | grep -q ":$PORT "; then echo "Port $PORT is already in use. Stopping, nothing changed."; exit 1; fi
 
 echo "2/5 nginx site file for ePulse (port $PORT, plain HTTP)"
-sed -e "s/^\( *\)listen 8447 ssl;.*/\1listen $PORT;/" -e "/server_name pulse\.shso\.online/d" -e "/ssl_certificate/d" \
-    -e "/Plain HTTP instead/d" -e "/# listen 8084;/d" "$TPL" > "$AVAIL"
+sed -e "s/^\( *\)listen 8448 ssl;.*/\1listen $PORT;/" -e "/server_name pulse\.shso\.online/d" -e "/ssl_certificate/d" \
+    -e "/Plain HTTP instead/d" -e "/# listen 8085;/d" "$TPL" > "$AVAIL"
 grep -q "listen $PORT;" "$AVAIL" || { rm -f "$AVAIL"; echo "The site file did not come out right. Stopping, nothing changed."; exit 1; }
 [ -e "$ENABLED" ] || ln -s "$AVAIL" "$ENABLED"
 

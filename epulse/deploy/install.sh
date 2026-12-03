@@ -77,7 +77,7 @@ if [ "$FIRST" -eq 1 ]; then
   echo "       sudo -u epulse bash -c 'set -a; . $ENVF; set +a; cd $APP/current/backend && $APP/venv/bin/python -m app.demo'"
   echo "  d) systemctl enable --now epulse epulse-backup.timer epulse-sync.timer"
   echo "  e) curl --noproxy '*' -s http://127.0.0.1:5013/api/health"
-  echo "  f) address on the network: sudo bash $APP/current/deploy/publish-http.sh   (port 8084, plain HTTP, as eSocial on 8083)"
+  echo "  f) address on the network: sudo bash $APP/current/deploy/publish-http.sh   (port 8085, plain HTTP, as eSocial on 8083)"
   exit 0
 fi
 systemctl restart epulse

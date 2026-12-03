@@ -64,7 +64,7 @@ Open http://localhost:5173 and pick a role. `python -m pytest -q` runs the tests
 ## Install on the e-apps server
 
 Same pattern as eSocial: own user `epulse`, `/opt/epulse`, settings in `/etc/epulse/epulse.env`, its own PostgreSQL
-database, bound to 127.0.0.1:5013 behind nginx. Planned public ports: 8084 (HTTP) and 8447 (TLS). Both must be checked
+database, bound to 127.0.0.1:5013 behind nginx. Planned public ports: 8085 (HTTP) and 8448 (TLS). Both must be checked
 as free on the day.
 
 ```bash
