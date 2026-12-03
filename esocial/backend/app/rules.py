@@ -98,6 +98,7 @@ NETS = {
     "tt": {"n": "TikTok", "s": "TT", "lim": 2200},
     "gbp": {"n": "Google Business Profile", "s": "G", "lim": 1500},
     "th": {"n": "Threads", "s": "Th", "lim": 500},
+    "sp": {"n": "Podcast (Spotify)", "s": "Pod", "lim": 4000},  # the episode's title and description; the audio goes up in Spotify for Creators
 }
 # [key, label, "manual" when it goes out from the phone]
 FORMATS = {
@@ -109,9 +110,10 @@ FORMATS = {
     "tt": [["video", {"el": "Βίντεο", "en": "Video"}], ["photo", {"el": "Φωτογραφίες", "en": "Photos"}]],
     "gbp": [["update", {"el": "Ενημέρωση", "en": "Update"}], ["event", {"el": "Εκδήλωση", "en": "Event"}]],
     "th": [["post", {"el": "Ανάρτηση", "en": "Post"}]],
+    "sp": [["episode", {"el": "Επεισόδιο", "en": "Episode"}], ["trailer", {"el": "Τρέιλερ", "en": "Trailer"}]],
 }
 # sample suggestion until 90 days of statistics exist (prototype BEST)
-BEST = {"fb": [1, "19:00"], "ig": [3, "20:30"], "li": [2, "09:00"], "x": [0, "12:30"], "yt": [6, "18:00"], "tt": [4, "21:00"], "gbp": [0, "08:00"], "th": [3, "20:00"]}
+BEST = {"fb": [1, "19:00"], "ig": [3, "20:30"], "li": [2, "09:00"], "x": [0, "12:30"], "yt": [6, "18:00"], "tt": [4, "21:00"], "gbp": [0, "08:00"], "th": [3, "20:00"], "sp": [2, "07:00"]}
 EXT = {
     "image": ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "svg"],
     "video": ["mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv", "mpg", "mpeg", "3gp"],
@@ -120,10 +122,10 @@ EXT = {
 }
 # y = posts natively, w = goes out as a download link, n = not possible
 COMPAT = {
-    "image": {"fb": "y", "ig": "y", "li": "y", "x": "y", "yt": "n", "tt": "y", "gbp": "y", "th": "y"},
-    "video": {"fb": "y", "ig": "y", "li": "y", "x": "y", "yt": "y", "tt": "y", "gbp": "y", "th": "y"},
-    "pdf": {"fb": "w", "ig": "n", "li": "y", "x": "w", "yt": "n", "tt": "n", "gbp": "n", "th": "w"},
-    "doc": {"fb": "w", "ig": "n", "li": "y", "x": "w", "yt": "n", "tt": "n", "gbp": "n", "th": "w"},
+    "image": {"fb": "y", "ig": "y", "li": "y", "x": "y", "yt": "n", "tt": "y", "gbp": "y", "th": "y", "sp": "y"},
+    "video": {"fb": "y", "ig": "y", "li": "y", "x": "y", "yt": "y", "tt": "y", "gbp": "y", "th": "y", "sp": "y"},
+    "pdf": {"fb": "w", "ig": "n", "li": "y", "x": "w", "yt": "n", "tt": "n", "gbp": "n", "th": "w", "sp": "n"},
+    "doc": {"fb": "w", "ig": "n", "li": "y", "x": "w", "yt": "n", "tt": "n", "gbp": "n", "th": "w", "sp": "n"},
 }
 STATUSES = ["draft", "review", "changes", "approved", "scheduled", "published", "failed"]
 

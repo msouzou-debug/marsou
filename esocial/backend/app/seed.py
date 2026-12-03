@@ -38,7 +38,8 @@ ACCOUNTS = [("fb", "ΟΚΥπΥ", "SHSO", "central", "https://www.facebook.com/sh
             ("fb", "ΓΝ Λάρνακας (δείγμα)", "Larnaca GH (sample)", "lca", None, "unconfirmed", True),
             ("fb", "ΓΝ Λεμεσού (δείγμα)", "Limassol GH (sample)", "lim", None, "unconfirmed", True),
             ("gbp", "ΓΝ Λευκωσίας (δείγμα)", "Nicosia GH (sample)", "nic", None, "unconfirmed", True),
-            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual", False)]
+            ("th", "@okypy.cy", None, "central", "https://www.threads.com/@okypy.cy", "manual", False),
+            ("sp", "Διάλογοι Υγείας (podcast)", "Dialogoi Ygeias (podcast)", "central", "https://open.spotify.com/show/3ut1hRV9Qs50FDsUngUVbF", "manual", False)]
 HEALTH_DAYS = [(2, 4, "Παγκόσμια Ημέρα κατά του Καρκίνου", "World Cancer Day"), (4, 7, "Παγκόσμια Ημέρα Υγείας", "World Health Day"),
                (5, 12, "Διεθνής Ημέρα Νοσηλευτών", "International Nurses Day"), (5, 31, "Παγκόσμια Ημέρα κατά του Καπνίσματος", "World No Tobacco Day"),
                (6, 14, "Παγκόσμια Ημέρα Εθελοντή Αιμοδότη", "World Blood Donor Day"), (9, 29, "Παγκόσμια Ημέρα Καρδιάς", "World Heart Day"),
@@ -95,6 +96,9 @@ def reference(db, samples=False):
     if fresh:
         db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st, smp in ACCOUNTS if samples or not smp)
         db.add_all(HealthDay(month=m, day=d, name_el=el, name_en=en) for m, d, el, en in HEALTH_DAYS)
+    else:  # a network added to eSocial later (the podcast, 03/12/2026): load its account once, touch nothing else
+        nets = set(db.scalars(select(Account.network)))
+        db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st, smp in ACCOUNTS if not smp and n not in nets)
     if not db.scalar(select(PostTemplate.id).limit(1)):
         db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES)
     db.flush()

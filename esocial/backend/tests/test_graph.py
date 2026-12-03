@@ -109,7 +109,7 @@ def test_pick_a_file_from_onedrive(monkeypatch, login, db):
 
 
 def test_production_data_has_no_hospital_accounts(tmp_path):
-    """SHSO has seven head-office accounts and no hospital-specific ones: the sample pages never reach production."""
+    """SHSO has eight head-office accounts (seven networks and the podcast) and no hospital-specific ones: the sample pages never reach production."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -120,5 +120,15 @@ def test_production_data_has_no_hospital_accounts(tmp_path):
         seed.reference(s)
         s.commit()
         accs = s.scalars(select(Account)).all()
-        assert len(accs) == 7 and {a.unit_key for a in accs} == {"central"} and all(a.status == "manual" and a.url for a in accs)
-        assert sorted(a.network for a in accs) == ["fb", "ig", "li", "th", "tt", "x", "yt"]
+        assert len(accs) == 8 and {a.unit_key for a in accs} == {"central"} and all(a.status == "manual" and a.url for a in accs)
+        assert sorted(a.network for a in accs) == ["fb", "ig", "li", "sp", "th", "tt", "x", "yt"]
+        # a database installed before the podcast was added gets that one account, once, and nothing else
+        pod = next(a for a in accs if a.network == "sp")
+        s.delete(pod)
+        s.get(Account, accs[0].id).name_el = "Άλλαξε από τον διαχειριστή"
+        s.commit()
+        seed.reference(s)
+        seed.reference(s)
+        s.commit()
+        again = s.scalars(select(Account)).all()
+        assert len(again) == 8 and sum(a.network == "sp" for a in again) == 1 and any(a.name_el == "Άλλαξε από τον διαχειριστή" for a in again)

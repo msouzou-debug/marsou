@@ -58,7 +58,7 @@ and people sign in with a user name and password (eSocial's own for now, Active 
 
 ## SHSO accounts and hospitals
 
-SHSO has seven official accounts, all at head office, and no hospital-specific ones (owner, 01/12/2026). They are the
+SHSO has seven official social accounts and one podcast on Spotify («Διάλογοι Υγείας», added 03/12/2026), all at head office, and no hospital-specific ones (owner, 01/12/2026). They are the
 only accounts loaded in production: Facebook `facebook.com/shsocy`, Instagram `@okypy.cy`, LinkedIn (company 13008676),
 X `@okypycy`, TikTok `@okypycy`, Threads `@okypy.cy` and YouTube. The YouTube channel "ΟΚΥΠΥ" (`@shsocy`) was found by
 web search; it carries the podcast series «Διάλογοι Υγείας». The owner should check it is the channel meant.
