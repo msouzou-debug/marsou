@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { pick, useApp, useT } from "./ctx";
 
 // ---------------------------------------------------------------- numbers and dates
@@ -115,22 +115,36 @@ export function Spark({ data, w = 84, h = 22, color = "#1B75BB" }: { data: numbe
 }
 
 type Line = { key: string; label: string; color?: string; dashed?: boolean; data: { x: string; y: number }[] };
+
+/** Width of an element in CSS pixels. Charts draw at this width, so their text stays readable on a phone. */
+export function useWidth<T extends Element>(fallback: number) {
+  const ref = useRef<T>(null); const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((e) => { const x = Math.round(e[0].contentRect.width); if (x > 0) setW(x); });
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
 /** Line chart with hover read-out. Lines may differ in length (the comparison period is drawn by position). */
 export function LineChart({ lines, height = 240, marks = [], fmt }: { lines: Line[]; height?: number; marks?: { x: string; text: string }[]; fmt?: (v: number) => string }) {
   const f = useFmt(); const ref = useRef<SVGSVGElement>(null); const [hover, setHover] = useState<number | null>(null);
-  const W = 900, H = height, L = 46, Rr = 12, Tt = 12, B = 26;
+  const [box, cw] = useWidth<HTMLDivElement>(900); const narrow = cw < 560;
+  const W = Math.max(280, Math.min(900, cw)), H = narrow ? Math.min(height, 200) : height, L = narrow ? 38 : 46, Rr = 12, Tt = 12, B = 26;
+  const at = (clientX: number) => { const r = ref.current!.getBoundingClientRect(); const x = ((clientX - r.left) / r.width) * W; setHover(Math.max(0, Math.min(n, Math.round(((x - L) / (W - L - Rr)) * n)))); };
   const main = lines[0]?.data || []; const n = Math.max(1, main.length - 1);
   const mx = Math.max(1, ...lines.flatMap((l) => l.data.map((d) => d.y))) * 1.08;
   const X = (i: number) => L + (i / n) * (W - L - Rr), Y = (v: number) => Tt + (1 - v / mx) * (H - Tt - B);
   const path = (d: { y: number }[]) => d.map((p, i) => `${i ? "L" : "M"}${X(Math.min(i, n)).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
   const ticks = [0, .25, .5, .75, 1].map((t) => mx * t / 1.08);
-  const step = Math.max(1, Math.ceil(main.length / 8));
+  const step = Math.max(1, Math.ceil(main.length / (narrow ? 4 : 8)));
   const show = fmt || ((v: number) => f.n(v));
   if (!main.length) return <div className="loading">–</div>;
   return (
-    <div style={{ position: "relative" }}>
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} role="img"
-        onMouseMove={(e) => { const r = ref.current!.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * W; setHover(Math.max(0, Math.min(n, Math.round(((x - L) / (W - L - Rr)) * n)))); }} onMouseLeave={() => setHover(null)}>
+    <div ref={box} style={{ position: "relative" }}>
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", touchAction: "pan-y" }} role="img"
+        onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
         {ticks.map((t, i) => <g key={i}><line x1={L} x2={W - Rr} y1={Y(t)} y2={Y(t)} stroke="#EEF1F4" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontSize="11" fill="#8A8D91">{f.n(t, t < 10 && t > 0 ? 1 : 0)}</text></g>)}
         {main.map((d, i) => i % step === 0 && <text key={i} x={X(i)} y={H - 7} textAnchor="middle" fontSize="11" fill="#8A8D91">{f.day(d.x)}</text>)}
         {marks.map((m, i) => { const ix = main.findIndex((d) => d.x === m.x); return ix < 0 ? null : <g key={i}><line x1={X(ix)} x2={X(ix)} y1={Tt} y2={H - B} stroke="#8BC53F" strokeDasharray="3 3" /><circle cx={X(ix)} cy={Tt + 3} r="4" fill="#8BC53F"><title>{f.date(m.x)}: {m.text}</title></circle></g>; })}
@@ -138,7 +152,7 @@ export function LineChart({ lines, height = 240, marks = [], fmt }: { lines: Lin
         {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={Tt} y2={H - B} stroke="#B7BABD" />{lines.map((l) => l.data[hover] && <circle key={l.key} cx={X(hover)} cy={Y(l.data[hover].y)} r="3.5" fill="#fff" stroke={l.color || "#1B75BB"} strokeWidth="2" />)}</g>}
       </svg>
       {hover !== null && main[hover] && (
-        <div className="tip" style={{ left: `${(X(hover) / W) * 100}%`, top: 14 }}>
+        <div className="tip" style={{ left: `${Math.max(narrow ? 50 : 12, Math.min(narrow ? 50 : 88, (X(hover) / W) * 100))}%`, top: 14 }}>
           {lines.map((l) => l.data[hover] && <div key={l.key}>{f.date(l.data[hover].x)} · {l.label}: <b>{show(l.data[hover].y)}</b></div>)}
           {marks.filter((m) => m.x === main[hover].x).map((m, i) => <div key={i}>● {m.text}</div>)}
         </div>
@@ -150,14 +164,17 @@ export function LineChart({ lines, height = 240, marks = [], fmt }: { lines: Lin
 
 export function Columns({ rows, height = 190 }: { rows: { label: string; value: number }[]; height?: number }) {
   const f = useFmt(); const mx = Math.max(1, ...rows.map((r) => r.value));
-  const W = 560, bw = (W - 20) / Math.max(1, rows.length);
+  const [box, cw] = useWidth<HTMLDivElement>(560);
+  const W = Math.max(280, Math.min(560, cw)), bw = (W - 20) / Math.max(1, rows.length);
+  const tight = bw < 40; // on a phone the figures do not fit over every bar: show every second one, the last always
+  const short = (v: number) => (tight && v >= 10000 ? f.n(v / 1000, 0) + (f.n(1.5, 1).includes(",") ? "χιλ." : "k") : f.n(v));
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} style={{ width: "100%", height: "auto" }} role="img">
+    <div ref={box}><svg viewBox={`0 0 ${W} ${height}`} style={{ width: "100%", height: "auto", display: "block" }} role="img">
       {rows.map((r, i) => { const h = (r.value / mx) * (height - 44); return (
         <g key={i}><rect x={10 + i * bw + bw * .15} y={height - 24 - h} width={bw * .7} height={h} rx="3" fill={i === rows.length - 1 ? "#1B75BB" : "#9BD3F5"}><title>{r.label}: {f.n(r.value)}</title></rect>
-          <text x={10 + i * bw + bw / 2} y={height - 8} textAnchor="middle" fontSize="11" fill="#8A8D91">{r.label}</text>
-          <text x={10 + i * bw + bw / 2} y={height - 29 - h} textAnchor="middle" fontSize="11" fill="#58595B">{f.n(r.value)}</text></g>); })}
-    </svg>
+          {(!tight || (rows.length - 1 - i) % 2 === 0) && <text x={10 + i * bw + bw / 2} y={height - 8} textAnchor="middle" fontSize="11" fill="#8A8D91">{r.label}</text>}
+          {(!tight || (rows.length - 1 - i) % 2 === 0) && <text x={10 + i * bw + bw / 2} y={height - 29 - h} textAnchor="middle" fontSize="11" fill="#58595B">{short(r.value)}</text>}</g>); })}
+    </svg></div>
   );
 }
 

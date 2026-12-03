@@ -119,6 +119,9 @@ const SUBS: Record<string, [string, string]> = {
 function Shell() {
   const { user, meta, lang, setLang, signOut, filters } = useApp(); const T = useT(); const route = useHash();
   const [pulse, setPulse] = useState<number[]>([]);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [route]);
+  useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [menu]);
   const q = qs(filters, lang);
   useEffect(() => { api.get(`/module/a?${q}`).then((d) => setPulse(d.series.map((s: any) => s.sessions))).catch(() => setPulse([])); }, [filters.start, filters.end]);
   const extra: [string, string, string, boolean][] = [["reports", "Αναφορές", "Reports", true], ["sources", "Πηγές δεδομένων", "Data sources", true], ["admin", "Διαχείριση", "Administration", user.perms.users || user.perms.annotate], ["help", "Εγχειρίδια", "Manuals", true]];
@@ -135,13 +138,21 @@ function Shell() {
   const filtered = !!mod;
   return (
     <div className="shell">
-      <aside className="side">
+      <header className="topbar">
+        <button className="menu-btn" onClick={() => setMenu(!menu)} aria-label={T("Μενού", "Menu")} aria-expanded={menu} aria-controls="side-menu">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{menu ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
+        </button>
+        <a href="#/a" className="tb-brand"><img src="/logo/epulse_logo.svg" alt="ePulse" /></a>
+        <span className="tb-title">{mod ? mod[1] : ""}</span>
+      </header>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
+      <aside className={"side" + (menu ? " open" : "")} id="side-menu">
         <a className="brand" href="#/a"><img src="/logo/epulse_logo.svg" alt="ePulse" /></a>
         <nav className="nav">
           <h3>{T("Ανάλυση", "Analysis")}</h3>
-          {NAV.map(([k, tag, el, en]) => <a key={k} href={"#/" + k} className={route === k ? "on" : ""}><span className="tag">{tag}</span>{T(el, en)}</a>)}
+          {NAV.map(([k, tag, el, en]) => <a key={k} href={"#/" + k} onClick={() => setMenu(false)} className={route === k ? "on" : ""}><span className="tag">{tag}</span>{T(el, en)}</a>)}
           <h3>{T("Εργαλεία", "Tools")}</h3>
-          {extra.filter((x) => x[3]).map(([k, el, en]) => <a key={k} href={"#/" + k} className={route === k ? "on" : ""}>{T(el, en)}</a>)}
+          {extra.filter((x) => x[3]).map(([k, el, en]) => <a key={k} href={"#/" + k} onClick={() => setMenu(false)} className={route === k ? "on" : ""}>{T(el, en)}</a>)}
         </nav>
         <div className="foot">
           <div><b>{user.name}</b><div className="muted">{user.roles.map((r: string) => pick(meta.roles.find((x: any) => x.key === r), lang)).join(", ")}</div></div>
@@ -150,7 +161,7 @@ function Shell() {
         </div>
       </aside>
       <main className="main">
-        {meta.demo && <div className="demo"><b>DEMO</b>{T("Δοκιμαστικά δεδομένα. Δεν είναι μετρήσεις της ιστοσελίδας του ΟΚΥπΥ. Θα αντικατασταθούν μόλις συνδεθούν οι πηγές.", "Demo data. These are not measurements of the SHSO website. They are replaced as soon as the sources are connected.")} <a href="#/sources">{T("Πηγές δεδομένων", "Data sources")}</a></div>}
+        {meta.demo && <div className="demo"><b>DEMO</b><span className="long">{T("Δοκιμαστικά δεδομένα. Δεν είναι μετρήσεις της ιστοσελίδας του ΟΚΥπΥ. Θα αντικατασταθούν μόλις συνδεθούν οι πηγές.", "Demo data. These are not measurements of the SHSO website. They are replaced as soon as the sources are connected.")}</span><span className="short">{T("Δοκιμαστικά δεδομένα, όχι πραγματικές μετρήσεις.", "Demo data, not real measurements.")}</span> <a href="#/sources">{T("Πηγές δεδομένων", "Data sources")}</a></div>}
         <div className="head">
           <div><h1>{title}</h1><p className="sub">{sub}</p></div>
           <div id="page-actions" />
@@ -168,7 +179,7 @@ function Shell() {
 
 function FilterBar() {
   const { meta, filters, setFilters, lang } = useApp(); const T = useT(); const f = useFmt();
-  const [p, setP] = useState("month");
+  const [p, setP] = useState("month"); const [more, setMore] = useState(false);
   const sel = (k: keyof Filters, all: string, opts: { key: string; label: string }[]) => (
     <select className={filters[k] ? "set" : ""} value={filters[k]} onChange={(e) => setFilters({ [k]: e.target.value } as any)} aria-label={all}>
       <option value="">{all}</option>{opts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -183,6 +194,8 @@ function FilterBar() {
         <option value="7">{T("Τελευταίες 7 ημέρες", "Last 7 days")}</option><option value="28">{T("Τελευταίες 28 ημέρες", "Last 28 days")}</option><option value="90">{T("Τελευταίες 90 ημέρες", "Last 90 days")}</option>
         <option value="quarter">{T("Τελευταίο τρίμηνο", "Last quarter")}</option><option value="12m">{T("Τελευταίοι 12 μήνες", "Last 12 months")}</option><option value="ytd">{T("Από την αρχή του έτους", "Year to date")}</option><option value="custom">{T("Άλλη περίοδος", "Custom period")}</option>
       </select>
+      <button className={"btn fbtn" + (active ? " set" : "")} onClick={() => setMore(!more)} aria-expanded={more}>{T("Φίλτρα", "Filters")}{active > 0 ? ` (${active})` : ""}</button>
+      <div className={"more" + (more ? " open" : "")}>
       <input type="date" value={filters.start} max={filters.end} onChange={(e) => { setP("custom"); e.target.value && setFilters({ start: e.target.value }); }} aria-label={T("Από", "From")} />
       <input type="date" value={filters.end} min={filters.start} onChange={(e) => { setP("custom"); e.target.value && setFilters({ end: e.target.value }); }} aria-label={T("Έως", "To")} />
       <select value={filters.compare} onChange={(e) => setFilters({ compare: e.target.value })} aria-label={T("Σύγκριση", "Compare")}>
@@ -199,6 +212,7 @@ function FilterBar() {
       {sel("campaign", T("Όλες οι εκστρατείες", "All campaigns"), meta.campaigns.map((c: string) => ({ key: c, label: c })))}
       {active > 0 && <button className="btn link small" onClick={() => setFilters({ category: "", hospital: "", health_centre: "", district: "", lang: "", device: "", channel: "", campaign: "" })}>{T("Καθαρισμός φίλτρων", "Clear filters")}</button>}
       {meta.bounds.from && <span className="small muted" style={{ marginLeft: "auto" }}>{T("Στοιχεία", "Figures")}: {f.date(meta.bounds.from)} – {f.date(meta.bounds.to)}</span>}
+      </div>
     </div>
   );
 }
