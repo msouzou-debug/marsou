@@ -10,6 +10,8 @@ PORT="${1:-8085}"
 ENVF="${ENVF:-/etc/epulse/epulse.env}"; TPL="${TPL:-/opt/epulse/current/deploy/nginx-epulse.conf}"
 AVAIL="${AVAIL:-/etc/nginx/sites-available/epulse}"; ENABLED="${ENABLED:-/etc/nginx/sites-enabled/epulse}"
 IP="${IP:-$(hostname -I | awk '{print $1}')}"
+# Internal port of ePulse's own web service, from its settings file. nginx must forward to this one and no other.
+IPORT="$(grep -oP '^EPULSE_PORT=\K[0-9]+' "$ENVF" 2>/dev/null || echo 5113)"
 
 echo "1/5 Checks"
 [ -f "$ENVF" ] && [ -f "$TPL" ] || { echo "ePulse is not installed here."; exit 1; }
@@ -17,8 +19,9 @@ if [ ! -e "$AVAIL" ] && ss -ltn 2>/dev/null | grep -q ":$PORT "; then echo "Port
 
 echo "2/5 nginx site file for ePulse (port $PORT, plain HTTP)"
 sed -e "s/^\( *\)listen 8448 ssl;.*/\1listen $PORT;/" -e "/server_name pulse\.shso\.online/d" -e "/ssl_certificate/d" \
-    -e "/Plain HTTP instead/d" -e "/# listen 8085;/d" "$TPL" > "$AVAIL"
-grep -q "listen $PORT;" "$AVAIL" || { rm -f "$AVAIL"; echo "The site file did not come out right. Stopping, nothing changed."; exit 1; }
+    -e "/Plain HTTP instead/d" -e "/# listen 8085;/d" \
+    -e "s|proxy_pass http://127.0.0.1:[0-9]*;.*|proxy_pass http://127.0.0.1:$IPORT;|" "$TPL" > "$AVAIL"
+grep -q "listen $PORT;" "$AVAIL" && grep -q "proxy_pass http://127.0.0.1:$IPORT;" "$AVAIL" || { rm -f "$AVAIL"; echo "The site file did not come out right. Stopping, nothing changed."; exit 1; }
 [ -e "$ENABLED" ] || ln -s "$AVAIL" "$ENABLED"
 
 echo "3/5 Checking the whole nginx configuration"

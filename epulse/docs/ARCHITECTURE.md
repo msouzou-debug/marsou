@@ -78,7 +78,7 @@ GA4 · Search Console · Google Ads · Meta Ads · WordPress · website
         React screens · Excel (openpyxl) · PDF (reportlab)
 ```
 
-One process (uvicorn, two workers) serves the API and the built front end on 127.0.0.1:5013. nginx publishes it.
+One process (uvicorn, two workers) serves the API and the built front end on 127.0.0.1:5113. nginx publishes it.
 systemd timers run the nightly data run and the database backup. Same stack as eSocial: FastAPI, SQLAlchemy 2,
 Alembic, PostgreSQL 16, React 18, Vite, TypeScript. Charts are hand-written SVG, so there is no chart library to patch.
 

@@ -76,14 +76,14 @@ if [ "$FIRST" -eq 1 ]; then
   echo "  c) optional, to see the screens before the sources are connected (always labelled DEMO):"
   echo "       sudo -u epulse bash -c 'set -a; . $ENVF; set +a; cd $APP/current/backend && $APP/venv/bin/python -m app.demo'"
   echo "  d) systemctl enable --now epulse epulse-backup.timer epulse-sync.timer"
-  echo "  e) curl --noproxy '*' -s http://127.0.0.1:5013/api/health"
+  echo "  e) curl --noproxy '*' -s http://127.0.0.1:$(grep -oP '^EPULSE_PORT=\K[0-9]+' "$ENVF" || echo 5113)/api/health"
   echo "  f) address on the network: sudo bash $APP/current/deploy/publish-http.sh   (port 8085, plain HTTP, as eSocial on 8083)"
   exit 0
 fi
 systemctl restart epulse
 
 echo "8/8 Health check"
-PORT="$(grep -oP '^EPULSE_PORT=\K[0-9]+' "$ENVF" || echo 5013)"
+PORT="$(grep -oP '^EPULSE_PORT=\K[0-9]+' "$ENVF" || echo 5113)"
 for i in 1 2 3 4 5 6; do sleep 2; curl --noproxy '*' -fsS "http://127.0.0.1:$PORT/api/health" && OK=1 && break || true; done
 echo
 if [ "${OK:-0}" -ne 1 ]; then echo "ePulse did not answer. Look at $LOGS/web.log, then use the restore line below."; fi
