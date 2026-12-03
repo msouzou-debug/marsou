@@ -80,7 +80,7 @@ ePulse's own service and never reloads nginx by itself, except `publish-http.sh`
 ## Manuals and acceptance tests
 
 The Manuals screen in the tool serves three files from `backend/app/static/docs`: the user and administrator guide
-(PDF and Word, Greek then English) and the UAT workbook (67 scenarios, 59 on demo data and 8 for the real
+(PDF and Word, Greek then English) and the UAT workbook (77 scenarios, 69 on demo data and 8 for the real
 connections). To rebuild them after a change:
 
 ```bash
@@ -88,15 +88,15 @@ node docs/screenshots_manual.js http://localhost:8123
 ```
 
 ```bash
-python docs/build_manual.py docs/brand_assets docs/shots_manual backend/app/static/docs/ePulse_Manual_v1.0.docx
+python docs/build_manual.py docs/brand_assets docs/shots_manual backend/app/static/docs/ePulse_Manual_v1.1.docx
 ```
 
 ```bash
-soffice --headless --convert-to pdf --outdir backend/app/static/docs backend/app/static/docs/ePulse_Manual_v1.0.docx
+soffice --headless --convert-to pdf --outdir backend/app/static/docs backend/app/static/docs/ePulse_Manual_v1.1.docx
 ```
 
 ```bash
-python docs/build_uat.py backend/app/static/docs/ePulse_UAT_v1.0.xlsx
+python docs/build_uat.py backend/app/static/docs/ePulse_UAT_v1.1.xlsx
 ```
 
 More: `docs/ARCHITECTURE.md`, `docs/CONNECTIONS.md`, `docs/FEATURE_MATRIX.md`, `docs/GOVERNANCE.md`,

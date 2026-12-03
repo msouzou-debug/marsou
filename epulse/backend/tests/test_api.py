@@ -136,7 +136,7 @@ def test_manuals_are_listed_and_served_only_when_signed_in(login):
     from app.main import app
     c = login("management")
     names = [d["name"] for d in c.get("/api/docs-list").json()]
-    assert "ePulse_Manual_v1.0.pdf" in names and "ePulse_UAT_v1.0.xlsx" in names
-    assert c.get("/api/docs-file/ePulse_Manual_v1.0.pdf").content[:4] == b"%PDF"
+    assert "ePulse_Manual_v1.1.pdf" in names and "ePulse_UAT_v1.1.xlsx" in names
+    assert c.get("/api/docs-file/ePulse_Manual_v1.1.pdf").content[:4] == b"%PDF"
     assert c.get("/api/docs-file/..%2Fconfig.py").status_code == 404
-    assert TestClient(app).get("/api/docs-file/ePulse_Manual_v1.0.pdf").status_code == 401
+    assert TestClient(app).get("/api/docs-file/ePulse_Manual_v1.1.pdf").status_code == 401

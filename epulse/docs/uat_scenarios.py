@@ -1,4 +1,4 @@
-"""UAT scenarios for ePulse v1.0. One tuple per scenario:
+"""UAT scenarios for ePulse v1.1. One tuple per scenario:
 (module, role, phase, priority, preconditions, steps, expected (Greek), title (English), expected (English), automated)
 
 phase: v1 = can be checked now, on demo data. v1b = needs the real connections (GA4, Search Console, Google Ads, Meta).
@@ -11,11 +11,15 @@ M = {"A": ("Είσοδος και γλώσσα", "Sign-in and language"), "B": (
      "I": ("Διαχείριση και ημερολόγιο ελέγχου", "Administration and audit log"),
      "J": ("Προστασία δεδομένων και σήμανση", "Data protection and labelling"),
      "K": ("Εγχειρίδια και εμφάνιση", "Manuals and display"),
-     "L": ("Πραγματικές συνδέσεις", "Real connections")}
+     "L": ("Πραγματικές συνδέσεις", "Real connections"),
+     "M": ("Χρήση από κινητό", "Use on a phone")}
 AD, MK, MG, ALL = "Διαχειριστής", "Μάρκετινγκ", "Διοίκηση", "Όλοι"
 C, Hi, Me = "Κρίσιμο", "Υψηλό", "Μεσαίο"
 Y, P, N = "Ναι", "Μερικώς", "Όχι"
 DEMO = "Υπάρχουν δοκιμαστικά δεδομένα"
+IPH = "iPhone με Safari, στο Wi-Fi του ΟΚΥπΥ ή με VPN"
+AND = "Κινητό Android με Chrome, στο Wi-Fi του ΟΚΥπΥ ή με VPN"
+PH = "Κινητό iPhone ή Android, συνδεδεμένο στο ePulse"
 
 T = [
  # ---- A sign-in and language
@@ -309,4 +313,45 @@ T = [
   "Πατήστε «Δοκιμή ψηφιακού βοηθού». Δημιουργήστε αναφορά με «Κείμενο από τον ψηφιακό βοηθό».",
   "Ο βοηθός απαντά. Η αναφορά γράφει ότι το κείμενο το έγραψε ο ψηφιακός βοηθός και ότι κάθε αριθμός ελέγχθηκε. Κανένας αριθμός του κειμένου δεν λείπει από τους πίνακες.",
   "Assistant narrative with number check", "The assistant answers. The report says the assistant wrote the text and every number was checked. No number in the text is missing from the tables.", P),
+ # ---- M use on a phone (added in v1.1; numbered after the rest so that earlier scenario numbers do not change)
+ ("M", ALL, "v1", C, IPH,
+  "Ανοίξτε τη διεύθυνση του ePulse. Αγγίξτε το πεδίο «Όνομα χρήστη» και μετά το πεδίο «Κωδικός». Αγγίξτε το μάτι δίπλα στον κωδικό. Συνδεθείτε.",
+  "Η οθόνη εισόδου χωρά στο πλάτος του κινητού. Όταν αγγίζετε ένα πεδίο, η σελίδα δεν μεγεθύνεται. Το μάτι εμφανίζει και κρύβει τον κωδικό. Μετά την είσοδο ανοίγει η «Συνοπτική εικόνα».",
+  "Sign-in on an iPhone", "The sign-in screen fits the phone's width. Tapping a field does not zoom the page. The eye shows and hides the password. After sign-in the Executive dashboard opens.", N),
+ ("M", ALL, "v1", C, AND,
+  "Ανοίξτε τη διεύθυνση του ePulse. Γράψτε όνομα χρήστη και κωδικό, αγγίξτε το μάτι και συνδεθείτε.",
+  "Η οθόνη εισόδου χωρά στο πλάτος του κινητού και το πληκτρολόγιο δεν κρύβει το κουμπί «Είσοδος». Το μάτι εμφανίζει και κρύβει τον κωδικό. Μετά την είσοδο ανοίγει η «Συνοπτική εικόνα».",
+  "Sign-in on an Android phone", "The sign-in screen fits the phone's width and the keyboard does not hide the Sign in button. The eye shows and hides the password. After sign-in the Executive dashboard opens.", N),
+ ("M", ALL, "v1", C, PH,
+  "Αγγίξτε το κουμπί με τις τρεις γραμμές πάνω αριστερά. Διαλέξτε «Κοινό». Ανοίξτε ξανά το μενού και κυλήστε ως το τέλος του.",
+  "Το μενού ανοίγει από τα αριστερά με τις οθόνες A έως J και τα εργαλεία. Μόλις διαλέξετε οθόνη, το μενού κλείνει και η οθόνη ανοίγει. Στο κάτω μέρος του μενού φαίνονται το όνομα και ο ρόλος σας, η αλλαγή γλώσσας και η «Έξοδος».",
+  "Menu on a phone", "The menu slides in from the left with screens A to J and the tools. Choosing a screen closes the menu and opens the screen. Your name and role, the language switch and Sign out are at the bottom of the menu.", N),
+ ("M", ALL, "v1", Hi, PH + ". " + DEMO,
+  "Με το κινητό όρθιο, ανοίξτε μία μία τις οθόνες A έως J και κυλήστε ως το τέλος της καθεμιάς. Σε έναν φαρδύ πίνακα σύρετε το δάχτυλο δεξιά και αριστερά.",
+  "Καμία οθόνη δεν κινείται δεξιά ή αριστερά και κανένα κείμενο δεν κόβεται στην άκρη. Ο φαρδύς πίνακας κυλά μέσα στο πλαίσιό του, ενώ η υπόλοιπη σελίδα μένει στη θέση της. Οι δείκτες εμφανίζονται ανά δύο ή ανά έναν.",
+  "No sideways scrolling", "No screen moves sideways and no text is cut at the edge. A wide table scrolls inside its own frame while the rest of the page stays put. Indicators show two or one per row.", N),
+ ("M", ALL, "v1", Hi, PH + ". " + DEMO,
+  "Στη «Συνοπτική εικόνα» αλλάξτε την περίοδο. Αγγίξτε «Φίλτρα», διαλέξτε ένα νοσοκομείο και μετά «Καθαρισμός φίλτρων».",
+  "Η περίοδος φαίνεται πάντα. Τα υπόλοιπα φίλτρα ανοίγουν κάτω από το κουμπί «Φίλτρα». Με ένα ενεργό φίλτρο το κουμπί γράφει «Φίλτρα (1)» και οι αριθμοί αλλάζουν. Μετά τον καθαρισμό γράφει ξανά «Φίλτρα».",
+  "Period and filters on a phone", "The period is always visible. The other filters open under the Filters button. With one filter on, the button reads Filters (1) and the numbers change. After clearing it reads Filters again.", N),
+ ("M", ALL, "v1", Hi, PH + ". " + DEMO,
+  "Στη «Συνοπτική εικόνα» αγγίξτε ένα σημείο του γραφήματος «Ημερήσια πορεία». Μετά κυλήστε τη σελίδα προς τα κάτω με το δάχτυλο πάνω στο γράφημα.",
+  "Εμφανίζεται η ημερομηνία και η τιμή για την περίοδο και για την περίοδο σύγκρισης. Οι αριθμοί και οι ημερομηνίες στους άξονες διαβάζονται χωρίς μεγέθυνση. Η σελίδα κυλά κανονικά.",
+  "Chart read-out by touch", "The date and the value show for the period and for the comparison period. Axis numbers and dates are readable without zooming. The page scrolls normally.", N),
+ ("M", ALL, "v1", Hi, PH + ". " + DEMO,
+  "Ανοίξτε τρεις διαφορετικές οθόνες ανάλυσης και κοιτάξτε το πάνω μέρος τους.",
+  "Σε κάθε οθόνη φαίνεται η ένδειξη DEMO με το κείμενο «Δοκιμαστικά δεδομένα, όχι πραγματικές μετρήσεις».",
+  "DEMO label on a phone", "Every screen shows the DEMO label with the text “Demo data, not real measurements”.", N),
+ ("M", MK, "v1", Me, PH + ". " + DEMO,
+  "Σε μια οθόνη ανάλυσης αγγίξτε «Κατεβάστε σε Excel». Στις «Αναφορές» κατεβάστε μια αναφορά PDF.",
+  "Τα δύο αρχεία κατεβαίνουν και ανοίγουν στο κινητό. Και τα δύο γράφουν DEMO.",
+  "Excel and PDF download on a phone", "Both files download and open on the phone. Both read DEMO.", N),
+ ("M", ALL, "v1", Me, "Κινητό και tablet, συνδεδεμένα στο ePulse",
+  "Γυρίστε το κινητό οριζόντια και ανοίξτε δύο οθόνες. Ανοίξτε το ePulse και σε tablet.",
+  "Η εμφάνιση προσαρμόζεται και τίποτα δεν κρύβεται πίσω από την εγκοπή ή τις στρογγυλές γωνίες της οθόνης. Σε tablet με όρθια οθόνη το μενού ανοίγει με το κουμπί· σε φαρδιά οθόνη είναι μόνιμα αριστερά.",
+  "Landscape and tablet", "The layout adapts and nothing hides behind the notch or the rounded corners. On an upright tablet the menu opens with the button; on a wide screen it stays on the left.", N),
+ ("M", ALL, "v1", Me, PH,
+  "Προσθέστε το ePulse στην αρχική οθόνη του κινητού: σε iPhone από το κουμπί κοινοποίησης, σε Android από το μενού του Chrome. Αγγίξτε το νέο εικονίδιο.",
+  "Στην αρχική οθόνη εμφανίζεται το εικονίδιο του ePulse με το όνομα «ePulse». Το εικονίδιο ανοίγει το ePulse χωρίς να γράψετε τη διεύθυνση.",
+  "Home-screen icon", "The ePulse icon appears on the home screen under the name ePulse. It opens ePulse without typing the address.", N),
 ]

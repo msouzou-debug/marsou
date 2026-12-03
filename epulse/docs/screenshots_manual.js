@@ -21,6 +21,20 @@ const out = path.join(__dirname, 'shots_manual');
     }
   }
   await p.click('.foot button:has-text("Ελληνικά")'); await p.waitForTimeout(300);
+  // phone screens (section 12): one analysis screen, the menu, the filters
+  const { devices } = require('playwright');
+  for (const lang of ['el', 'en']) {
+    const pc = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const m = await pc.newPage();
+    const ms = async (name) => { if (!only || only.includes(name)) await m.screenshot({ path: path.join(out, lang, name + '.png') }); };
+    await m.goto(base + '/'); await m.waitForTimeout(600);
+    if (lang === 'en') { await m.click('button:has-text("English")'); await m.waitForTimeout(300); }
+    await m.click('.form button >> nth=0'); await m.waitForTimeout(1200);
+    await m.goto(base + '/#/a'); await m.waitForTimeout(1300); await ms('m_a');
+    await m.tap('.menu-btn'); await m.waitForTimeout(500); await ms('m_menu');
+    await m.tap('.scrim', { position: { x: 370, y: 400 } }); await m.waitForTimeout(400);
+    await m.tap('.fbtn'); await m.waitForTimeout(400); await ms('m_filters');
+    await pc.close();
+  }
   // the logo as PNG for the cover
   const lp = await ctx.newPage(); await lp.setViewportSize({ width: 700, height: 240 });
   await lp.setContent('<body style="margin:0;background:#fff;display:grid;place-items:center;height:240px"><img src="' + base + '/logo/epulse_logo.svg" style="height:150px"></body>');

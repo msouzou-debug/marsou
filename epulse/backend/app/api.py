@@ -20,7 +20,7 @@ from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target,
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
@@ -462,9 +462,9 @@ def audit_log(action: str = "", limit: int = 200, user: User = Depends(require("
 # ---------------- manuals and the acceptance-test workbook ----------------
 DOCS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "docs")
 DOCS = [  # file, Greek title, English title. Built by docs/build_manual.py and docs/build_uat.py.
-    ("ePulse_Manual_v1.0.pdf", "Οδηγός χρήστη και διαχειριστή (PDF)", "User and administrator guide (PDF)"),
-    ("ePulse_Manual_v1.0.docx", "Οδηγός χρήστη και διαχειριστή (Word)", "User and administrator guide (Word)"),
-    ("ePulse_UAT_v1.0.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)"),
+    ("ePulse_Manual_v1.1.pdf", "Οδηγός χρήστη και διαχειριστή (PDF)", "User and administrator guide (PDF)"),
+    ("ePulse_Manual_v1.1.docx", "Οδηγός χρήστη και διαχειριστή (Word)", "User and administrator guide (Word)"),
+    ("ePulse_UAT_v1.1.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)"),
 ]
 
 

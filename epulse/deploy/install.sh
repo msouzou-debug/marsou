@@ -84,7 +84,7 @@ systemctl restart epulse
 
 echo "8/8 Health check"
 PORT="$(grep -oP '^EPULSE_PORT=\K[0-9]+' "$ENVF" || echo 5113)"
-for i in 1 2 3 4 5 6; do sleep 2; curl --noproxy '*' -fsS "http://127.0.0.1:$PORT/api/health" && OK=1 && break || true; done
+for i in 1 2 3 4 5 6; do sleep 2; curl --noproxy '*' -fs "http://127.0.0.1:$PORT/api/health" && OK=1 && break || true; done
 echo
 if [ "${OK:-0}" -ne 1 ]; then echo "ePulse did not answer. Look at $LOGS/web.log, then use the restore line below."; fi
 ls -1dt "$APP/releases"/* | tail -n +6 | xargs -r rm -rf --

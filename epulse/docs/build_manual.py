@@ -1,7 +1,7 @@
 """Builds the ePulse manual (Greek part, then English part), for users and the administrator.
 
-    python docs/build_manual.py docs/brand_assets docs/shots_manual backend/app/static/docs/ePulse_Manual_v1.0.docx
-    soffice --headless --convert-to pdf --outdir backend/app/static/docs backend/app/static/docs/ePulse_Manual_v1.0.docx
+    python docs/build_manual.py docs/brand_assets docs/shots_manual backend/app/static/docs/ePulse_Manual_v1.1.docx
+    soffice --headless --convert-to pdf --outdir backend/app/static/docs backend/app/static/docs/ePulse_Manual_v1.1.docx
 
 The output folder is the one the application serves under «Εγχειρίδια». The rights table is read from
 backend/app/catalog.py, the table the application enforces. Screenshots come from docs/screenshots_manual.js.
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app import catalog  # noqa: E402
 
-VERSION, DATE = "1.0", "03/12/2026"
+VERSION, DATE = "1.1", "03/12/2026"
 
 doc = Document()
 apply_brand(doc, base_size=10)
@@ -134,6 +134,22 @@ def SHOT(name, caption, width=16.0):
     run(p, caption, size=8, color=TEXT, italic=True)
 
 
+def SHOT_ROW(names, caption, width=5.3):
+    """Several narrow pictures side by side (the phone screens), with one caption."""
+    p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for i, name in enumerate(names):
+        path = os.path.join(SHOTS, CUR["code"][:2], name)
+        if not os.path.exists(path):
+            raise SystemExit(f"missing screenshot {name}: run docs/screenshots_manual.js first")
+        if i:
+            p.add_run("  ")
+        p.add_run().add_picture(path, width=Cm(width))
+    for dp in p._p.iter(qn("wp:docPr")):
+        dp.set("descr", caption)
+    c = doc.add_paragraph(); c.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run(c, caption, size=8, color=TEXT, italic=True)
+
+
 def T(headers, rows, widths, size=9, center_from=99):
     t = doc.add_table(rows=1, cols=len(headers))
     t.style, t.alignment, t.autofit = "Table Grid", WD_TABLE_ALIGNMENT.CENTER, False
@@ -209,6 +225,7 @@ def greek():
            "Γράψτε το όνομα χρήστη και τον προσωρινό κωδικό.",
            "Ορίστε δικό σας κωδικό, με 8 χαρακτήρες ή περισσότερους. Μέχρι να το κάνετε δεν ανοίγει καμία οθόνη.",
            "Για αγγλικά πατήστε «English» κάτω αριστερά. Η επιλογή μένει και στην επόμενη είσοδο."])
+    P("Το μάτι δίπλα στον κωδικό τον εμφανίζει, για να ελέγξετε τι γράψατε. Με δεύτερο πάτημα τον κρύβει ξανά. Το ePulse ανοίγει και από κινητό: δείτε την ενότητα 12.")
     SHOT("login.png", "Εικόνα 1. Η οθόνη εισόδου", 13.5)
     P("Μετά από πέντε λάθος κωδικούς ο λογαριασμός κλειδώνει για 15 λεπτά. Αν ξεχάσετε τον κωδικό, ο διαχειριστής σάς δίνει νέο προσωρινό. Η σύνδεση λήγει μετά από οκτώ ώρες.")
 
@@ -292,7 +309,9 @@ def greek():
         ["Έσοδα από μη δικαιούχους", "Χρειάζεται μηνιαίο αρχείο από τις Οικονομικές Υπηρεσίες."],
         ["Αποστολή αναφοράς με email σε τακτή ημέρα", "Δεν έχει κατασκευαστεί. Η αναφορά κατεβαίνει από την οθόνη."],
         ["Ελάχιστο όριο για μικρούς αριθμούς", "Δεν έχει κατασκευαστεί. Περιμένει απόφαση."],
-        ["Όγκος αναζητήσεων και ανταγωνιστές", "Δεν γίνεται χωρίς εργαλείο επί πληρωμή. Τίποτα δεν εκτιμάται."]], [6.5, 10.0], size=8)
+        ["Όγκος αναζητήσεων και ανταγωνιστές", "Δεν γίνεται χωρίς εργαλείο επί πληρωμή. Τίποτα δεν εκτιμάται."],
+        ["Έλεγχος σε πραγματικά κινητά", "Η εμφάνιση στο κινητό ελέγχθηκε σε προσομοίωση iPhone και Android. Ο έλεγχος σε πραγματικές συσκευές γίνεται με τα σενάρια της ενότητας «Χρήση από κινητό» του UAT."],
+        ["Κρυπτογραφημένη διεύθυνση (HTTPS)", "Περιμένει πιστοποιητικό και όνομα από το Τμήμα Πληροφορικής. Ως τότε ο browser γράφει «Μη ασφαλής»."]], [6.5, 10.0], size=8)
 
     H1("11. Όταν κάτι δεν δουλεύει")
     T(["Τι βλέπετε", "Τι κάνετε"], [
@@ -302,7 +321,30 @@ def greek():
         ["Η λήψη γράφει «σφάλμα»", "Το μήνυμα στο «Ιστορικό λήψεων» λέει τι απάντησε η πηγή. Συνήθως λείπει πρόσβαση ή ο proxy. Ενημερώστε τον διαχειριστή."],
         ["Το CSV απορρίπτεται", "Το μήνυμα ονομάζει τη στήλη που λείπει ή που μοιάζει προσωπική. Διορθώστε το αρχείο και ανεβάστε το ξανά."],
         ["Ο αριθμός διαφέρει από το GA4", "Ελέγξτε ότι η περίοδος και τα φίλτρα είναι ίδια. Τα στοιχεία των τελευταίων δύο ημερών αλλάζουν ακόμη στο Google."],
-        ["Η διεύθυνση δεν ανοίγει καθόλου", "Το ePulse ανοίγει μόνο από το δίκτυο του ΟΚΥπΥ ή με VPN."]], [6.0, 10.5], size=8)
+        ["Η διεύθυνση δεν ανοίγει καθόλου", "Το ePulse ανοίγει μόνο από το δίκτυο του ΟΚΥπΥ ή με VPN."],
+        ["Στο κινητό η διεύθυνση δεν ανοίγει", "Συνδέστε το κινητό στο Wi-Fi του ΟΚΥπΥ ή ανοίξτε το VPN. Με δεδομένα κινητής χωρίς VPN δεν ανοίγει."],
+        ["Στο κινητό φαίνεται η παλιά εμφάνιση", "Κλείστε την καρτέλα του browser και ανοίξτε ξανά τη διεύθυνση."]], [6.0, 10.5], size=8)
+
+    H1("12. Το ePulse στο κινητό")
+    P("Το ePulse ανοίγει και από κινητό ή tablet, iPhone και Android, με την ίδια διεύθυνση και τον ίδιο κωδικό. Το κινητό πρέπει να είναι στο Wi-Fi του ΟΚΥπΥ ή να έχει ανοιχτό το VPN. Με δεδομένα κινητής χωρίς VPN η διεύθυνση δεν ανοίγει.")
+    SHOT_ROW(["m_a.png", "m_menu.png", "m_filters.png"], "Εικόνα 8. Στο κινητό: μια οθόνη ανάλυσης, το μενού και τα φίλτρα")
+    P("Οι οθόνες και οι αριθμοί είναι οι ίδιοι με του υπολογιστή. Αλλάζει μόνο ο τρόπος που φτάνετε σε αυτά:")
+    T(["Στον υπολογιστή", "Στο κινητό"], [
+        ["Το μενού είναι μόνιμα αριστερά", "Αγγίξτε το κουμπί με τις τρεις γραμμές πάνω αριστερά. Το μενού ανοίγει από τα αριστερά και κλείνει μόλις διαλέξετε οθόνη."],
+        ["Όνομα, γλώσσα και «Έξοδος» κάτω αριστερά", "Βρίσκονται στο κάτω μέρος του μενού."],
+        ["Περίοδος και φίλτρα σε μία γραμμή", "Η περίοδος φαίνεται πάντα. Τα υπόλοιπα ανοίγουν με το κουμπί «Φίλτρα», που γράφει πόσα είναι ενεργά, π.χ. «Φίλτρα (2)»."],
+        ["Περνάτε το ποντίκι πάνω από το γράφημα", "Αγγίξτε το γράφημα στο σημείο που θέλετε. Εμφανίζονται η ημερομηνία και η τιμή."],
+        ["Οι φαρδιοί πίνακες χωρούν στην οθόνη", "Σύρετε τον πίνακα δεξιά και αριστερά με το δάχτυλο. Η υπόλοιπη σελίδα μένει στη θέση της."],
+        ["Πλήρες μήνυμα DEMO", "Πιο σύντομο: «Δοκιμαστικά δεδομένα, όχι πραγματικές μετρήσεις». Εμφανίζεται σε κάθε οθόνη."]], [6.5, 10.0], size=8)
+    H2("Εικονίδιο στην αρχική οθόνη")
+    P("Για να ανοίγετε το ePulse χωρίς να γράφετε τη διεύθυνση, προσθέστε το στην αρχική οθόνη του κινητού.")
+    BL(["iPhone (Safari): αγγίξτε το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
+        "Android (Chrome): αγγίξτε το μενού με τις τρεις τελείες και μετά «Προσθήκη στην αρχική οθόνη»."])
+    H2("Τι να έχετε υπόψη")
+    BL(["Η «Διαχείριση» και οι «Πηγές δεδομένων» δουλεύουν στο κινητό, αλλά έχουν πολλά πεδία και είναι πιο άνετες στον υπολογιστή.",
+        "Στον πίνακα «Πότε έρχονται» της οθόνης «Κοινό» τα χρώματα φαίνονται και στο κινητό. Ο ακριβής αριθμός κάθε ώρας φαίνεται μόνο με ποντίκι.",
+        "Τα αρχεία Excel και PDF κατεβαίνουν στο κινητό. Αν περιέχουν δοκιμαστικά δεδομένα, γράφουν DEMO όπως και στον υπολογιστή.",
+        "Μην αφήνετε το κινητό ξεκλείδωτο με ανοιχτό το ePulse. Όταν τελειώσετε, πατήστε «Έξοδος» από το μενού."])
 
     H1("Παράρτημα Α. Δικαιώματα ανά ρόλο")
     P("Ο πίνακας διαβάζεται από τον ίδιο κατάλογο που εφαρμόζει η εφαρμογή.")
@@ -333,6 +375,7 @@ def english():
            "Type your user name and the temporary password.",
            "Set your own password, 8 characters or more. No screen opens until you do.",
            "For Greek press “Ελληνικά” at the bottom left. The choice is kept for your next sign-in."])
+    P("The eye next to the password shows it, so you can check what you typed. Press it again to hide it. ePulse also opens on a phone: see section 12.")
     SHOT("login.png", "Figure 1. The sign-in screen", 13.5)
     P("After five wrong passwords the account locks for 15 minutes. If you forget your password, the administrator gives you a new temporary one. A session ends after eight hours.")
 
@@ -416,7 +459,9 @@ def english():
         ["Revenue from non-beneficiaries", "Needs a monthly file from Finance."],
         ["Sending a report by e-mail on a set day", "Not built. The report is downloaded from the screen."],
         ["Minimum threshold for small numbers", "Not built. Waiting for a decision."],
-        ["Search volume and competitors", "Not possible without a paid tool. Nothing is estimated."]], [6.5, 10.0], size=8)
+        ["Search volume and competitors", "Not possible without a paid tool. Nothing is estimated."],
+        ["Testing on real phones", "The phone layout was checked in a simulated iPhone and Android browser. Testing on real devices is done with the UAT module “Use on a phone”."],
+        ["Encrypted address (HTTPS)", "Waiting for a certificate and a name from the IT Department. Until then the browser says “Not secure”."]], [6.5, 10.0], size=8)
 
     H1("11. When something doesn't work")
     T(["What you see", "What to do"], [
@@ -426,7 +471,30 @@ def english():
         ["A run says “error”", "The message under “Run history” says what the source answered. Usually access or the proxy is missing. Tell the administrator."],
         ["The CSV is refused", "The message names the column that is missing or looks personal. Fix the file and upload it again."],
         ["A number differs from GA4", "Check that the period and filters are the same. Figures for the last two days still change at Google."],
-        ["The address does not open at all", "ePulse opens only from the SHSO network or over VPN."]], [6.0, 10.5], size=8)
+        ["The address does not open at all", "ePulse opens only from the SHSO network or over VPN."],
+        ["The address does not open on the phone", "Connect the phone to SHSO Wi-Fi or turn on the VPN. It does not open on mobile data without VPN."],
+        ["The phone shows the old layout", "Close the browser tab and open the address again."]], [6.0, 10.5], size=8)
+
+    H1("12. ePulse on your phone")
+    P("ePulse also opens on a phone or tablet, iPhone and Android, with the same address and the same password. The phone must be on SHSO Wi-Fi or have the VPN on. On mobile data without VPN the address does not open.")
+    SHOT_ROW(["m_a.png", "m_menu.png", "m_filters.png"], "Figure 8. On a phone: an analysis screen, the menu and the filters")
+    P("The screens and the numbers are the same as on a computer. Only the way you reach them changes:")
+    T(["On a computer", "On a phone"], [
+        ["The menu stays on the left", "Tap the button with three lines at the top left. The menu slides in from the left and closes once you choose a screen."],
+        ["Name, language and “Sign out” at the bottom left", "They are at the bottom of the menu."],
+        ["Period and filters on one bar", "The period is always visible. The rest open with the “Filters” button, which says how many are on, e.g. “Filters (2)”."],
+        ["You move the mouse over a chart", "Tap the chart where you want. The date and the value appear."],
+        ["Wide tables fit the screen", "Drag the table left and right with your finger. The rest of the page stays put."],
+        ["Full DEMO message", "Shorter: “Demo data, not real measurements”. It shows on every screen."]], [6.5, 10.0], size=8)
+    H2("Icon on the home screen")
+    P("To open ePulse without typing the address, add it to the phone's home screen.")
+    BL(["iPhone (Safari): tap the Share button, then “Add to Home Screen”.",
+        "Android (Chrome): tap the three-dot menu, then “Add to Home screen”."])
+    H2("Worth knowing")
+    BL(["“Administration” and “Data sources” work on a phone, but they have many fields and are easier on a computer.",
+        "In the “When they come” grid on the “Audience” screen the colours show on a phone too. The exact number for each hour shows only with a mouse.",
+        "Excel and PDF files download to the phone. If they hold demo data they read DEMO, as on a computer.",
+        "Do not leave the phone unlocked with ePulse open. When you finish, tap “Sign out” in the menu."])
 
     H1("Annex A. Rights by role")
     P("The table is read from the same catalogue the application enforces.")
