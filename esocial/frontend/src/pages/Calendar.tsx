@@ -54,9 +54,9 @@ export function Calendar() {
 
   return <div className="stack">
     <div className="row">
-      <button className="btn" onClick={() => shift(-1)} aria-label={view === "week" ? L("Προηγούμενη εβδομάδα", "Previous week") : L("Προηγούμενος μήνας", "Previous month")}>‹</button>
+      <button className="btn icon" onClick={() => shift(-1)} aria-label={view === "week" ? L("Προηγούμενη εβδομάδα", "Previous week") : L("Προηγούμενος μήνας", "Previous month")}>‹</button>
       <h2 style={{ minWidth: 190, textAlign: "center" }} aria-live="polite">{heading}</h2>
-      <button className="btn" onClick={() => shift(1)} aria-label={view === "week" ? L("Επόμενη εβδομάδα", "Next week") : L("Επόμενος μήνας", "Next month")}>›</button>
+      <button className="btn icon" onClick={() => shift(1)} aria-label={view === "week" ? L("Επόμενη εβδομάδα", "Next week") : L("Επόμενος μήνας", "Next month")}>›</button>
       <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setMonth(d); }}>{L("Σήμερα", "Today")}</button>
       <div className="seg" role="group" aria-label={L("Προβολή", "View")}>
         {([["month", L("Μήνας", "Month")], ["week", L("Εβδομάδα", "Week")], ["list", L("Λίστα", "List")]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>

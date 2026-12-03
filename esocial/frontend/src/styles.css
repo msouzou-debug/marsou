@@ -208,3 +208,12 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
 .adm-body table.t{font-size:.94em}
 .adm-body table.t th,.adm-body table.t td{padding-left:8px;padding-right:8px}
 @media (max-width:1200px){.adm{grid-template-columns:minmax(0,1fr);gap:12px}.adm-nav{display:none}.adm-pick{display:block}.adm-title{display:none}}
+
+/* phones: every tap target at least 44 px, and password boxes at 16 px so iPhones do not zoom in */
+@media (max-width:760px){
+  .cal-nav .btn,.btn.icon{min-width:44px;justify-content:center}
+  .link{display:inline-block;padding:10px 0;min-height:40px}
+  input[type=password]{font-size:16px}
+  .savebar{bottom:calc(56px + env(safe-area-inset-bottom));z-index:5}
+}
+.adm-body:has(.setg){overflow:visible}
