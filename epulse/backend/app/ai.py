@@ -72,10 +72,11 @@ def narrate(db, payload: dict, lang: str) -> dict:
     brief = {s: [{"title": i["title"][lang], "basis": i["basis"], "priority": i["priority"],
                   "evidence": [{"what": e["label"][lang], "value": e["value"], "unit": e["unit"]} for e in i["evidence"]]} for i in items]
              for s, items in payload["sections"].items()}
+    shape = {"summary": "executive summary, 120 to 180 words", "implications": {k: "2 or 3 sentences" for k in REPORT_KEYS}}
     ask = (f"Language: {'Greek' if lang == 'el' else 'English'}. Period: {payload['period']['start']} to {payload['period']['end']}.\n"
            f"{'These figures are DEMO DATA, not real measurements: say so in the first sentence.' if payload['demo'] else ''}\n"
            f"Findings with evidence:\n{json.dumps(brief, ensure_ascii=False)}\n\n"
-           f"Return JSON: {{\"summary\": \"executive summary, 120 to 180 words\", \"implications\": {{{', '.join(chr(34) + k + chr(34) + ': \"2 or 3 sentences\"' for k in REPORT_KEYS)}}}}}")
+           f"Return JSON: {json.dumps(shape, ensure_ascii=False)}")
     try:
         raw = _call(db, SYSTEM, ask)
         data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
