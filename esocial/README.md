@@ -163,6 +163,11 @@ web processes and the worker within 30 seconds. Secrets are encrypted with a key
 returned to the browser and never written to the audit log. Changing `SECRET_KEY` makes saved secrets unreadable; the
 screen then asks for them again. Test buttons: a message to yourself, one question to the assistant.
 
+**Installed on the server on 02/12/2026** (install script, upgrade path and `deploy/publish-http.sh` all ran on the real
+server). For the testing period eSocial answers at `http://10.227.56.22:8083` over plain HTTP (owner's choice, as
+eFinance on 8081); checked from two PCs on 03/12/2026. A PC running the Cloudflare client may block the address until
+the client is paused or the address is allowed. Move to the TLS name once IT answers question 1.
+
 **Open points on that server**
 
 1. **Name and certificate** for port 8446. Users type a password, so the site should run on TLS.
