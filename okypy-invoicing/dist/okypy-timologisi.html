@@ -233,7 +233,7 @@ details pre{white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto;b
       <li><b>Υπηρεσίες:</b> ανεβάζετε το PDF της One Point. Τράπεζα Αίματος → «ΙΑΤΡΙΚΕΣ ΥΠΗΡΕΣΙΕΣ (για Τράπεζα Αίματος)» με αρχικά ΤΑ. Κέντρο Αίματος → «ΥΠΟΥΡΓΕΙΟ ΥΓΕΙΑΣ (για Κέντρο Αίματος)» με αρχικά INV.</li>
       <li><b>ΟΑΥ:</b> ΤΑΕΠ από το αρχείο «OKYPY ALL and A&amp;E» (ποσό = G6, κατανομή στα νοσηλευτήρια με βάση τις απαιτήσεις, τα λεπτά στρογγυλοποίησης πάνε στο μεγαλύτερο). ΥΓΟΣ και ΥΑ με ένα κλικ για τον μήνα. Αριθμός και ημερομηνία (τέλος μήνα) συμπληρώνονται αυτόματα.</li>
       <li><b>ΥΔΕΙΑ:</b> στην καρτέλα «Μηνιαία» γράφετε ποσότητα και ποσό από την επιστολή. Η τιμή μονάδας βγαίνει ποσό / ποσότητα. Αριθμός ΥΔΕΙΑ mm-yyyy και περίοδος από τον μήνα.</li>
-      <li><b>Ελεύθερο τιμολόγιο:</b> στην καρτέλα «Υπηρεσίες». Διαλέγετε αρχικά (π.χ. INV), τίτλο, πελάτη από τη λίστα ή γράφετε επωνυμία, και περιγραφή, ποσότητα και τιμή ανά γραμμή.</li>
+      <li><b>Ελεύθερο τιμολόγιο:</b> στην καρτέλα «Υπηρεσίες». Διαλέγετε αρχικά (π.χ. INV), τίτλο, πελάτη από τη λίστα ή γράφετε επωνυμία. Επιλέγετε ποιες στήλες θα έχει (περίοδος, ποσότητα, τιμή μονάδας) και αλλάζετε τις επικεφαλίδες. Το ποσό γεμίζει από ποσότητα × τιμή και αλλάζει πάντα με το χέρι.</li>
       <li><b>Μητρώο και SAP:</b> επιλέγετε τα τιμολόγια του μήνα και κατεβάζετε το Excel για ανέβασμα στο SAP. Το Excel έχει καρτέλα «Έλεγχος» με ζωντανούς τύπους που συμφωνούν το SAP με τα τιμολόγια.</li>
     </ol>
     <h3>Κανόνες που εφαρμόζει το εργαλείο</h3>
@@ -937,6 +937,14 @@ const getCust = id => SETTINGS.customers.find(c => c.id === id);
 const custLabel = c => c ? (c.name + (c.sub ? ' ' + c.sub : '')) : '';
 const custFileLabel = c => c ? (c.name + (c.sub ? '-' + c.sub.replace(/^\(|\)$/g, '').replace(/^για\s+/i, '') : '')) : '';
 const typeOf = t => SETTINGS.types[t];
+/* Ελεύθερο τιμολόγιο: ο χρήστης διαλέγει στήλες και επικεφαλίδες */
+const FREE_COLS = [
+  ['period', 'Περίοδος', 'ΠΕΡΙΟΔΟΣ ΧΡΕΩΣΗΣ'],
+  ['qty', 'Ποσότητα', 'ΠΟΣΟΤΗΤΑ'],
+  ['price', 'Τιμή μονάδας', 'ΤΙΜΗ ΜΟΝΑΔΑΣ']
+];
+const freeCols = d => Object.assign({ period: false, qty: true, price: true }, d.cols || {});
+const freeHeads = d => Object.assign({ desc: 'ΠΕΡΙΓΡΑΦΗ', period: 'ΠΕΡΙΟΔΟΣ ΧΡΕΩΣΗΣ', qty: 'ΠΟΣΟΤΗΤΑ', price: 'ΤΙΜΗ ΜΟΝΑΔΑΣ', amount: 'ΠΟΣΟ €' }, d.heads || {});
 const typeOfD = d => (d.type === 'FREE'
   ? Object.assign({}, typeOf('FREE'), { prefix: d.prefix || typeOf('FREE').prefix, title: d.title || typeOf('FREE').title })
   : typeOf(d.type));
@@ -959,6 +967,7 @@ const groupOf = type => ['TA', 'INV', 'FREE'].includes(type) ? 'SRV' : ['TAEP', 
 const isIssued = d => REGISTER.some(r => r.id === d.id);
 
 function lineAmount(l, type) {
+  if (type === 'FREE' && l.amount != null && l.amount !== '') return round2(Number(l.amount) || 0);
   if (type === 'TPA' || type === 'FREE') {
     const q = Number(l.qty) || 0, p = Number(l.price) || 0;
     return round2(q * p);
@@ -1663,7 +1672,16 @@ function openEditor(d) {
   $('#ed-fields').innerHTML = `
     ${srv ? `<label>Αφορά<select id="ed-type" ${dis}><option value="TA" ${d.type === 'TA' ? 'selected' : ''}>Τράπεζα Αίματος (ΤΑ)</option><option value="INV" ${d.type === 'INV' ? 'selected' : ''}>Κέντρο Αίματος (INV)</option></select></label>` : ''}
     ${d.type === 'FREE' ? `<label>Αρχικά αριθμού<input id="ed-prefix" value="${esc(d.prefix || T.prefix)}" ${dis}></label>
-    <label style="grid-column:span 2">Τίτλος τιμολογίου<input id="ed-ttl" value="${esc(d.title || T.title)}" ${dis}></label>` : ''}
+    <label style="grid-column:span 2">Τίτλος τιμολογίου<input id="ed-ttl" value="${esc(d.title || T.title)}" ${dis}></label>
+    <div style="grid-column:1/-1;border:1px solid var(--grey);border-radius:4px;padding:8px 10px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">Στήλες τιμολογίου (επιλέξτε και αλλάξτε την επικεφαλίδα αν θέλετε)</div>
+      <div class="mapgrid" style="margin:0">
+        <label>Περιγραφή (πάντα)<input data-head="desc" value="${esc(freeHeads(d).desc)}" ${dis}></label>
+        ${FREE_COLS.map(([k, lbl]) => `<label><span><input type="checkbox" data-col="${k}" ${freeCols(d)[k] ? 'checked' : ''} ${dis}> ${lbl}</span><input data-head="${k}" value="${esc(freeHeads(d)[k])}" ${dis}></label>`).join('')}
+        <label>Ποσό (πάντα)<input data-head="amount" value="${esc(freeHeads(d).amount)}" ${dis}></label>
+      </div>
+      <div class="hint" style="margin:6px 0 0;font-size:12px">Με ποσότητα και τιμή, το ποσό υπολογίζεται αυτόματα. Μπορείτε πάντα να το αλλάξετε με το χέρι.</div>
+    </div>` : ''}
     <label>Πελάτης<select id="ed-cust" ${dis}>${custOptions(d.type, d.customerId)}</select></label>
     ${d.customerId === '__free' ? `<label>Επωνυμία πελάτη<input id="ed-fname" value="${esc(d.freeName || '')}" ${dis}></label>
     <label>Δεύτερη γραμμή (προαιρετικά)<input id="ed-fsub" value="${esc(d.freeSub || '')}" ${dis}></label>
@@ -1687,6 +1705,12 @@ function openEditor(d) {
     $('#ed-cust').onchange = e => { d.customerId = e.target.value; delete d.adminOverride; openEditor(d); };
     $('#ed-prefix').oninput = e => { d.prefix = e.target.value.trim(); updateEdTotal(); };
     $('#ed-ttl').oninput = e => { d.title = e.target.value; };
+    $$('#ed-fields [data-col]').forEach(cb => cb.onchange = () => {
+      d.cols = Object.assign(freeCols(d), { [cb.dataset.col]: cb.checked });
+      if (cb.dataset.col === 'period' && cb.checked) d.lines.forEach(l => { if (!l.period) l.period = periodText((d.date || todayISO()).slice(0, 7)); });
+      renderLines();
+    });
+    $$('#ed-fields [data-head]').forEach(inp => inp.oninput = () => { d.heads = Object.assign(freeHeads(d), { [inp.dataset.head]: inp.value }); renderLines(); });
     if ($('#ed-fname')) {
       $('#ed-fname').oninput = e => { d.freeName = e.target.value; updateEdTotal(); };
       $('#ed-fsub').oninput = e => { d.freeSub = e.target.value; };
@@ -1721,7 +1745,17 @@ const LINE_COLS = {
   FREE: [['desc', 'Περιγραφή', 'text'], ['qty', 'Ποσότητα', 'num'], ['price', 'Τιμή μονάδας', 'num'], ['_amt', 'Ποσό €', 'calc']]
 };
 function renderLines() {
-  const d = ED, cols = LINE_COLS[d.type], dis = isIssued(d) ? 'disabled' : '';
+  const d = ED, dis = isIssued(d) ? 'disabled' : '';
+  let cols = LINE_COLS[d.type];
+  if (d.type === 'FREE') {
+    const c = freeCols(d), h = freeHeads(d);
+    cols = [['desc', h.desc, 'text']];
+    if (c.period) cols.push(['period', h.period, 'text']);
+    if (c.qty) cols.push(['qty', h.qty, 'num']);
+    if (c.price) cols.push(['price', h.price, 'num']);
+    cols.push(['amount', h.amount, 'num']);
+    d.lines.forEach(l => { if (l.amount == null || l.amount === '') l.amount = round2((Number(l.qty) || 0) * (Number(l.price) || 0)); });
+  }
   const cell = (l, i, [k, , t]) => {
     if (t === 'calc') return `<td class="num" data-calc="${i}">${fmtEUR(lineAmount(l, d.type))}</td>`;
     if (t === 'calcp') return `<td class="num" data-calcp="${i}">${fmtEUR(Number(l.qty) ? (Number(l.amount) || 0) / Number(l.qty) : 0)}</td>`;
@@ -1740,13 +1774,18 @@ function renderLines() {
   $$('#ed-lines input').forEach(inp => inp.oninput = () => {
     const l = d.lines[+inp.dataset.i];
     l[inp.dataset.k] = inp.dataset.num ? (parseNum(inp.value) ?? 0) : inp.value;
+    // ελεύθερο τιμολόγιο: ποσότητα × τιμή γεμίζει το ποσό, που μένει επεξεργάσιμο
+    if (d.type === 'FREE' && (inp.dataset.k === 'qty' || inp.dataset.k === 'price') && freeCols(d).qty && freeCols(d).price) {
+      l.amount = round2((Number(l.qty) || 0) * (Number(l.price) || 0));
+      const a = $(`#ed-lines input[data-i="${inp.dataset.i}"][data-k="amount"]`); if (a) a.value = fmtEUR(l.amount);
+    }
     const c = $(`#ed-lines [data-calc="${inp.dataset.i}"]`); if (c) c.textContent = fmtEUR(lineAmount(l, d.type));
     const cp = $(`#ed-lines [data-calcp="${inp.dataset.i}"]`); if (cp) cp.textContent = fmtEUR(Number(l.qty) ? (Number(l.amount) || 0) / Number(l.qty) : 0);
     updateEdTotal();
   });
   $$('#ed-lines [data-del]').forEach(b => b.onclick = () => { d.lines.splice(+b.dataset.del, 1); renderLines(); });
   const add = $('#ed-add'); if (add) add.onclick = () => {
-    d.lines.push(d.type === 'TPA' ? { desc: '', date: d.date, qty: 1, price: 0 } : d.type === 'FREE' ? { desc: '', qty: 1, price: 0 } : d.type === 'YDEIA' ? { desc: typeOf('YDEIA').desc, qty: 0, amount: 0 } : d.type === 'FA' ? { desc: '', doc: '', code: '', date: d.date, qty: 0, amount: 0 } : { desc: '', amount: 0 });
+    d.lines.push(d.type === 'TPA' ? { desc: '', date: d.date, qty: 1, price: 0 } : d.type === 'FREE' ? { desc: '', qty: 1, price: 0, amount: 0, period: freeCols(d).period ? periodText((d.date || todayISO()).slice(0, 7)) : '' } : d.type === 'YDEIA' ? { desc: typeOf('YDEIA').desc, qty: 0, amount: 0 } : d.type === 'FA' ? { desc: '', doc: '', code: '', date: d.date, qty: 0, amount: 0 } : { desc: '', amount: 0 });
     renderLines();
   };
   updateEdTotal();
@@ -1922,9 +1961,15 @@ function buildPdf(d) {
     body = d.lines.map(l => [l.desc, fmtDate(l.date), fmtQty(l.qty), fmtPrice(l.price), fmtEUR(lineAmount(l, d.type))]);
     colStyles = { 0: { cellWidth: 72 }, 1: Object.assign({ cellWidth: 28 }, C), 2: Object.assign({ cellWidth: 22 }, C), 3: Object.assign({ cellWidth: 28 }, R), 4: R };
   } else if (d.type === 'FREE') {
-    head = ['ΠΕΡΙΓΡΑΦΗ', 'ΠΟΣΟΤΗΤΑ', 'ΤΙΜΗ ΜΟΝΑΔΑΣ', 'ΠΟΣΟ €'];
-    body = d.lines.map(l => [l.desc, fmtQty(l.qty), fmtPrice(l.price), fmtEUR(lineAmount(l, d.type))]);
-    colStyles = { 0: { cellWidth: 100 }, 1: Object.assign({ cellWidth: 22 }, C), 2: Object.assign({ cellWidth: 28 }, R), 3: R };
+    const fc = freeCols(src), fh = freeHeads(src);
+    const spec = [['desc', fh.desc, l => l.desc || '', null]];
+    if (fc.period) spec.push(['period', fh.period, l => l.period || '', Object.assign({ cellWidth: 38 }, C)]);
+    if (fc.qty) spec.push(['qty', fh.qty, l => fmtQty(l.qty), Object.assign({ cellWidth: 22 }, C)]);
+    if (fc.price) spec.push(['price', fh.price, l => fmtPrice(l.price), Object.assign({ cellWidth: 26 }, R)]);
+    spec.push(['amount', fh.amount, l => fmtEUR(lineAmount(l, d.type)), Object.assign({ cellWidth: 30 }, R)]);
+    head = spec.map(x => x[1]);
+    body = src.lines.map(l => spec.map(x => x[2](l)));
+    colStyles = {}; spec.forEach((x, i) => { if (x[3]) colStyles[i] = x[3]; });
   } else {
     head = ['ΠΕΡΙΓΡΑΦΗ ΥΠΗΡΕΣΙΩΝ', 'ΠΟΣΟ €'];
     body = d.lines.map(l => [l.desc, fmtEUR(lineAmount(l, d.type))]);
@@ -2247,7 +2292,7 @@ function init() {
   };
   $('#SRV-free').onclick = () => {
     DRAFTS.SRV.push({ id: uid(), type: 'FREE', prefix: typeOf('FREE').prefix, title: typeOf('FREE').title, customerId: '', number: '', date: todayISO(),
-      remarks: '', lines: [{ desc: '', qty: 1, price: 0 }], sourceKey: '', sourceLabel: 'Ελεύθερο' });
+      remarks: '', cols: { period: false, qty: true, price: true }, lines: [{ desc: '', qty: 1, price: 0, amount: 0, period: '' }], sourceKey: '', sourceLabel: 'Ελεύθερο' });
     renderList('SRV'); openEditor(DRAFTS.SRV[DRAFTS.SRV.length - 1]);
   };
   $('#OAY-ya').onclick = () => {
