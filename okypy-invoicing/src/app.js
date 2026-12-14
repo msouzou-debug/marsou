@@ -152,6 +152,9 @@ const DEFAULT_SETTINGS = {
     { id: 'c13', admin: false, name: 'ΟΡΓΑΝΙΣΜΟ ΑΣΦΑΛΙΣΗΣ ΥΓΕΙΑΣ', sub: '', types: ['TAEP', 'YGOS', 'YA'], sapCode: '901786', profit: '', kw: 'ΟΡΓΑΝΙΣΜΟΣ ΑΣΦΑΛΙΣΗΣ ΥΓΕΙΑΣ, ΟΑΥ, HIO' }
   ]
 };
+/* Έκδοση εργαλείου: από το src/changelog.json (η πρώτη εγγραφή είναι η τρέχουσα) */
+const CHANGELOG = Array.isArray(window.__CHANGELOG) ? window.__CHANGELOG : [];
+const APP_VERSION = CHANGELOG.length ? CHANGELOG[0].version : '';
 const K_SET = 'okypy-inv-settings-v1', K_REG = 'okypy-inv-register-v1';
 
 function loadSettings() {
@@ -279,6 +282,7 @@ function issueDraft(d) {
   rec.adminOverride = adminApplies(d);
   rec.total = totals(rec).total;
   rec.issuedAt = new Date().toISOString();
+  rec.toolVersion = APP_VERSION;
   rec.exported = false;
   REGISTER.push(rec);
   saveRegister();
@@ -1255,7 +1259,7 @@ function buildPdf(d) {
     doc.text(`${d.number || ''}`, M, H - 9);
     doc.text(`Σελίδα ${p} από ${pages}`, W - M, H - 9, { align: 'right' });
   }
-  doc.setProperties({ title: `${d.number || T.prefix} ${custLabel(c)}`, author: 'ΟΚΥπΥ', subject: T.title });
+  doc.setProperties({ title: `${d.number || T.prefix} ${custLabel(c)}`, author: 'ΟΚΥπΥ', subject: T.title, creator: `ΟΚΥπΥ Τιμολόγηση v${APP_VERSION}` });
   return doc;
 }
 function pdfName(d) {
@@ -1402,6 +1406,7 @@ function exportSap() {
     ['4. Κωδικοί πελατών, λογαριασμοί και κέντρα κέρδους προέρχονται από τις Ρυθμίσεις του εργαλείου. Κενό κελί σημαίνει ότι δεν έχει οριστεί.'],
     ['5. Για ΤΠΑ το ποσό γραμμής είναι ROUND(ποσότητα × τιμή μονάδας, 2). Όταν το αρχείο έχει τελική τιμή με ΦΠΑ, τιμή μονάδας = τελική τιμή / ποσότητα.'],
     ['6. Αν το εργαλείο ανεβάσματος του SAP διαβάζει μόνο τιμές, ανοίξτε και αποθηκεύστε το αρχείο στο Excel πριν το ανεβάσετε.'],
+    [`Έκδοση εργαλείου: v${APP_VERSION}. Τιμολόγια και έκδοση με την οποία εκδόθηκαν: ${sel.map(r => `${r.number} (v${r.toolVersion || 'προ 1.6'})`).join(', ')}`],
     [`Δημιουργήθηκε: ${new Date().toLocaleString('el-GR')}`]
   ];
   const wsN = XLSX.utils.aoa_to_sheet(N); wsN['!cols'] = [{ wch: 150 }];
@@ -1585,6 +1590,9 @@ function init() {
 
   let last = null; try { last = localStorage.getItem('okypy-inv-tab'); } catch (e) { }
   const btn = last && $(`.tab[data-tab="${last}"]`); if (btn) btn.click();
+  $('#appVersion').textContent = APP_VERSION ? `v${APP_VERSION}` : '';
+  $('#HELP-versions').innerHTML = CHANGELOG.map(v => `<p style="margin:10px 0 2px"><b>v${esc(v.version)}</b> · ${fmtDate(v.date)}</p>
+    <ul style="margin:0">${v.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
   updateRegCount();
 }
 
