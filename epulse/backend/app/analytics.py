@@ -137,6 +137,53 @@ def has_rows(db: Session, M) -> bool:
     return bool(db.scalar(select(M.id).limit(1)))
 
 
+def month_end(d: date) -> date:
+    return (d.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def file_months(db: Session) -> list[date]:
+    """First day of every month whose figures came from a downloaded monthly file (sync.import_ga4_pages)."""
+    return sorted(db.scalars(select(PageStat.date).where(PageStat.origin == "file").distinct()))
+
+
+def coverage(db: Session, f: F) -> dict:
+    """What the period can show. A monthly file holds views, users and engagement time per page and nothing else:
+    `detail` is False when the period has no daily source, and then sessions, channels, devices and trends are not
+    measured. `events` is False when no event was received in the period."""
+    months = [m for m in file_months(db) if m <= f.end and month_end(m) >= f.start]
+
+    def has(M, *where):
+        return bool(db.scalar(select(M.id).where(M.date >= f.start, M.date <= f.end, *where).limit(1)))
+    return {"file_months": [m.isoformat() for m in months],
+            "file_partial": [m.isoformat() for m in months if m < f.start or month_end(m) > f.end],
+            "detail": has(Traffic) or has(Totals, Totals.grain == "day") or has(PageStat, PageStat.origin != "file"),
+            "events": has(EventStat)}
+
+
+# Keys that need sessions, channels or devices (not in a monthly file), and keys that need events.
+NEED_DETAIL = {"sessions", "engaged_sessions", "engagement_rate", "entrances", "exits", "exit_rate", "views_per_session", "interaction_rate",
+               "conversion_rate", "new_users", "returning_users", "new", "returning", "abroad_sessions", "english_sessions", "abroad_share",
+               "english_share", "overall_rate", "site_engagement_rate", "effectiveness", "paid_engagement", "enquiry_rate", "organic_share",
+               "social", "referral", "social_share", "flag_low_interaction", "flag_low_visibility"}
+NEED_EVENTS = {"appointment_interactions", "appointment_requests", "contact_interactions", "key_events", "conversion_rate", "contact_clicks",
+               "appointment_clicks", "requests", "interactions", "interaction_rate", "paid_enquiries", "enquiry_rate", "overall_rate"}
+
+
+def blank(node, keys: set):
+    """Sets every figure named in `keys` to None, wherever it sits in a module's answer (rows, cards, totals)."""
+    if isinstance(node, list):
+        for x in node:
+            blank(x, keys)
+    elif isinstance(node, dict):
+        if node.get("key") in keys and "value" in node:
+            node.update({k: None for k in ("value", "prev", "delta", "yoy") if k in node})
+        for k, v in node.items():
+            if k in keys and not isinstance(v, (dict, list)):
+                node[k] = None
+            else:
+                blank(v, keys)
+
+
 # ---------------------------------------------------------------- site KPIs
 SITE = ("users", "sessions", "engaged_sessions", "engagement_sec", "views")
 
@@ -153,13 +200,18 @@ def site_kpis(db: Session, f: F) -> dict:
         r["returning_users"] = None
     else:
         whole = f.whole_months
-        months = db.execute(select(func.count(), *[func.sum(getattr(Totals, m)) for m in SITE + ("new_users", "returning_users")])
-                            .where(Totals.grain == "month", Totals.date >= f.start, Totals.date <= f.end)).one()
+        cond = (Totals.grain == "month", Totals.date >= f.start, Totals.date <= f.end)
+        months = db.execute(select(func.count(), *[func.sum(getattr(Totals, m)) for m in SITE + ("new_users", "returning_users")]).where(*cond)).one()
         n_months = (f.end.year - f.start.year) * 12 + f.end.month - f.start.month + 1
         if whole and months[0] == n_months:
             r, basis = dict(zip(SITE + ("new_users", "returning_users"), months[1:])), "month"
+            if db.scalar(select(Totals.id).where(*cond, Totals.origin == "file").limit(1)):
+                # a monthly file gives views only: site users cannot be added up from pages, and it has no sessions
+                r, basis = {k: (v if k == "views" else None) for k, v in r.items()}, "file"
         else:
             r, basis = one(db, Totals, f, SITE + ("new_users", "returning_users"), where=(Totals.grain == "day",)), "day_sum"
+            if not db.scalar(select(Totals.id).where(Totals.grain == "day", Totals.date >= f.start, Totals.date <= f.end).limit(1)):
+                r = {k: None for k in r}
     r = {k: (v or 0) if v is not None else None for k, v in r.items()}
     r["engagement_rate"] = rate(r["engaged_sessions"], r["sessions"])
     r["avg_engagement"] = div(r["engagement_sec"], r["users"], 0)
@@ -182,6 +234,8 @@ def series(db: Session, f: F, M=Totals, metrics=("sessions", "users", "views"), 
         else:
             where = (Totals.grain == "day",)
     rows = {r["date"]: r for r in q(db, M, f, group=(M.date,), metrics=metrics, where=where)}
+    if not rows or (M is PageStat and not db.scalar(select(PageStat.id).where(PageStat.date >= f.start, PageStat.date <= f.end, PageStat.origin != "file").limit(1))):
+        return []  # no daily figures: an empty chart, never a line of zeros
     out, d = [], f.start
     while d <= f.end:
         r = rows.get(d, {})
@@ -238,7 +292,7 @@ def module_a(db: Session, f: F) -> dict:
             d["conversion_rate"] = rate(d["key_events"], d["sessions"], 2)
     services = q(db, PageStat, f, group=(Page.category,), metrics=("views", "users"), where=(Page.category.in_(C.SERVICE_KEYS),))
     o = f.other()
-    monthly = [{"month": r.date.isoformat(), "sessions": r.sessions, "users": r.users, "views": r.views}
+    monthly = [{"month": r.date.isoformat(), "sessions": None if r.origin == "file" else r.sessions, "users": None if r.origin == "file" else r.users, "views": r.views}
                for r in db.scalars(select(Totals).where(Totals.grain == "month").order_by(Totals.date.desc()).limit(13))][::-1]
     targets = {t.kpi: t.value for t in db.scalars(select(Target))}
     return {
@@ -366,6 +420,8 @@ STAGES = [("search", ["doctor_search", "hospital_search", "hc_search"]), ("inten
 
 
 def module_d(db: Session, f: F) -> dict:
+    if not coverage(db, f)["events"]:
+        return {"missing": ["events"], "demo": False}
     ev, o = event_counts(db, f), f.other()
     evp = event_counts(db, o) if o else {}
     complete_measured = bool(db.scalar(select(EventStat.id).where(EventStat.event == "booking_complete").limit(1)))
@@ -564,6 +620,9 @@ def module_h(db: Session, f: F) -> dict:
     cur = q(db, PageStat, f, metrics=pm, where=paid, need_page=True)[0]
     prev = q(db, PageStat, o, metrics=pm, where=paid, need_page=True)[0] if o else None
     enq, enqp = event_counts(db, f, ["paid_enquiry"]).get("paid_enquiry", 0), (event_counts(db, o, ["paid_enquiry"]).get("paid_enquiry", 0) if o else None)
+    if not db.scalar(select(Page.path).where(Page.paid.is_(True)).limit(1)):  # no page is marked as a paid service: unknown, not zero
+        cur = {k: None for k in cur}
+        prev = None
     pages = top_pages(db, f, limit=10, where=paid)
     abroad = one(db, Traffic, f, ("sessions",), where=(Traffic.district == "abroad",))["sessions"]
     en = one(db, Traffic, f, ("sessions",), where=(Traffic.lang == "en",))["sessions"]
@@ -632,6 +691,17 @@ MODULES = {"a": module_a, "b": module_b, "c": module_c, "d": module_d, "e": modu
 def run(db: Session, key: str, f: F, **kw) -> dict:
     _ui[0] = f.ui
     out = MODULES[key](db, f, **kw)
+    cov = coverage(db, f)
+    if not cov["detail"]:
+        blank(out, NEED_DETAIL)
+        for r in out.get("rows", []) if key == "c" else []:
+            r["spark"] = []
+        for k in ("landing", "exits"):  # lists ranked by a figure the file does not hold
+            if k in out:
+                out[k] = []
+    if not cov["events"]:
+        blank(out, NEED_EVENTS)
+    out["coverage"] = cov
     out["ignored"] = sorted(f.ignored)
     out["period"] = {"start": f.start.isoformat(), "end": f.end.isoformat(), "days": f.days, "compare": f.compare,
                      "prev": ({"start": f.other().start.isoformat(), "end": f.other().end.isoformat()} if f.other() else None)}

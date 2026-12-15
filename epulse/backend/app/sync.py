@@ -6,13 +6,14 @@
 import argparse
 import csv
 import io
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import delete, func, select
 
 from . import audit
 from . import catalog as C
-from . import vault
+from . import demo, vault
 from .common import today
 from .config import settings
 from .connectors import google, meta, site
@@ -142,6 +143,63 @@ def import_csv(db, table: str, content: bytes) -> tuple[int, str]:
     db.execute(delete(M).where(M.origin == "demo", *( [EventStat.event.in_({r["event"] for r in rows})] if table == "event_stats" else [])))
     db.add_all(M(origin="file", **r) for r in rows)
     return len(rows), f"{lo.isoformat()} – {hi.isoformat()}"
+
+
+def import_ga4_pages(db, content: bytes) -> tuple[int, str]:
+    """The "Pages and screens" report downloaded from Google Analytics 4 as CSV, for one whole calendar month.
+
+    The file has one total per page for the month: views, users and engagement time. It has no daily figures, sessions,
+    channels or devices, so rows are stored on the first day of the month with origin "file" and analytics.py shows
+    everything the file does not hold as not measured. English paths (/en/...) are kept as language "en" of the Greek
+    path. Loading a real month removes every demo row, so real and invented figures never share a screen."""
+    lines = content.decode("utf-8-sig").splitlines()
+    span = {}
+    for ln in lines[:30]:
+        m = re.match(r"#\s*(Start|End) date:\s*(\d{4})(\d{2})(\d{2})", ln)
+        if m:
+            span[m[1]] = date(int(m[2]), int(m[3]), int(m[4]))
+    if len(span) != 2:
+        raise ValueError("This is not the GA4 'Pages and screens' CSV: the lines '# Start date' and '# End date' are missing")
+    lo, hi = span["Start"], span["End"]
+    if lo.day != 1 or (hi + timedelta(days=1)).day != 1 or (lo.year, lo.month) != (hi.year, hi.month):
+        raise ValueError(f"The file covers {lo.isoformat()} to {hi.isoformat()}. Download one whole calendar month at a time")
+    rd = csv.reader(ln for ln in lines if ln.strip() and not ln.startswith("#"))
+    head = [h.strip().lower() for h in next(rd, [])]
+
+    def col(*words):
+        hit = [i for i, h in enumerate(head) if all(w in h for w in words)]
+        return hit[0] if hit else None
+    ci = {"path": col("page path"), "views": 1 if len(head) > 1 and head[1] == "views" else col("views"), "users": col("active users"), "eng": col("engagement time")}
+    if None in (ci["path"], ci["views"], ci["users"]) or head[ci["views"]] != "views":
+        raise ValueError("Columns needed: 'Page path and screen class', 'Views', 'Active users'. Found: " + ", ".join(head))
+    agg, skipped = {}, 0
+    for i, row in enumerate(rd, 1):
+        try:
+            raw = row[ci["path"]].strip()
+            if not raw.startswith("/"):  # "(not set)", totals lines
+                skipped += 1
+                continue
+            v, u = int(float(row[ci["views"]])), int(float(row[ci["users"]]))
+            e = float(row[ci["eng"]]) * u if ci["eng"] is not None and row[ci["eng"]] else 0.0
+        except (ValueError, IndexError):
+            raise ValueError(f"Data line {i} cannot be read")
+        a = agg.setdefault(C.normalise(raw), [0, 0, 0.0])
+        a[0], a[1], a[2] = a[0] + v, a[1] + u, a[2] + e
+    if not agg:
+        raise ValueError("The file has no page rows")
+    if db.scalar(select(PageStat.id).where(PageStat.date >= lo, PageStat.date <= hi, PageStat.origin.notin_(("demo", "file"))).limit(1)):
+        raise ValueError("This month already has figures from the Google Analytics connection. The file is not loaded on top of them")
+    demo.clear(db)
+    db.execute(delete(PageStat).where(PageStat.date >= lo, PageStat.date <= hi, PageStat.origin == "file"))
+    db.execute(delete(Totals).where(Totals.grain == "month", Totals.date == lo, Totals.origin == "file"))
+    db.flush()
+    db.add_all(PageStat(origin="file", date=lo, path=p, lang=lang, device="", channel="", views=v, users=u, engagement_sec=round(e, 1))
+               for (p, lang), (v, u, e) in agg.items())
+    if not db.scalar(select(Totals.id).where(Totals.grain == "month", Totals.date == lo)):
+        db.add(Totals(origin="file", grain="month", date=lo, views=sum(a[0] for a in agg.values())))
+    db.flush()
+    ensure_pages(db)
+    return len(agg), f"{lo.isoformat()} – {hi.isoformat()}" + (f", {skipped} lines without a page path skipped" if skipped else "")
 
 
 def origin_counts(db) -> dict:

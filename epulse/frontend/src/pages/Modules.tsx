@@ -40,7 +40,7 @@ function Dashboard() {
             { k: "engagement_rate", label: T("Αλληλεπίδραση", "Engagement"), num: true, fmt: (v) => f.pct(v) }, { k: "avg_engagement", label: T("Χρόνος", "Time"), num: true, fmt: (v) => f.secs(v) }]} />
         </Panel>
         <div className="grid">
-          <Panel title={T("Επισκέψεις ανά μήνα", "Sessions per month")} sub={T("Τελευταίοι 13 μήνες", "Last 13 months")}><Columns rows={d.monthly.map((r: any) => ({ label: f.month(r.month), value: r.sessions }))} /></Panel>
+          <Panel title={T("Επισκέψεις ανά μήνα", "Sessions per month")} sub={T("Τελευταίοι 13 μήνες", "Last 13 months")}><Columns rows={d.monthly.filter((r: any) => r.sessions !== null).map((r: any) => ({ label: f.month(r.month), value: r.sessions }))} /></Panel>
           <Panel title={T("Για σύγκριση: τι ανέφερε ο συνεργάτης", "For reference: what the agency reported")} sub={`${pick(meta.baseline.source, lang)} · ${meta.baseline.month.slice(5)}/${meta.baseline.month.slice(0, 4)}`}>
             <table><tbody>{[["views", L("views")], ["users", L("users")], ["new_users", L("new_users")], ["returning_users", L("returning_users")], ["organic_search", T("Από οργανική αναζήτηση", "From organic search")], ["ai_assistant", T("Από βοηθούς τεχνητής νοημοσύνης", "From AI assistants")],
               ["appointment_requests", L("appointment_requests")], ["doctor_contact", T("Φόρμα επικοινωνίας με ιατρό", "Doctor contact form")]].map(([k, l]) => <tr key={k}><td>{l}</td><td className="num"><b>{f.n(meta.baseline.figures[k])}</b></td></tr>)}</tbody></table>
@@ -110,7 +110,7 @@ function Services() {
 function Appointments() {
   const m = useModule("d"); const T = useT(); const f = useFmt(); const L = useLabel();
   return (
-    <Frame m={m} mkey="d">{(d) => { const top = Math.max(1, ...d.funnel.map((s: any) => s.value || 0)); return (<>
+    <Frame m={m} mkey="d">{(d) => { if (!d.funnel) return <></>; const top = Math.max(1, ...d.funnel.map((s: any) => s.value || 0)); return (<>
       <Panel title={T("Η διαδρομή ως το αίτημα", "The path to a request")} sub={T("Αίτημα δεν σημαίνει ραντεβού που έγινε. Το τελευταίο βήμα το γνωρίζει μόνο το σύστημα ραντεβού.", "A request is not a kept appointment. Only the booking system knows the last step.")}>
         <div className="funnel">{d.funnel.map((s: any) => (
           <div className="st" key={s.key}><div><b>{L(s.key)}</b></div>

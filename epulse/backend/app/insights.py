@@ -64,6 +64,9 @@ def build(db: Session, f: A.F) -> dict:
     m = {k: A.run(db, k, A.F(**base, ui="el")) for k in "abdeghi"}
     m["c"] = A.run(db, "c", A.F(**base, ui="el"))
     m["f"] = A.run(db, "f", A.F(**base, ui="el"))
+    if "funnel" not in m["d"]:  # no events in the period: the appointment rules find nothing to say
+        m["d"].update(funnel=[{"key": key, "value": None, "prev": None, "rate_from_previous": None, "measured": False} for key, _ in A.STAGES],
+                      devices=[], cards=[], pages=[], friction=[], series=[], sessions=None, overall_rate=None)
     k = {c["key"]: c for c in m["a"]["kpis"]}
     items: list[dict] = []
     add = items.append
@@ -334,7 +337,7 @@ def build(db: Session, f: A.F) -> dict:
                  "high" if i["severity"] == "high" else "medium", "now" if i["severity"] == "high" else "q"))
 
     # ------------------------------------------------ content strategy
-    rows = [r for r in m["f"]["rows"] if r["views"] >= 50]
+    rows = [r for r in m["f"]["rows"] if r["views"] >= 50 and r["effectiveness"] is not None]
     if rows:
         best, worst = max(rows, key=lambda r: r["effectiveness"]), min(rows, key=lambda r: r["effectiveness"])
         add(item("content", "best",
@@ -360,9 +363,9 @@ def build(db: Session, f: A.F) -> dict:
                  T("Ο αριθμός είναι εμφανίσεις στο Google ή αναζητήσεις στην ιστοσελίδα. Είναι πραγματική ζήτηση, όχι εικασία.", "The figure is impressions on Google or searches on the site. It is real demand, not a guess."),
                  T("Ένα άρθρο ή μια σελίδα ανά θέμα, γραμμένη απλά, με σύνδεσμο προς την υπηρεσία.", "One article or page per topic, plainly written, linking to the service."),
                  T("Κλικ από Google στα νέα κείμενα", "Clicks from Google on the new pages"), "medium", "medium", "q"))
-    soc = sum(r["social"] for r in m["f"]["rows"])
+    soc = sum(r["social"] or 0 for r in m["f"]["rows"])
     vw = sum(r["views"] for r in m["f"]["rows"])
-    if vw:
+    if vw and any(r["social"] is not None for r in m["f"]["rows"]):
         add(item("content", "social",
                  P("{p}% των προβολών περιεχομένου έρχονται από κοινωνικά δίκτυα", "{p}% of content views come from social media", p=(soc / vw * 100, 1)),
                  [E("Προβολές περιεχομένου", "Content views", vw), E("Από κοινωνικά δίκτυα", "From social media", soc)],
@@ -389,6 +392,11 @@ def summary(m, k, fun, ch) -> dict:
                           f"{'περισσότερες' if s['delta'] >= 0 else 'λιγότερες'} από την προηγούμενη.") if el else
                          (f"In this period the website received {n(s['value'], lang)} sessions, {n(abs(s['delta']), lang, 1)}% "
                           f"{'more' if s['delta'] >= 0 else 'fewer'} than the previous one."))
+        elif s["value"] is None:  # a monthly file: page views only
+            parts.append((f"Την περίοδο αυτή οι σελίδες της ιστοσελίδας είχαν {n(k['views']['value'], lang)} προβολές. Επισκέψεις, πηγές επισκεπτών και "
+                          "συσκευές δεν μετριούνται ακόμη, γιατί τα στοιχεία προέρχονται από μηνιαίο αρχείο του Google Analytics.") if el else
+                         (f"In this period the website's pages had {n(k['views']['value'], lang)} views. Sessions, traffic sources and devices are not "
+                          "measured yet, because the figures come from a monthly Google Analytics file."))
         else:
             parts.append(f"Την περίοδο αυτή η ιστοσελίδα δέχθηκε {n(s['value'], lang)} επισκέψεις." if el else f"In this period the website received {n(s['value'], lang)} sessions.")
         if ch:

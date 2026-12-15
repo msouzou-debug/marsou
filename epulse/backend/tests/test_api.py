@@ -140,3 +140,39 @@ def test_manuals_are_listed_and_served_only_when_signed_in(login):
     assert c.get("/api/docs-file/ePulse_Manual_v1.1.pdf").content[:4] == b"%PDF"
     assert c.get("/api/docs-file/..%2Fconfig.py").status_code == 404
     assert TestClient(app).get("/api/docs-file/ePulse_Manual_v1.1.pdf").status_code == 401
+
+
+GA4_FILE = """# ----------------------------------------
+# Pages and screens: Page path and screen class
+# Start date: {a}
+# End date: {b}
+Page path and screen class,Views,Active users,Online active user views,Average online active user engagement time,Event count,Key events,Total revenue
+/anazitisi-iatrou/,100,40,2.5,60.0,200,0,0
+/en/anazitisi-iatrou/,20,10,2,30.0,40,0,0
+/news,5,5,1,10,5,0,0
+(not set),3,3,1,0,3,0,0
+"""
+
+
+def test_monthly_ga4_file_replaces_demo_and_invents_nothing(login):
+    """Kept last in this file: loading a real month deletes the demo rows the other tests read."""
+    c = login("admin")
+    up = lambda a, b: c.post("/api/sources/import/ga4_pages", files={"file": ("p.csv", GA4_FILE.format(a=a, b=b).encode(), "text/csv")})  # noqa: E731
+    assert up("20261101", "20261115").status_code == 422  # not a whole month: refused, nothing changes
+    assert c.get("/api/meta").json()["demo"] is True
+    r = up("20261101", "20261130")
+    assert r.status_code == 200 and r.json()["rows"] == 3, r.text  # one row per page and language; "(not set)" is skipped
+    assert c.get("/api/meta").json()["demo"] is False
+    counts = c.get("/api/sources").json()["counts"]
+    assert all("demo" not in v["by_origin"] for v in counts.values())
+    a = c.get("/api/module/a?start=2026-11-01&end=2026-11-30").json()
+    k = {x["key"]: x["value"] for x in a["kpis"]}
+    assert k["views"] == 125 and k["sessions"] is None and k["users"] is None
+    assert a["series"] == [] and a["channels"] == [] and a["coverage"]["file_months"] == ["2026-11-01"] and not a["demo"]
+    top = a["top_pages"][0]
+    assert (top["path"], top["views"], top["users"], top["sessions"]) == ("/anazitisi-iatrou/", 120, 50, None)
+    assert top["avg_engagement"] == 54  # (60 x 40 + 30 x 10) / 50
+    assert c.get("/api/module/a?start=2026-11-10&end=2026-11-20").json()["coverage"]["file_partial"] == ["2026-11-01"]
+    assert up("20261101", "20261130").json()["rows"] == 3  # loading the month again replaces it
+    assert c.get("/api/module/a?start=2026-11-01&end=2026-11-30").json()["kpis"][4]["value"] == 125
+    assert c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el"}).status_code == 200

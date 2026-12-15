@@ -9,19 +9,19 @@ const FIELDS: Record<string, [string, string]> = {
   gads_customer: ["Google Ads Customer ID", "Google Ads Customer ID"], gads_login_customer: ["Google Ads Manager ID (αν υπάρχει)", "Google Ads Manager ID (if any)"], meta_account: ["Διαφημιστικός λογαριασμός Meta (act_…)", "Meta ad account (act_…)"], meta_token: ["Token του system user στο Meta (ads_read)", "Meta system-user token (ads_read)"],
   psi_key: ["Κλειδί PageSpeed Insights", "PageSpeed Insights key"], cms_url: ["Διεύθυνση WordPress REST (προαιρετικό)", "WordPress REST address (optional)"], ai_key: ["Κλειδί ψηφιακού βοηθού (Anthropic)", "Assistant key (Anthropic)"], ai_model: ["Μοντέλο ψηφιακού βοηθού (προαιρετικό)", "Assistant model (optional)"],
 };
-const TABLES: Record<string, [string, string]> = { totals: ["Σύνολα ιστοσελίδας", "Site totals"], traffic: ["Κίνηση ανά πηγή", "Traffic by source"], page_stats: ["Σελίδες", "Pages"], event_stats: ["Ενέργειες", "Events"], hour_stats: ["Ώρες", "Hours"], tech_stats: ["Φυλλομετρητές", "Browsers"], search_stats: ["Αναζητήσεις Google", "Google queries"], site_search: ["Αναζήτηση ιστοσελίδας", "Site search"], ad_stats: ["Διαφημίσεις", "Ads"] };
+const TABLES: Record<string, [string, string]> = { ga4_pages: ["Google Analytics: Σελίδες και οθόνες (αρχείο μήνα)", "Google Analytics: Pages and screens (monthly file)"], totals: ["Σύνολα ιστοσελίδας", "Site totals"], traffic: ["Κίνηση ανά πηγή", "Traffic by source"], page_stats: ["Σελίδες", "Pages"], event_stats: ["Ενέργειες", "Events"], hour_stats: ["Ώρες", "Hours"], tech_stats: ["Φυλλομετρητές", "Browsers"], search_stats: ["Αναζητήσεις Google", "Google queries"], site_search: ["Αναζήτηση ιστοσελίδας", "Site search"], ad_stats: ["Διαφημίσεις", "Ads"] };
 
 export function Sources() {
   const { user, meta, lang, reload } = useApp(); const T = useT(); const f = useFmt();
   const [d, setD] = useState<any>(null); const [runs, setRuns] = useState<any[]>([]); const [vals, setVals] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [csvTable, setCsvTable] = useState("event_stats");
+  const [csvTable, setCsvTable] = useState("ga4_pages");
   const load = () => { api.get("/sources").then(setD); api.get("/sources/runs").then(setRuns); };
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
   if (!d) return <div className="loading">{T("Φόρτωση…", "Loading…")}</div>;
   const say = (ok: boolean, text: string) => setMsg({ ok, text });
   const save = () => api.put("/sources/settings", vals).then(() => { setVals({}); say(true, T("Αποθηκεύτηκε.", "Saved.")); load(); reload(); }).catch((e) => say(false, e.message));
   const sync = (k: string) => api.post(`/sources/${k}/sync`, {}).then(() => { say(true, T("Η λήψη ξεκίνησε. Η κατάσταση ανανεώνεται μόνη της.", "The run has started. The status refreshes by itself.")); load(); }).catch((e) => say(false, e.message));
-  const upload = (file: File) => { const fd = new FormData(); fd.append("file", file); api.post(`/sources/import/${csvTable}`, fd).then((r) => { say(true, T(`Φορτώθηκαν ${r.rows} γραμμές (${r.dates}).`, `${r.rows} rows loaded (${r.dates}).`)); load(); reload(); }).catch((e) => say(false, e.message)); };
+  const upload = (file: File) => { if (csvTable === "ga4_pages" && meta.demo && !confirm(T("Με τη φόρτωση πραγματικών στοιχείων σβήνονται όλα τα δοκιμαστικά δεδομένα. Να συνεχίσω;", "Loading real figures deletes all demo data. Continue?"))) return; const fd = new FormData(); fd.append("file", file); api.post(`/sources/import/${csvTable}`, fd).then((r) => { say(true, T(`Φορτώθηκαν ${r.rows} γραμμές (${r.dates}).`, `${r.rows} rows loaded (${r.dates}).`)); load(); reload(); }).catch((e) => say(false, e.message)); };
   return (<>
     {msg && <div className={"panel " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
     <div className="grid g2">{d.connectors.map((c: any) => (
@@ -54,9 +54,10 @@ export function Sources() {
       </Panel>)}
 
     {user.perms.sync && (
-      <Panel title={T("Φόρτωση αρχείου CSV", "Upload a CSV file")} sub={T("Μόνο συγκεντρωτικά ποσά ανά ημέρα. Αρχείο με στήλες προσωπικών στοιχείων απορρίπτεται.", "Daily aggregated counts only. A file with personal columns is refused.")}>
-        <div className="row"><select className="in" style={{ width: 260 }} value={csvTable} onChange={(e) => setCsvTable(e.target.value)}>{Object.keys(d.csv_tables).map((k) => <option key={k} value={k}>{T(...TABLES[k])}</option>)}</select>
+      <Panel title={T("Φόρτωση αρχείου CSV", "Upload a CSV file")} sub={T("Μόνο συγκεντρωτικά ποσά. Αρχείο με στήλες προσωπικών στοιχείων απορρίπτεται.", "Aggregated counts only. A file with personal columns is refused.")}>
+        <div className="row"><select className="in" style={{ width: 380, maxWidth: "100%" }} value={csvTable} onChange={(e) => setCsvTable(e.target.value)}>{Object.keys(d.csv_tables).map((k) => <option key={k} value={k}>{T(...TABLES[k])}</option>)}</select>
           <input type="file" accept=".csv,text/csv" onChange={(e) => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ""; }} /></div>
+        {csvTable === "ga4_pages" && <p className="note">{T("Στο Google Analytics: Reports → Engagement → Pages and screens, διάσταση «Page path and screen class», ένας ολόκληρος ημερολογιακός μήνας, Share → Download file → CSV. Το αρχείο δίνει προβολές, χρήστες και χρόνο ανά σελίδα για τον μήνα. Επισκέψεις, πηγές, συσκευές και ημερήσια πορεία δεν περιέχονται και εμφανίζονται ως «Δεν μετριέται». Αν ο μήνας έχει ήδη αρχείο, αντικαθίσταται.", "In Google Analytics: Reports → Engagement → Pages and screens, dimension \"Page path and screen class\", one whole calendar month, Share → Download file → CSV. The file gives views, users and time per page for the month. Sessions, sources, devices and the daily trend are not in it and show as \"Not measured\". If the month already has a file, it is replaced.")}</p>}
         <p className="note">{T("Στήλες", "Columns")}: <code>{d.csv_tables[csvTable].join(", ")}</code>. {csvTable === "event_stats" && T("Για ραντεβού που έκλεισαν, από το σύστημα ραντεβού: event = booking_complete.", "For appointments booked, from the booking system: event = booking_complete.")}</p>
       </Panel>)}
 

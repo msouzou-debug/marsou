@@ -181,6 +181,7 @@ MISSING = {
     "finance": ("Οικονομικά στοιχεία (έσοδα από μη δικαιούχους)", "Financial data (non-beneficiary income)"), "revenue": ("Έσοδα ανά εκστρατεία", "Revenue per campaign"),
     "competitors": ("Ορατότητα άλλων παρόχων στο Google (χρειάζεται εργαλείο επί πληρωμή)", "Other providers' visibility on Google (needs a paid tool)"),
     "keyword_volume": ("Συνολική ζήτηση ανά αναζήτηση (χρειάζεται εργαλείο επί πληρωμή)", "Total demand per search term (needs a paid tool)"),
+    "events": ("Συμβάντα της ιστοσελίδας: ραντεβού, τηλέφωνα, φόρμες (χρειάζεται σύνδεση με το Google Analytics)", "Website events: appointments, phone calls, forms (needs the Google Analytics connection)"),
     "gads": ("Google Ads", "Google Ads"), "meta": ("Meta Ads", "Meta Ads"), "crawl": ("Έλεγχος ιστοσελίδας", "Website check"),
 }
 

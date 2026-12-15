@@ -80,7 +80,7 @@ ePulse's own service and never reloads nginx by itself, except `publish-http.sh`
 ## Manuals and acceptance tests
 
 The Manuals screen in the tool serves three files from `backend/app/static/docs`: the user and administrator guide
-(PDF and Word, Greek then English) and the UAT workbook (77 scenarios, 69 on demo data and 8 for the real
+(PDF and Word, Greek then English) and the UAT workbook (80 scenarios, 72 on demo data and 8 for the real
 connections). To rebuild them after a change:
 
 ```bash

@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app import catalog  # noqa: E402
 
-VERSION, DATE = "1.1", "03/12/2026"
+VERSION, DATE = "1.1", "15/12/2026"
 
 doc = Document()
 apply_brand(doc, base_size=10)
@@ -278,6 +278,7 @@ def greek():
     SHOT("sources.png", "Εικόνα 6. Πηγές δεδομένων")
     T(["Ενέργεια", "Ποιος", "Πώς"], [
         ["Λήψη τώρα", "Μάρκετινγκ, διαχειριστής", "Πατήστε το κουμπί στην πηγή. Η κατάσταση ανανεώνεται μόνη της. Το αποτέλεσμα φαίνεται στο «Ιστορικό λήψεων»."],
+        ["Μηνιαίο αρχείο του Google Analytics", "Μάρκετινγκ, διαχειριστής", "Μέχρι να συνδεθεί το Google Analytics, κατεβάστε από εκεί την αναφορά «Pages and screens» ως CSV για έναν ολόκληρο ημερολογιακό μήνα και ανεβάστε την από τη «Φόρτωση αρχείου CSV». Δίνει προβολές, χρήστες και χρόνο ανά σελίδα. Επισκέψεις, πηγές, συσκευές και ημερήσια πορεία δεν περιέχονται και εμφανίζονται ως «–». Με το πρώτο πραγματικό αρχείο σβήνονται όλα τα δοκιμαστικά δεδομένα. Διαλέγετε πάντα ολόκληρο τον μήνα στην περίοδο."],
         ["Φόρτωση αρχείου CSV", "Μάρκετινγκ, διαχειριστής", "Για όσα δεν έρχονται αυτόματα: όροι αναζήτησης μέσα στην ιστοσελίδα, διαφήμιση, συμβάντα. Οι στήλες γράφονται στην οθόνη. Η ημερομηνία είναι ΕΕΕΕ-ΜΜ-ΗΗ. Αρχείο με στήλη που μοιάζει προσωπική (όνομα, email, τηλέφωνο, ταυτότητα) απορρίπτεται ολόκληρο."],
         ["Ραντεβού που έκλεισαν", "Μάρκετινγκ, διαχειριστής", "Μέχρι να συνδεθεί το σύστημα ραντεβού, ανεβάστε μηνιαίο σύνολο ως CSV συμβάντων με event = booking_complete."]], [3.6, 3.6, 9.3], size=8)
     P("Ο πίνακας «Τι πρέπει να στέλνει η ιστοσελίδα στο GA4» είναι το σχέδιο μέτρησης για τον συνεργάτη που διαχειρίζεται την ιστοσελίδα.")
@@ -428,6 +429,7 @@ def english():
     SHOT("sources.png", "Figure 6. Data sources")
     T(["Action", "Who", "How"], [
         ["Run now", "Marketing, administrator", "Press the button on the source. The status refreshes by itself. The result shows under “Run history”."],
+        ["Monthly Google Analytics file", "Marketing, administrator", "Until Google Analytics is connected, download its Pages and screens report as CSV for one whole calendar month and load it under Upload a CSV file. It gives views, users and time per page. Sessions, sources, devices and the daily trend are not in it and show as a dash. The first real file deletes all demo data. Always pick the whole month as the period."],
         ["Upload a CSV file", "Marketing, administrator", "For what does not arrive automatically: search terms inside the website, advertising, events. The columns are listed on the screen. The date is YYYY-MM-DD. A file with a column that looks personal (name, e-mail, phone, ID) is refused whole."],
         ["Appointments booked", "Marketing, administrator", "Until the booking system is connected, upload a monthly total as an events CSV with event = booking_complete."]], [3.6, 3.6, 9.3], size=8)
     P("The table “What the website must send to GA4” is the tracking plan for the agency that runs the website.")

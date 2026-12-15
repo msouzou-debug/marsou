@@ -30,6 +30,12 @@ export function Delta({ v, inverse, suffix = "%" }: { v: any; inverse?: boolean;
 }
 
 // ---------------------------------------------------------------- building blocks
+/** Shown in place of a chart or list that has nothing to draw: never an empty axis or a ring of zeros. */
+export function Empty() {
+  const T = useT();
+  return <div className="muted">{T("Δεν υπάρχουν στοιχεία για αυτή την περίοδο.", "No figures for this period.")}</div>;
+}
+
 export function Panel({ title, sub, actions, children, className = "" }: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={"panel " + className}>
@@ -85,7 +91,7 @@ export function BarList({ rows, fmt, max, color }: { rows: { label: string; valu
           <span className="b"><i style={{ width: ((r.value || 0) / top) * 100 + "%", background: color }} /></span>
         </div>
       ))}
-      {!rows.length && <span className="muted">–</span>}
+      {!rows.length && <Empty />}
     </div>
   );
 }
@@ -95,6 +101,7 @@ export function Donut({ rows, size = 132 }: { rows: { label: string; value: numb
   const f = useFmt();
   const total = rows.reduce((a, r) => a + (r.value || 0), 0) || 1;
   const R = 15.915; let acc = 0;
+  if (!rows.some((r) => r.value)) return <Empty />;
   return (
     <div className="row" style={{ gap: 18 }}>
       <svg width={size} height={size} viewBox="0 0 42 42" role="img">
@@ -140,7 +147,7 @@ export function LineChart({ lines, height = 240, marks = [], fmt }: { lines: Lin
   const ticks = [0, .25, .5, .75, 1].map((t) => mx * t / 1.08);
   const step = Math.max(1, Math.ceil(main.length / (narrow ? 4 : 8)));
   const show = fmt || ((v: number) => f.n(v));
-  if (!main.length) return <div className="loading">–</div>;
+  if (!main.length) return <Empty />;
   return (
     <div ref={box} style={{ position: "relative" }}>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", touchAction: "pan-y" }} role="img"
@@ -166,6 +173,7 @@ export function Columns({ rows, height = 190 }: { rows: { label: string; value: 
   const f = useFmt(); const mx = Math.max(1, ...rows.map((r) => r.value));
   const [box, cw] = useWidth<HTMLDivElement>(560);
   const W = Math.max(280, Math.min(560, cw)), bw = (W - 20) / Math.max(1, rows.length);
+  if (!rows.length) return <Empty />;
   const tight = bw < 40; // on a phone the figures do not fit over every bar: show every second one, the last always
   const short = (v: number) => (tight && v >= 10000 ? f.n(v / 1000, 0) + (f.n(1.5, 1).includes(",") ? "χιλ." : "k") : f.n(v));
   return (
@@ -181,6 +189,7 @@ export function Columns({ rows, height = 190 }: { rows: { label: string; value: 
 export function Heatmap({ grid }: { grid: number[][] }) {
   const T = useT(); const f = useFmt();
   const days = T("Δευ,Τρι,Τετ,Πεμ,Παρ,Σαβ,Κυρ", "Mon,Tue,Wed,Thu,Fri,Sat,Sun").split(",");
+  if (!grid?.some((r) => r.some(Boolean))) return <Empty />;
   const mx = Math.max(1, ...grid.flat());
   return (
     <div className="heat">

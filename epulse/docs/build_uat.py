@@ -32,7 +32,7 @@ wb = Workbook()
 # ------------------------------------------------------------------ Instructions
 ws = wb.active; ws.title = "Οδηγίες"
 ws["A1"] = "ePulse: έλεγχος αποδοχής από τους χρήστες (UAT)"; ws["A1"].font = f_title
-ws["A2"] = "ePulse user acceptance tests (UAT) · v1.1 · 03/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
+ws["A2"] = "ePulse user acceptance tests (UAT) · v1.1 · 15/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
 rows = [
  ("Σκοπός / Purpose", "Οι χρήστες του Μάρκετινγκ, ένας χρήστης της Διοίκησης και ο διαχειριστής ελέγχουν ότι το ePulse κάνει ό,τι ζητά η περιγραφή απαιτήσεων (email «RE: WEBSITE REPORT», 03/12/2026), πριν δοθεί σε χρήση. / Marketing users, one Management user and the administrator confirm ePulse does what the brief asks before it is released for use."),
  ("Περιβάλλον / Environment", "Ο διακομιστής των εφαρμογών του ΟΚΥπΥ, πριν δοθεί το ePulse σε χρήση. Δεν υπάρχει ξεχωριστό περιβάλλον ελέγχου. Η φάση v1 γίνεται με δοκιμαστικά δεδομένα, που φέρουν πάντα την ένδειξη DEMO. Η φάση v1b γίνεται όταν συνδεθούν οι πραγματικές πηγές. Το ePulse μόνο διαβάζει: δεν αλλάζει τίποτα στην ιστοσελίδα ή στους λογαριασμούς Google και Meta. Η ενότητα «Χρήση από κινητό» θέλει ένα iPhone και ένα κινητό Android, στο Wi-Fi του ΟΚΥπΥ ή με VPN. / The SHSO e-apps server, before ePulse is released for use. There is no separate test environment. Phase v1 runs on demo data, always labelled DEMO. Phase v1b runs once the real sources are connected. ePulse only reads: it changes nothing on the website or in the Google and Meta accounts. The module “Use on a phone” needs one iPhone and one Android phone, on SHSO Wi-Fi or over VPN."),

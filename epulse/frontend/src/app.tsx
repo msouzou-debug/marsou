@@ -232,6 +232,12 @@ export function Frame({ m, mkey, children }: { m: { data: any; error: string; lo
         </div>
         {user.perms.export && <a className="btn" href={`/api/module/${mkey}/xlsx?${m.q}`}>{T("Κατεβάστε σε Excel", "Download as Excel")}</a>}
       </div>
+      {m.data.coverage?.file_months?.length > 0 && <div className="panel note-file" role="note">
+        <b>{T("Στοιχεία από μηνιαίο αρχείο του Google Analytics", "Figures from a monthly Google Analytics file")}: {m.data.coverage.file_months.map((x: string) => `${x.slice(5, 7)}/${x.slice(0, 4)}`).join(", ")}.</b>{" "}
+        {m.data.coverage.file_partial.length > 0
+          ? T("Το αρχείο δίνει μόνο το σύνολο του μήνα. Διαλέξτε ολόκληρο τον μήνα για να δείτε σωστά ποσά.", "The file holds the month's total only. Pick the whole month to see correct figures.")
+          : !m.data.coverage.detail && T("Περιέχει προβολές, χρήστες και χρόνο ανά σελίδα. Επισκέψεις, πηγές, συσκευές και ημερήσια πορεία δεν μετριούνται μέχρι να συνδεθεί το Google Analytics.", "It holds views, users and time per page. Sessions, sources, devices and the daily trend are not measured until Google Analytics is connected.")}
+      </div>}
       {children(m.data)}
       <Missing keys={m.data.missing} />
     </div>
