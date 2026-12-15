@@ -52,6 +52,10 @@ def unsupported_numbers(text: str, allowed) -> list[str]:
 def _call(db, system: str, user: str, max_tokens: int = 3000) -> str:
     key = vault.get(db, "ai_key") or settings.gateway_key
     url = settings.gateway_url or ("https://api.anthropic.com" if key else "")
+    if not key:
+        raise RuntimeError("No assistant key is saved. Type the Anthropic key in the field above, press Save, then test again")
+    if not url.startswith(("http://", "https://")):
+        raise RuntimeError("CLAUDE_GATEWAY_URL in /etc/epulse/epulse.env must start with https:// (or be left empty)")
     model = vault.get(db, "ai_model") or settings.gateway_model
     r = httpx.post(url + "/v1/messages", timeout=120, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
                    headers={"x-api-key": key, "anthropic-version": "2023-06-01"},

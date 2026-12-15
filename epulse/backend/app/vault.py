@@ -16,6 +16,7 @@ KEYS = {
     "gsc_site": (False, "Search Console property, e.g. sc-domain:shso.org.cy"),
     "gads_customer": (False, "Google Ads customer ID (digits, no dashes)"),
     "gads_login_customer": (False, "Google Ads manager account ID, if the account sits under one"),
+    "gads_developer_token": (True, "Google Ads API developer token (optional, only for accounts that still use one)"),
     "meta_account": (False, "Meta ad account ID (act_...)"),
     "meta_token": (True, "Meta system-user token with ads_read"),
     "psi_key": (True, "PageSpeed Insights API key"),

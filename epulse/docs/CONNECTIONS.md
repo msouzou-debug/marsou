@@ -15,10 +15,12 @@ by an administrator and stored encrypted.
 4. On the Data sources screen paste the JSON key and type the GA4 Property ID, the Search Console property
    (for example `sc-domain:shso.org.cy`) and the Google Ads Customer ID.
 
-To check before relying on it: Google Ads has changed how API access is granted during 2026. Our research found that
-developer tokens are being retired in favour of access through the Cloud project, but we could not open Google's own
-documentation from the build environment. If the first Google Ads run fails with an authentication error, this is the
-first place to look.
+To check before relying on it: Google Ads changed how API access is granted during 2026. A search of Google's developer
+site (15/12/2026) says developer tokens were retired on 9 September 2026 and that the access level now belongs to the
+Cloud project: a new project starts at Test access and a higher level is requested from the Google Ads API page in the
+Cloud Console. We could not open Google's own page from the build environment. The Data sources screen has an optional
+developer token field for accounts that still hold one; ePulse sends it when saved and works without it. If the first
+Google Ads run fails with an authentication or permission error, the project's access level is the first place to look.
 
 ## Meta Ads
 

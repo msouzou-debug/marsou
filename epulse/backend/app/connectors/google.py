@@ -199,6 +199,8 @@ def sync_gads(db, start: date, end: date) -> tuple[int, str]:
     rows = []
     with client() as http:
         h = {"Authorization": f"Bearer {token(db, 'gads', http)}"}
+        if vault.get(db, "gads_developer_token").strip():  # optional: Google retired these in September 2026 and ignores the header
+            h["developer-token"] = vault.get(db, "gads_developer_token").strip()
         if vault.get(db, "gads_login_customer"):
             h["login-customer-id"] = vault.get(db, "gads_login_customer").replace("-", "")
         r = http.post(f"https://googleads.googleapis.com/v21/customers/{cust}/googleAds:searchStream", headers=h, json={"query": q})

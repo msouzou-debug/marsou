@@ -20,7 +20,7 @@ from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target,
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
@@ -229,8 +229,8 @@ NEEDS = {
             "The GA4 administrator (Action Global) adds the service account's e-mail as Viewer on the property and gives the Property ID."),
     "gsc": ("Ο ιδιοκτήτης του property στο Search Console προσθέτει το ίδιο email ως χρήστη με πλήρη ή περιορισμένη πρόσβαση.",
             "The owner of the Search Console property adds the same e-mail as a user with full or restricted access."),
-    "gads": ("Ο διαχειριστής του Google Ads προσθέτει το ίδιο email ως χρήστη μόνο για ανάγνωση και δίνει το Customer ID.",
-             "The Google Ads administrator adds the same e-mail as a read-only user and gives the Customer ID."),
+    "gads": ("Ο διαχειριστής του Google Ads προσθέτει το ίδιο email ως χρήστη μόνο για ανάγνωση και δίνει το Customer ID. Το Google Ads API πρέπει να είναι ενεργό στο Cloud project του λογαριασμού υπηρεσίας. Το developer token είναι προαιρετικό.",
+             "The Google Ads administrator adds the same e-mail as a read-only user and gives the Customer ID. The Google Ads API must be enabled on the service account's Cloud project. The developer token is optional."),
     "meta": ("Στο Meta Business ορίζεται system user με δικαίωμα ads_read στον διαφημιστικό λογαριασμό και εκδίδεται token.",
              "In Meta Business a system user with ads_read on the ad account is created and a token is issued."),
     "catalogue": ("Δεν χρειάζεται κωδικός: διαβάζει το δημόσιο WordPress REST της ιστοσελίδας. Ο διακομιστής πρέπει να φτάνει στο www.shso.org.cy.",
