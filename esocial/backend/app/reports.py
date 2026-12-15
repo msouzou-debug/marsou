@@ -43,6 +43,8 @@ def _change(cur: float, prev: float, lang: str) -> str:
     if not prev:
         return T(lang, "χωρίς στοιχεία προηγούμενης περιόδου", "no figures for the previous period")
     c = (cur - prev) / prev
+    if c > 10:  # more than eleven times the earlier figure: the earlier period was only partly loaded, so a percentage would mislead
+        return T(lang, "τα στοιχεία της προηγούμενης περιόδου δεν είναι πλήρη", "the previous period's figures are incomplete")
     return ("+" if c >= 0 else "") + fmt(c, "pct") + T(lang, " από την προηγούμενη περίοδο", " on the previous period")
 
 

@@ -228,3 +228,38 @@ def test_a_workbook_is_stored_as_days_and_posts(login, db):
     total = lambda level, metric: db.scalar(select(func.sum(Metric.value)).where(Metric.account_id == 8, Metric.level == level, Metric.metric == metric))  # noqa: E731
     assert total("day", "impressions") == 300 and total("day", "eng") == 120 and total("post", "reach") == 140
     assert db.scalar(select(func.count()).select_from(StatImport).where(StatImport.account_id == 8)) == 4  # a day part and a post part, twice
+
+
+def test_meta_content_export_and_instagram_stories():
+    # Meta writes "Publish time" in Pacific time: 23:30 on 1 November there is 09:30 on 2 November in Cyprus.
+    # A title with "quotes" and line breaks must stay one row; "Views" is used, not the older "Impressions".
+    meta = ('"Post ID","Page ID","Page name",Title,"Publish time",Permalink,"Post type",Date,Comments,Impressions,Interactions,Reactions,Shares,Viewers,Views\n'
+            '111,9,"Page","Πρώτη γραμμή\nμε ""εισαγωγικά"", και κόμμα","11/01/2026 23:30",https://www.facebook.com/p/1,Photo,Lifetime,2,400,12,9,1,300,500\n'
+            '222,9,"Page","Δεύτερη","07/15/2026 00:10",https://www.facebook.com/p/2,Reel,Lifetime,0,--,3,3,0,80,90\n').encode("utf-8-sig")
+    r = csvimport.parse_file(meta, "content.csv")
+    p = r["parts"][0]
+    assert p["notes"] == ["meta_time"] and p["level"] == "post" and len(p["rows"]) == 2 and p["skipped"] == 0
+    assert [x["date"] for x in p["rows"]] == [date(2026, 11, 2), date(2026, 7, 15)]
+    assert p["rows"][0]["metrics"] == {"reach": 300.0, "impressions": 500.0, "eng": 12.0} and p["rows"][0]["ext_id"] == "111"
+    assert "εισαγωγικά" in p["rows"][0]["label"] and p["used"]["impressions"] == "Views"
+    # a file from another tool with the same column name keeps its dates as written
+    assert csvimport.parse(b"Publish time,Reach\n11/01/2026 23:30,5\n13/01/2026 08:00,1\n")["rows"][0]["date"] == date(2026, 1, 11)
+
+    from datetime import datetime
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.title = "Account Engagement"
+    wb.active.append(["Date", "Likes", "Comments", "Saves", "Shares", "Story Replies"]), wb.active.append([datetime(2026, 1, 1), 5, 1, 1, 2, 3])
+    st = wb.create_sheet("Stories Performance")
+    st.append(["Date", "Views", "Reach"]), st.append([datetime(2026, 1, 1), 40, 30])
+    ts = wb.create_sheet("Top Stories")
+    ts.append(["Date", "Message", "Link", "Reach", "Views", "Engagement"]), ts.append([datetime(2026, 1, 1), "", "", 30, 40, 0])
+    tp = wb.create_sheet("Top Posts")
+    tp.append(["Date", "Message", "Link", "Reach", "Views", "Engagement"]), tp.append([datetime(2026, 1, 1), "Ανάρτηση", "https://www.instagram.com/p/x", 100, 150, 9])
+    out = io.BytesIO()
+    wb.save(out)
+    r = csvimport.parse_file(out.getvalue(), "Instagram.xlsx")
+    day, post = r["parts"]
+    assert set(r["skipped_sheets"]) == {"Stories Performance", "Top Stories"}                        # stories are not the account's reach
+    assert day["totals"] == {"eng": 12.0} and len(post["rows"]) == 1 and post["totals"] == {"reach": 100.0, "impressions": 150.0, "eng": 9.0}

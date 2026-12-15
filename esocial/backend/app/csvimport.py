@@ -14,6 +14,7 @@ import io
 import re
 import zipfile
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 COLS = {
     "date": ["publish time", "date", "time", "created", "created date", "post created date", "posted", "post publish date",
@@ -28,7 +29,7 @@ COLS = {
     "clicks": ["link clicks", "clicks", "total clicks", "url clicks", "κλικ σε συνδέσμους", "κλικ"],
     "followers": ["followers", "total followers", "page followers", "total page follows", "ακόλουθοι"],
 }
-ENG_PARTS = ["reactions", "likes", "likes and reactions", "comments", "shares", "saves", "reposts", "replies", "social actions",
+ENG_PARTS = ["reactions", "likes", "likes and reactions", "comments", "shares", "saves", "reposts", "replies", "story replies", "social actions",
              "post reactions", "post comments", "post shares", "αντιδράσεις", "σχόλια", "κοινοποιήσεις"]
 # columns that together make one figure, when the single column is not in the table
 SUMS = {"impressions": [["organic views", "paid views"]]}
@@ -117,10 +118,11 @@ def _csv_table(raw: bytes) -> list[list[str]]:
         lines = lines[1:]
     sample = "\n".join(lines[:10])
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+        delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
-    return [r for r in csv.reader(io.StringIO("\n".join(lines)), dialect) if any(c.strip() for c in r)]
+        delimiter = ","
+    # only the separator is guessed: quoting is always the standard kind, or a post text with "quotes" inside breaks its row
+    return [r for r in csv.reader(io.StringIO("\n".join(lines)), delimiter=delimiter, quotechar='"', doublequote=True) if any(c.strip() for c in r)]
 
 
 def _cell(v) -> str:
@@ -199,7 +201,11 @@ def parse_file(raw: bytes, filename: str = "", date_format: str = "auto", today:
     from pieces, and after that the earlier sheet wins. Post-level sheets become one part too."""
     by_level: dict[str, list] = {"day": [], "post": []}
     skipped_sheets, amb = [], False
-    for name, table in read_tables(raw, filename):
+    tables = read_tables(raw, filename)
+    for name, table in tables:
+        if len(tables) > 1 and re.search(r"\bstor(y|ies)\b", name.lower()):
+            skipped_sheets.append(name)  # stories are a separate count: their reach is not the account's or a post's
+            continue
         try:
             part = parse_table(table, date_format, today)
         except CsvError as e:
@@ -235,13 +241,19 @@ def parse_file(raw: bytes, filename: str = "", date_format: str = "auto", today:
         first = by_level["post"][0][1]
         parts.append(_summary("post", rows, first["used"], first["ignored"], sum(p["skipped"] for _, p in by_level["post"]),
                               first["date_format"], [n for n, _ in by_level["post"]]))
+    notes = sorted({n for lv in by_level.values() for _, p in lv for n in p["notes"]})
+    for p in parts:
+        p["notes"] = notes
     return {"parts": parts, "skipped_sheets": skipped_sheets}
 
 
 def _summary(level, rows, used, ignored, skipped, date_format, sheets) -> dict:
     totals = {k: sum(r["metrics"].get(k, 0) for r in rows) for k in METRICS if k != "followers" and any(k in r["metrics"] for r in rows)}
     return {"level": level, "rows": rows, "date_from": min(r["date"] for r in rows), "date_to": max(r["date"] for r in rows),
-            "totals": totals, "used": used, "ignored": ignored, "skipped": skipped, "date_format": date_format, "sheets": sheets}
+            "totals": totals, "used": used, "ignored": ignored, "skipped": skipped, "date_format": date_format, "sheets": sheets, "notes": []}
+
+
+META_TZ, LOCAL_TZ = "America/Los_Angeles", "Asia/Nicosia"
 
 
 def parse_table(table: list[list[str]], date_format: str = "auto", today: date | None = None) -> dict:
@@ -261,8 +273,14 @@ def parse_table(table: list[list[str]], date_format: str = "auto", today: date |
             header[i] = m[1]
         else:
             detail.add(i)
+    # Meta's content export (Business Suite): "Publish time" is written in Pacific time, ten hours behind Cyprus, and
+    # "Views" is the figure Meta reports now; "Impressions" is the older count. Checked against the same posts in a
+    # report made in Cyprus time on 15/12/2026.
+    meta = "publish time" in header and ("page id" in header or "account id" in header) and "post id" in header
     col: dict[str, int] = {}
     for key, names in COLS.items():
+        if meta and key == "impressions":
+            names = ["views"] + names
         for n in names:  # the order of the list is the order of preference
             if n in header and header.index(n) not in col.values():
                 col[key] = header.index(n)
@@ -288,6 +306,21 @@ def parse_table(table: list[list[str]], date_format: str = "auto", today: date |
     body = table[head_i + 1:]
     dates = [_date_parts(r[col["date"]]) if len(r) > col["date"] else None for r in body]
     dates = _years(dates, today or date.today())
+    notes = []
+    if meta:  # month first, with a time: move each from Pacific to Cyprus time, which changes the day for late-evening rows
+        moved = []
+        for r, d in zip(body, dates):
+            m = re.match(r"\d{1,2}/\d{1,2}/\d{4} (\d{1,2}):(\d{2})", r[col["date"]].strip()) if d and d[0] == "amb" and len(r) > col["date"] else None
+            if not m:
+                moved.append(d)
+                continue
+            try:
+                t = datetime(d[3], d[1], d[2], int(m[1]), int(m[2]), tzinfo=ZoneInfo(META_TZ)).astimezone(ZoneInfo(LOCAL_TZ))
+                moved.append(("ymd", t.year, t.month, t.day))
+            except ValueError:
+                moved.append(None)
+        if any(d and d[0] == "ymd" for d in moved):
+            dates, notes = moved, ["meta_time"]
     if date_format == "auto":
         amb = [d for d in dates if d and d[0] == "amb"]
         if any(d[1] > 12 for d in amb):
@@ -329,5 +362,6 @@ def parse_table(table: list[list[str]], date_format: str = "auto", today: date |
     if not rows:
         raise CsvError("No rows with a date and a figure were found.")
     out = _summary(level, rows, used, ignored, skipped, date_format, [])
+    out["notes"] = notes
     out["derived"] = {"eng"} if parts else set()  # a figure added up from pieces gives way to one from its own column
     return out

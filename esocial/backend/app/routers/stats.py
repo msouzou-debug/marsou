@@ -126,7 +126,7 @@ def import_csv(file: UploadFile = File(...), account_id: int = Form(...), date_f
     def show(p):
         return {"level": p["level"], "rows": len(p["rows"]), "date_from": p["date_from"].isoformat(), "date_to": p["date_to"].isoformat(),
                 "totals": p["totals"], "used": p["used"], "ignored": p["ignored"], "skipped": p["skipped"], "date_format": p["date_format"],
-                "sheets": p["sheets"]}
+                "sheets": p["sheets"], "notes": p["notes"]}
 
     parts = [show(p) for p in parsed["parts"]]
     # the first part's fields are repeated at the top, as before the file could hold several parts

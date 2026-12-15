@@ -67,6 +67,7 @@ function Import({ onDone, onCancel }: { onDone: () => void; onCancel: () => void
           <li>{L("Στήλες που χρησιμοποιήθηκαν: ", "Columns used: ")}{Object.entries(p.used).filter(([k]) => k !== "date").map(([k, v]) => `${v} → ${L(...M[k])}`).join(", ")}</li>
           {p.ignored.length > 0 && <li>{L("Στήλες που δεν χρησιμοποιήθηκαν: ", "Columns not used: ")}{p.ignored.join(", ")}</li>}
           {p.skipped > 0 && <li>{L(`${p.skipped} γραμμές χωρίς ημερομηνία ή αριθμούς (π.χ. γραμμή συνόλου) παραλείφθηκαν.`, `${p.skipped} rows without a date or figures (e.g. a total line) were skipped.`)}</li>}</ul></div>)}
+      {pre.notes.includes("meta_time") && <p style={{ margin: "6px 0 0" }}>{L("Το αρχείο της Meta γράφει την ώρα δημοσίευσης σε ώρα Ειρηνικού (ΗΠΑ). Οι ημερομηνίες μετατράπηκαν σε ώρα Κύπρου.", "Meta's file gives the publish time in US Pacific time. The dates were converted to Cyprus time.")}</p>}
       {pre.skipped_sheets.length > 0 && <p style={{ margin: "6px 0 0" }}>{L("Φύλλα χωρίς ημερομηνία ή χωρίς στοιχεία που χρησιμοποιεί το eSocial: ", "Sheets with no date or no figure eSocial uses: ")}{pre.skipped_sheets.join(", ")}</p>}
       <p style={{ margin: "6px 0 0" }}>{L("Αν υπάρχουν ήδη στοιχεία για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, αντικαθίστανται.", "Figures already stored for the same account and dates are replaced.")}</p></div>}
     <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>
@@ -86,7 +87,7 @@ export function Stats() {
   const load = () => { if (start && end && start <= end) { api.get("/stats?" + query).then(setS).catch(err); api.get("/stats/imports").then(setImports).catch(() => { }); } };
   useEffect(load, [query]);
   const preset = (a: Date, b: Date) => { setStart(ymd(a)); setEnd(ymd(b)); };
-  const change = (cur: number, prev: number) => !prev ? L("χωρίς στοιχεία προηγούμενης περιόδου", "no figures for the previous period") : `${cur >= prev ? "+" : ""}${pct(cur / prev - 1)} ${L("από την προηγούμενη περίοδο", "on the previous period")}`;
+  const change = (cur: number, prev: number) => !prev ? L("χωρίς στοιχεία προηγούμενης περιόδου", "no figures for the previous period") : cur / prev - 1 > 10 ? L("τα στοιχεία της προηγούμενης περιόδου δεν είναι πλήρη", "the previous period's figures are incomplete") : `${cur >= prev ? "+" : ""}${pct(cur / prev - 1)} ${L("από την προηγούμενη περίοδο", "on the previous period")}`;
   const acc = (id: number) => meta.accounts.find((a: any) => a.id === id);
   const t = s?.totals, p = s?.prev;
   const withData = (s?.accounts || []).filter((a: any) => a.posts || a.reach || a.impressions || a.eng || a.clicks || a.followers != null);
