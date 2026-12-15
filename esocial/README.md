@@ -173,7 +173,7 @@ Instagram, the Meta Business administrator is the Head of Marketing, X will be p
 key in Connection settings and a link check (`backend/app/netstats.py`) that lists the pages the key reads and which
 figures Meta accepts for them. Meta withdrew many figures in 2026 and its documentation could not be read from the
 build session, so the nightly collection waits for the result of that check on the real account. Steps for the
-administrator: `docs/eSocial_Vimata_Meta.docx`. The server must be allowed to reach `graph.facebook.com` through the proxy.
+administrator: `docs/eSocial_Vimata_Meta.docx`. Steps for LinkedIn, TikTok and X (applications and X's pay-per-use account): `docs/eSocial_Vimata_LinkedIn_TikTok_X.docx`, written from web searches, not from the networks' consoles. The server must be allowed to reach `graph.facebook.com` through the proxy.
 
 **Open points on that server**
 
