@@ -168,6 +168,13 @@ server). For the testing period eSocial answers at `http://10.227.56.22:8083` ov
 eFinance on 8081); checked from two PCs on 03/12/2026. A PC running the Cloudflare client may block the address until
 the client is paused or the address is allowed. Move to the TLS name once IT answers question 1.
 
+**Phase 2a, statistics straight from the networks (started 15/12/2026).** Owner's decisions: start with Facebook and
+Instagram, the Meta Business administrator is the Head of Marketing, X will be paid for. Built so far: the Meta access
+key in Connection settings and a link check (`backend/app/netstats.py`) that lists the pages the key reads and which
+figures Meta accepts for them. Meta withdrew many figures in 2026 and its documentation could not be read from the
+build session, so the nightly collection waits for the result of that check on the real account. Steps for the
+administrator: `docs/eSocial_Vimata_Meta.docx`. The server must be allowed to reach `graph.facebook.com` through the proxy.
+
 **Open points on that server**
 
 1. **Name and certificate** for port 8446. Users type a password, so the site should run on TLS.

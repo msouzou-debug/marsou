@@ -63,6 +63,10 @@ class Settings:
         # On the e-apps server Microsoft is reached directly; only the assistant goes through the proxy (as in eFinance).
         self.ms_use_proxy = _bool("MS_USE_PROXY", "0")
         self.ai_proxy = os.getenv("AI_PROXY", "")
+        # Phase 2a, statistics straight from the networks. The key is a Meta system user's, read-only. Empty version = Meta's default.
+        self.meta_token = os.getenv("META_TOKEN", "")
+        self.meta_api_version = os.getenv("META_API_VERSION", "")
+        self.net_proxy = os.getenv("NET_PROXY", "")  # proxy for calls to the networks; empty = the assistant's proxy
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")
         self.earchive_token = os.getenv("EARCHIVE_TOKEN", "")

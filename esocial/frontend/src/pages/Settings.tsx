@@ -14,6 +14,9 @@ const LABEL: Record<string, string[]> = {
   gateway_key: ["Κλειδί API (Anthropic)", "API key (Anthropic)", "Χωρίς κλειδί ο βοηθός δίνει δοκιμαστικές απαντήσεις.", "Without a key the assistant gives canned test answers."],
   gateway_model: ["Μοντέλο", "Model"],
   ai_proxy: ["Proxy για τον βοηθό", "Proxy for the assistant", "Μόνο οι κλήσεις του βοηθού περνούν από εδώ.", "Only the assistant's calls go through it."],
+  meta_token: ["Κλειδί πρόσβασης Meta (Facebook και Instagram)", "Meta access key (Facebook and Instagram)", "Το εκδίδει ο διαχειριστής του Meta Business για τον χρήστη συστήματος «eSocial». Δίνει μόνο ανάγνωση στατιστικών.", "Issued by the Meta Business administrator for the system user “eSocial”. It only reads statistics."],
+  meta_api_version: ["Έκδοση του Graph API", "Graph API version", "Αφήστε το κενό για την προεπιλογή της Meta. Αλλιώς, π.χ. v25.0.", "Leave empty for Meta's default. Otherwise, for example v25.0."],
+  net_proxy: ["Proxy για τα δίκτυα", "Proxy for the networks", "Αν μείνει κενό, χρησιμοποιείται ο proxy του βοηθού.", "Left empty, the assistant's proxy is used."],
   earchive_url: ["Διεύθυνση καταχώρισης", "Ingest address", "Αν μείνει κενή, δεν στέλνεται τίποτα στο eArchive.", "Left empty, nothing is sent to eArchive."],
   earchive_token: ["Κλειδί του eSocial στο eArchive", "eSocial's key in eArchive"],
   earchive_category: ["Κατηγορία", "Category", "Όπως ακριβώς τη γράφει το eArchive.", "Exactly as eArchive spells it."],
@@ -30,7 +33,7 @@ const LABEL: Record<string, string[]> = {
   ad_domain: ["Domain", "Domain"],
 };
 const GROUP: Record<string, string[]> = {
-  mail: ["Αποστολή email", "E-mail"], assistant: ["Βοηθός σύνταξης", "Writing assistant"],
+  mail: ["Αποστολή email", "E-mail"], assistant: ["Βοηθός σύνταξης", "Writing assistant"], networks: ["Στατιστικά από τα δίκτυα", "Statistics from the networks"],
   archive: ["Καταχώριση στο eArchive", "Filing in eArchive"], signin: ["Σύνδεση χρηστών", "Sign-in"],
 };
 const CHOICE: Record<string, string[]> = { graph: ["Microsoft Graph", "Microsoft Graph"], outbox: ["Μόνο καταγραφή, χωρίς αποστολή", "Record only, send nothing"] };
@@ -58,6 +61,10 @@ export function Settings() {
   const put = (key: string, v: any) => setEdit({ ...edit, [key]: v });
   const testMsg = (what: string) => {
     const t = test[what]; if (!t) return null; if (t === "…") return <span className="muted small" role="status">…</span>;
+    if (what === "networks") return t.ok ? <div className="box ok" role="status">
+      <b>{L("Η Meta απάντησε.", "Meta answered.")}</b> {L("Αντιγράψτε το κείμενο που ακολουθεί και στείλτε το σε όποιον στήνει τη σύνδεση. Δεν περιέχει το κλειδί.", "Copy the text below and send it to whoever is setting up the link. It does not contain the key.")}
+      <textarea readOnly className="w" rows={14} style={{ marginTop: 8, fontFamily: "monospace", fontSize: 13 }} value={JSON.stringify({ api: t.api, pages: t.pages }, null, 1)} onFocus={e => e.currentTarget.select()} /></div>
+      : <div className="box err" role="alert">{t.error === "no_key" ? L("Δεν έχει οριστεί κλειδί πρόσβασης Meta.", "No Meta access key is set.") : t.error === "no_pages" ? L("Το κλειδί ισχύει, αλλά δεν βλέπει καμία σελίδα. Ελέγξτε ότι ο χρήστης συστήματος έχει πρόσβαση στη σελίδα.", "The key is valid but sees no page. Check that the system user has access to the page.") : L(`Δεν πέτυχε: ${t.error}`, `It failed: ${t.error}`)}</div>;
     if (t.ok) return <div className="box ok" role="status">{what === "mail" ? L(`Στάλθηκε δοκιμαστικό μήνυμα στο ${t.to}. Ελέγξτε τα εισερχόμενά σας.`, `A test message went to ${t.to}. Check your inbox.`) : L(`Ο βοηθός απάντησε: ${t.text}`, `The assistant answered: ${t.text}`)}</div>;
     return <div className="box err" role="alert">{t.error === "outbox" ? L("Ο τρόπος αποστολής είναι «Μόνο καταγραφή». Επιλέξτε Microsoft Graph και αποθηκεύστε.", "Mail is set to “Record only”. Choose Microsoft Graph and save.")
       : t.error === "no_key" ? L("Δεν έχει οριστεί κλειδί API.", "No API key is set.") : L(`Δεν πέτυχε: ${t.error}`, `It failed: ${t.error}`)}</div>;
@@ -83,10 +90,10 @@ export function Settings() {
             : f.source === "file" ? L("Από το αρχείο ρυθμίσεων του διακομιστή", "From the server's settings file") : ""}
           {lb[2] && <div>{L(lb[2], lb[3])}</div>}
         </div></div>; })}
-      {(g === "mail" || g === "assistant") && <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn" disabled={dirty} onClick={() => run(g)}>{g === "mail" ? L("Αποστολή δοκιμαστικού μηνύματος σε εμένα", "Send me a test message") : L("Δοκιμή του βοηθού", "Test the assistant")}</button>
+      {(g === "mail" || g === "assistant" || g === "networks") && <div className="row" style={{ marginTop: 8 }}>
+        <button type="button" className="btn" disabled={dirty} onClick={() => run(g)}>{g === "mail" ? L("Αποστολή δοκιμαστικού μηνύματος σε εμένα", "Send me a test message") : g === "networks" ? L("Δοκιμή σύνδεσης με τη Meta", "Test the link with Meta") : L("Δοκιμή του βοηθού", "Test the assistant")}</button>
         {dirty && <span className="small muted">{L("Αποθηκεύστε πρώτα τις αλλαγές.", "Save your changes first.")}</span>}</div>}
-      {(g === "mail" || g === "assistant") && <div style={{ marginTop: 8 }}>{testMsg(g)}</div>}
+      {(g === "mail" || g === "assistant" || g === "networks") && <div style={{ marginTop: 8 }}>{testMsg(g)}</div>}
     </fieldset>)}
     <div className="row savebar"><span className="sp" /><button className="btn" disabled={!dirty} onClick={() => setEdit({})}>{L("Ακύρωση αλλαγών", "Discard changes")}</button>
       <button className="btn p" disabled={!dirty} onClick={save}>{L("Αποθήκευση", "Save")}</button></div>

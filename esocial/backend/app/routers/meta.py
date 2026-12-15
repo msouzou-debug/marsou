@@ -244,6 +244,10 @@ def settings_test(what: str, user: User = Depends(auth.require("admin.settings")
 
             graph.send_mail(user.email, "eSocial: δοκιμή αποστολής / test message", "Το eSocial μπορεί να στέλνει email.\neSocial can send e-mail.")
             out = {"ok": True, "to": user.email}
+        elif what == "networks":
+            from .. import netstats
+
+            out = netstats.meta_check()
         elif what == "assistant":
             r = ai.run("hashtags", "Παγκόσμια Ημέρα Υγείας")
             out = {"ok": not r["stub"], "error": "no_key" if r["stub"] else None, "text": r["text"][:200]}

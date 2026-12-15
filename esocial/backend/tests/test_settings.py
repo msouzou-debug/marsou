@@ -96,3 +96,42 @@ def test_connection_tests(login, db, monkeypatch):
     monkeypatch.setattr(ai, "run", lambda action, text, **kw: {"text": "#Υγεία", "stub": False})
     assert admin.post("/api/admin/settings/test/assistant").json()["ok"] is True
     assert admin.post("/api/admin/settings/test/other").status_code == 404
+
+
+def test_meta_link_check_reports_which_figures_answer(login, db, monkeypatch):
+    """The key is sent in a header, each candidate figure is tried, and the report carries Meta's reasons but never the key."""
+    from app import netstats
+    admin = login(ADMIN)
+    assert admin.post("/api/admin/settings/test/networks").json() == {"ok": False, "error": "no_key"}
+    assert admin.put("/api/admin/settings", json={"values": {"meta_api_version": "25"}}).status_code == 422
+    admin.put("/api/admin/settings", json={"values": {"meta_token": "SYSTEM-USER-KEY-1", "meta_api_version": "v25.0"}})
+    seen = []
+
+    def fake(url, params=None, headers=None, **kw):
+        seen.append((url, dict(params or {}), headers["Authorization"]))
+        path, metric = url.split("graph.facebook.com/v25.0")[1], (params or {}).get("metric")
+        if path == "/me/accounts":
+            body = {"data": [{"id": "10", "name": "ΟΚΥπΥ", "access_token": "PAGE-KEY-2", "followers_count": 20922, "instagram_business_account": {"id": "77", "username": "okypy.cy", "followers_count": 3600}}]}
+        elif path in ("/10/posts", "/77/media"):
+            body = {"data": [{"id": "p1" if path == "/10/posts" else "m1"}]}
+        elif metric in ("page_media_view", "page_follows", "post_clicks", "views", "reach", "follower_count", "likes"):
+            body = {"data": [{"name": metric, "values": [{"value": 5}]}]}
+        else:
+            return httpx.Response(400, json={"error": {"message": f"(#100) The value must be a valid insights metric: {metric}", "code": 100}})
+        return httpx.Response(200, json=body)
+
+    monkeypatch.setattr(netstats.httpx, "get", fake)
+    r = admin.post("/api/admin/settings/test/networks")
+    j = r.json()
+    assert j["ok"] is True and j["api"].endswith("/v25.0") and "SYSTEM-USER-KEY-1" not in r.text and "PAGE-KEY-2" not in r.text
+    page = j["pages"][0]
+    assert page["name"] == "ΟΚΥπΥ" and page["instagram"]["username"] == "okypy.cy"
+    assert page["figures"]["page"]["page_media_view"] == "ok" and "valid insights metric" in page["figures"]["page"]["page_impressions"]
+    assert page["figures"]["post"]["post_clicks"] == "ok" and page["figures"]["instagram"]["views"] == "ok"
+    assert page["figures"]["instagram_series"]["follower_count"] == "ok" and page["figures"]["instagram_media"]["likes"] == "ok"
+    assert seen[0][2] == "Bearer SYSTEM-USER-KEY-1" and all("access_token" not in p and "KEY" not in u for u, p, _ in seen)   # never in the address
+    assert seen[1][2] == "Bearer PAGE-KEY-2"                                                         # page figures use the page's own key
+    monkeypatch.setattr(netstats.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("blocked")))
+    assert "could not reach graph.facebook.com" in admin.post("/api/admin/settings/test/networks").json()["error"]
+    monkeypatch.setattr(netstats.httpx, "get", lambda *a, **k: httpx.Response(200, json={"data": []}))
+    assert admin.post("/api/admin/settings/test/networks").json()["error"] == "no_pages"

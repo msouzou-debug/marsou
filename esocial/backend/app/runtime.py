@@ -8,6 +8,7 @@ the background worker within half a minute.
 """
 import base64
 import hashlib
+import re
 import time
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -29,6 +30,9 @@ FIELDS: dict[str, tuple] = {
     "gateway_key": ("gateway_key", "secret", "assistant"),
     "gateway_model": ("gateway_model", "str", "assistant"),
     "ai_proxy": ("ai_proxy", "str", "assistant"),
+    "meta_token": ("meta_token", "secret", "networks"),
+    "meta_api_version": ("meta_api_version", "str", "networks"),
+    "net_proxy": ("net_proxy", "str", "networks"),
     "earchive_url": ("earchive_url", "str", "archive"),
     "earchive_token": ("earchive_token", "secret", "archive"),
     "earchive_category": ("earchive_category", "str", "archive"),
@@ -44,7 +48,7 @@ FIELDS: dict[str, tuple] = {
     "ad_ca_file": ("ad_ca_file", "str", "signin"),
     "ad_domain": ("ad_domain", "str", "signin"),
 }
-GROUPS = ["mail", "assistant", "archive", "signin"]
+GROUPS = ["mail", "assistant", "networks", "archive", "signin"]
 _BASE = {k: getattr(settings, f[0]) for k, f in FIELDS.items()}  # what the settings file (or the default) says
 _BASE_GATEWAY_URL = settings.gateway_url
 _applied: set[str] = set()
@@ -83,7 +87,9 @@ def check(key: str, value) -> str:
         raise ValueError(f"{key}: one line, up to 2000 characters")
     if kind.startswith("choice:") and text not in kind[7:].split(","):
         raise ValueError(f"{key}: one of {kind[7:]}")
-    if key in ("earchive_url", "ai_proxy") and text and not text.startswith(("http://", "https://")):
+    if key == "meta_api_version" and text and not re.fullmatch(r"v\d{1,3}\.\d", text):
+        raise ValueError("meta_api_version: like v25.0, or empty")
+    if key in ("earchive_url", "ai_proxy", "net_proxy") and text and not text.startswith(("http://", "https://")):
         raise ValueError(f"{key}: an address that starts with http:// or https://")
     return _fernet().encrypt(text.encode()).decode() if kind == "secret" else text
 
