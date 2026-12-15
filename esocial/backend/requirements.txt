@@ -16,3 +16,4 @@ python-pptx>=1.0
 pytest>=8
 cryptography>=42
 ldap3>=2.9
+xlrd>=2.0.1

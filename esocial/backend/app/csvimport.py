@@ -1,12 +1,18 @@
-"""Read a statistics CSV exported from a network (Meta Business Suite, LinkedIn, X, YouTube, TikTok...).
+"""Read a statistics file exported from a network (Meta Business Suite, LinkedIn, X, YouTube, TikTok...).
 
 Networks rename their columns often, so the reader matches headers against lists of known
 names (English and Greek) instead of fixed positions. Unknown columns are reported back,
-never guessed. A file is either post-level (one row per post) or day-level (one row per day).
+never guessed. A table is either post-level (one row per post) or day-level (one row per day).
+
+A file may be a CSV, an Excel workbook (.xlsx or .xls) with several sheets, or a zip of CSV files, as the
+networks hand them out. parse_file() reads every sheet, merges the day-level ones into one table by date and
+keeps the post-level one beside it. Checked against real exports of 15/12/2026: Facebook (workbook with a
+sheet per chart), LinkedIn (.xls with "Metrics" and "All posts") and TikTok (zip with Overview.csv).
 """
 import csv
 import io
 import re
+import zipfile
 from datetime import date, datetime
 
 COLS = {
@@ -15,15 +21,20 @@ COLS = {
     "ext_id": ["post id", "id", "tweet id", "video id", "content id", "content", "αναγνωριστικό ανάρτησης"],
     "label": ["title", "description", "post text", "caption", "message", "tweet text", "post title", "video title", "τίτλος", "περιγραφή", "κείμενο"],
     "permalink": ["permalink", "link", "url", "post link", "post url", "tweet permalink", "μόνιμος σύνδεσμος"],
-    "reach": ["reach", "people reached", "viewers", "accounts reached", "members reached", "unique impressions", "απήχηση", "χρήστες που είδαν"],
-    "impressions": ["impressions", "views", "video views", "εμφανίσεις", "προβολές"],
-    "eng": ["engagements", "engagement", "total engagements", "interactions", "content interactions",
+    "reach": ["reach", "people reached", "viewers", "accounts reached", "members reached", "unique impressions", "post reach", "απήχηση", "χρήστες που είδαν"],
+    "impressions": ["impressions", "views", "video views", "post views", "εμφανίσεις", "προβολές"],
+    "eng": ["engagements", "engagement", "total engagements", "total engagement", "post engagements", "interactions", "content interactions",
             "reactions, comments and shares", "αλληλεπιδράσεις"],
     "clicks": ["link clicks", "clicks", "total clicks", "url clicks", "κλικ σε συνδέσμους", "κλικ"],
-    "followers": ["followers", "total followers", "page followers", "ακόλουθοι"],
+    "followers": ["followers", "total followers", "page followers", "total page follows", "ακόλουθοι"],
 }
-ENG_PARTS = ["reactions", "likes", "likes and reactions", "comments", "shares", "saves", "reposts", "replies", "αντιδράσεις", "σχόλια", "κοινοποιήσεις"]
+ENG_PARTS = ["reactions", "likes", "likes and reactions", "comments", "shares", "saves", "reposts", "replies", "social actions",
+             "post reactions", "post comments", "post shares", "αντιδράσεις", "σχόλια", "κοινοποιήσεις"]
+# columns that together make one figure, when the single column is not in the table
+SUMS = {"impressions": [["organic views", "paid views"]]}
 METRICS = ("reach", "impressions", "eng", "clicks", "followers")
+MONTHS = {m: i + 1 for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"])}
+MONTHS.update({m[:3]: i for m, i in list(MONTHS.items())})
 
 
 class CsvError(ValueError):
@@ -66,11 +77,40 @@ def _date_parts(v: str):
     if m:
         y = int(m[3])
         return ("amb", int(m[1]), int(m[2]), y + 2000 if y < 100 else y)
+    m = re.fullmatch(r"([A-Za-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}))?", v) or None  # "December 31": TikTok gives no year
+    if m and m[1].lower() in MONTHS:
+        return ("ymd", int(m[3]), MONTHS[m[1].lower()], int(m[2])) if m[3] else ("md", MONTHS[m[1].lower()], int(m[2]), 0)
     return None
 
 
-def parse(raw: bytes, date_format: str = "auto") -> dict:
-    """Returns {level, rows[{date, ext_id, label, metrics{}}], date_from, date_to, totals, used, ignored, skipped, date_format}."""
+def _years(dates: list, today: date) -> list:
+    """Gives a year to dates that came without one. The rows are one run of days in time order (either way round),
+    so the newest is the latest such day that is not in the future, and the year drops each time the month wraps."""
+    idx = [i for i, d in enumerate(dates) if d and d[0] == "md"]
+    if not idx:
+        return dates
+    seq = [dates[i] for i in idx]
+    wraps_fwd = sum(1 for a, b in zip(seq, seq[1:]) if (b[1], b[2]) < (a[1], a[2]))
+    wraps_back = sum(1 for a, b in zip(seq, seq[1:]) if (b[1], b[2]) > (a[1], a[2]))
+    newest_last = wraps_fwd <= wraps_back
+    order = idx[::-1] if newest_last else idx
+    out, year, prev = list(dates), today.year, None
+    for n, i in enumerate(order):
+        _, mth, day, _ = dates[i]
+        if n == 0:
+            try:
+                if date(year, mth, day) > today:
+                    year -= 1
+            except ValueError:
+                pass
+        elif (mth, day) > prev:
+            year -= 1
+        prev = (mth, day)
+        out[i] = ("ymd", year, mth, day)
+    return out
+
+
+def _csv_table(raw: bytes) -> list[list[str]]:
     text = _decode(raw)
     lines = text.splitlines()
     if lines and lines[0].lower().startswith("sep="):
@@ -80,30 +120,174 @@ def parse(raw: bytes, date_format: str = "auto") -> dict:
         dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
-    table = [r for r in csv.reader(io.StringIO("\n".join(lines)), dialect) if any(c.strip() for c in r)]
-    norm = lambda h: re.sub(r"\s+", " ", h.strip().lower())  # noqa: E731
-    head_i = next((i for i, r in enumerate(table[:6]) if any(norm(c) in COLS["date"] for c in r)), None)
+    return [r for r in csv.reader(io.StringIO("\n".join(lines)), dialect) if any(c.strip() for c in r)]
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, (datetime, date)):
+        return v.isoformat(sep=" ") if isinstance(v, datetime) else v.isoformat()
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else repr(v)
+    return str(v)
+
+
+def read_tables(raw: bytes, filename: str = "") -> list[tuple[str, list[list[str]]]]:
+    """[(sheet name, rows of text cells)]. The kind of file is told from its first bytes, not from its name."""
+    if raw[:4] == b"PK\x03\x04":
+        try:
+            names = zipfile.ZipFile(io.BytesIO(raw)).namelist()
+        except zipfile.BadZipFile:
+            raise CsvError("The file is damaged. Download it again from the network.")
+        if "[Content_Types].xml" in names:  # .xlsx
+            from openpyxl import load_workbook
+
+            out = []
+            for ws in load_workbook(io.BytesIO(raw), data_only=True).worksheets:
+                rows = []
+                for r in ws.iter_rows():
+                    # a cell that only says "View post" carries the real address as its link
+                    vals = [(c.hyperlink.target if c.hyperlink and c.hyperlink.target and not str(c.value or "").startswith("http") else _cell(c.value)) or "" for c in r]
+                    if any(v.strip() for v in vals):
+                        rows.append(vals)
+                out.append((ws.title, rows))
+            return out
+        out = []
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        for n in names:  # a zip of CSV files, as TikTok gives
+            if n.lower().endswith((".csv", ".txt")) and not n.startswith("__MACOSX") and z.getinfo(n).file_size <= 20_000_000:
+                out.append((n.rsplit("/", 1)[-1], _csv_table(z.read(n))))
+        if not out:
+            raise CsvError("The zip holds no CSV file.")
+        return out
+    if raw[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":  # .xls
+        import xlrd
+
+        try:
+            book = xlrd.open_workbook(file_contents=raw)
+        except Exception:
+            raise CsvError("The Excel file could not be read. Save it again as .xlsx or CSV.")
+        out = []
+        for sh in book.sheets():
+            rows = []
+            for i in range(sh.nrows):
+                vals = []
+                for c in sh.row(i):
+                    if c.ctype == xlrd.XL_CELL_DATE:
+                        try:
+                            vals.append(xlrd.xldate_as_datetime(c.value, book.datemode).isoformat(sep=" "))
+                            continue
+                        except Exception:
+                            pass
+                    vals.append(_cell(c.value))
+                if any(v.strip() for v in vals):
+                    rows.append(vals)
+            out.append((sh.name, rows))
+        return out
+    return [(filename or "CSV", _csv_table(raw))]
+
+
+def parse(raw: bytes, date_format: str = "auto", today: date | None = None) -> dict:
+    """One CSV table. Returns {level, rows[{date, ext_id, label, metrics{}}], date_from, date_to, totals, used, ignored, skipped, date_format}."""
+    return parse_table(_csv_table(raw), date_format, today)
+
+
+def parse_file(raw: bytes, filename: str = "", date_format: str = "auto", today: date | None = None) -> dict:
+    """Every sheet of the file. Returns {parts: [as parse(), plus sheets], skipped_sheets: [names]}.
+    Day-level sheets become one part: for each day a figure taken from its own column wins over one added up
+    from pieces, and after that the earlier sheet wins. Post-level sheets become one part too."""
+    by_level: dict[str, list] = {"day": [], "post": []}
+    skipped_sheets, amb = [], False
+    for name, table in read_tables(raw, filename):
+        try:
+            part = parse_table(table, date_format, today)
+        except CsvError as e:
+            if str(e) == "AMBIGUOUS_DATES":
+                amb = True
+            skipped_sheets.append(name)
+            continue
+        by_level[part["level"]].append((name, part))
+    if not by_level["day"] and not by_level["post"]:
+        raise CsvError("AMBIGUOUS_DATES" if amb else "No sheet with a date column and figures was found in the file.")
+    if amb:
+        raise CsvError("AMBIGUOUS_DATES")
+    parts = []
+    if by_level["day"]:
+        days: dict[date, dict] = {}
+        rank: dict[tuple, int] = {}
+        used, ignored, skipped = {}, [], 0
+        for name, part in by_level["day"]:
+            for k, v in part["used"].items():
+                used.setdefault(k, v if len(by_level["day"]) == 1 else f"{name}: {v}")
+            ignored += [c if len(by_level["day"]) == 1 else f"{name}: {c}" for c in part["ignored"]]
+            skipped += part["skipped"]
+            for r in part["rows"]:
+                for m, v in r["metrics"].items():
+                    score = 0 if m not in part["derived"] else 1
+                    if (r["date"], m) not in rank or score < rank[(r["date"], m)]:
+                        days.setdefault(r["date"], {})[m] = v
+                        rank[(r["date"], m)] = score
+        rows = [{"date": d, "ext_id": None, "label": None, "metrics": m} for d, m in sorted(days.items())]
+        parts.append(_summary("day", rows, used, ignored, skipped, by_level["day"][0][1]["date_format"], [n for n, _ in by_level["day"]]))
+    if by_level["post"]:
+        rows = [r for _, part in by_level["post"] for r in part["rows"]]
+        first = by_level["post"][0][1]
+        parts.append(_summary("post", rows, first["used"], first["ignored"], sum(p["skipped"] for _, p in by_level["post"]),
+                              first["date_format"], [n for n, _ in by_level["post"]]))
+    return {"parts": parts, "skipped_sheets": skipped_sheets}
+
+
+def _summary(level, rows, used, ignored, skipped, date_format, sheets) -> dict:
+    totals = {k: sum(r["metrics"].get(k, 0) for r in rows) for k in METRICS if k != "followers" and any(k in r["metrics"] for r in rows)}
+    return {"level": level, "rows": rows, "date_from": min(r["date"] for r in rows), "date_to": max(r["date"] for r in rows),
+            "totals": totals, "used": used, "ignored": ignored, "skipped": skipped, "date_format": date_format, "sheets": sheets}
+
+
+def parse_table(table: list[list[str]], date_format: str = "auto", today: date | None = None) -> dict:
+    norm = lambda h: re.sub(r"\s+", " ", str(h).strip().lower())  # noqa: E731
+    head_i = next((i for i, r in enumerate(table[:8]) if any(norm(c) in COLS["date"] for c in r)), None)
     if head_i is None:
         raise CsvError("No date column found. The file needs a column such as 'Date' or 'Publish time'.")
     header = [norm(c) for c in table[head_i]]
+    # LinkedIn gives each figure three times: (organic), (sponsored), (total). Keep the total; where a figure
+    # exists only as (organic), keep that one. The others are detail of a column already used.
+    detail: set[int] = set()
+    for i, h in enumerate(header):
+        m = re.fullmatch(r"(.+) \((organic|sponsored|total)\)", h)
+        if not m:
+            continue
+        if m[2] == "total" or (m[2] == "organic" and f"{m[1]} (total)" not in header):
+            header[i] = m[1]
+        else:
+            detail.add(i)
     col: dict[str, int] = {}
     for key, names in COLS.items():
         for n in names:  # the order of the list is the order of preference
             if n in header and header.index(n) not in col.values():
                 col[key] = header.index(n)
                 break
-    parts = [i for i, h in enumerate(header) if h in ENG_PARTS] if "eng" not in col else []
-    if not any(k in col for k in METRICS) and not parts:
+    parts = [i for i, h in enumerate(header) if h in ENG_PARTS and i not in detail] if "eng" not in col else []
+    sums: dict[str, list[int]] = {}
+    for key, groups in SUMS.items():
+        for g in groups:
+            if key not in col and all(n in header for n in g):
+                sums[key] = [header.index(n) for n in g]
+                break
+    if not any(k in col for k in METRICS) and not parts and not sums:
         raise CsvError("No figures found. The file needs at least one of: reach, impressions, engagements, clicks, followers.")
     level = "post" if any(k in col for k in ("ext_id", "label", "permalink")) else "day"
     used = {k: table[head_i][i].strip() for k, i in col.items()}
     if parts:
         used["eng"] = " + ".join(table[head_i][i].strip() for i in parts)
-    known = set(col.values()) | set(parts)
+    for key, idxs in sums.items():
+        used[key] = " + ".join(table[head_i][i].strip() for i in idxs)
+    known = set(col.values()) | set(parts) | detail | {i for v in sums.values() for i in v}
     ignored = [table[head_i][i].strip() for i in range(len(header)) if i not in known and header[i]]
 
     body = table[head_i + 1:]
     dates = [_date_parts(r[col["date"]]) if len(r) > col["date"] else None for r in body]
+    dates = _years(dates, today or date.today())
     if date_format == "auto":
         amb = [d for d in dates if d and d[0] == "amb"]
         if any(d[1] > 12 for d in amb):
@@ -133,6 +317,10 @@ def parse(raw: bytes, date_format: str = "auto") -> dict:
             vals = [x for x in (_num(r[i]) for i in parts if len(r) > i) if x is not None]
             if vals:
                 metrics["eng"] = sum(vals)
+        for key, idxs in sums.items():
+            vals = [x for x in (_num(r[i]) for i in idxs if len(r) > i) if x is not None]
+            if vals:
+                metrics[key] = sum(vals)
         if not metrics:
             skipped += 1
             continue
@@ -140,6 +328,6 @@ def parse(raw: bytes, date_format: str = "auto") -> dict:
                      "label": cell("label")[:300] or None, "metrics": metrics})
     if not rows:
         raise CsvError("No rows with a date and a figure were found.")
-    totals = {k: sum(r["metrics"].get(k, 0) for r in rows) for k in METRICS if k != "followers" and any(k in r["metrics"] for r in rows)}
-    return {"level": level, "rows": rows, "date_from": min(r["date"] for r in rows), "date_to": max(r["date"] for r in rows),
-            "totals": totals, "used": used, "ignored": ignored, "skipped": skipped, "date_format": date_format}
+    out = _summary(level, rows, used, ignored, skipped, date_format, [])
+    out["derived"] = {"eng"} if parts else set()  # a figure added up from pieces gives way to one from its own column
+    return out

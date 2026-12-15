@@ -285,10 +285,10 @@ def greek():
     SHOT("campaign_el.png", "Εικόνα 7. Οθόνη εκστρατείας με αποτελέσματα ανά δίκτυο")
 
     H1("9. Στατιστικά και αναφορές")
-    P("Τα στατιστικά έρχονται από τα αρχεία CSV που εξάγει κάθε δίκτυο. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε, σε σύγκριση με την προηγούμενη περίοδο ίδιας διάρκειας.")
-    H2("Εισαγωγή αρχείου CSV")
+    P("Τα στατιστικά έρχονται από τα αρχεία που εξάγει κάθε δίκτυο (CSV, Excel ή zip). Τα ανεβάζετε όπως είναι, χωρίς αλλαγές. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε, σε σύγκριση με την προηγούμενη περίοδο ίδιας διάρκειας.")
+    H2("Εισαγωγή αρχείου στατιστικών")
     STEPS(["Στο δίκτυο, εξαγάγετε τα στατιστικά σε CSV. Στο Meta Business Suite, για παράδειγμα: Insights, Περιεχόμενο, Εξαγωγή δεδομένων.",
-           "Στο eSocial πατήστε «+ Εισαγωγή CSV», επιλέξτε τον λογαριασμό και το αρχείο.",
+           "Στο eSocial πατήστε «+ Εισαγωγή στατιστικών», επιλέξτε τον λογαριασμό και το αρχείο.",
            "Πατήστε «Έλεγχος αρχείου». Βλέπετε πόσες γραμμές διαβάστηκαν, την περίοδο, τα σύνολα και ποιες στήλες χρησιμοποιήθηκαν. Συγκρίνετε τα σύνολα με το αρχείο.",
            "Πατήστε «Αποθήκευση στοιχείων»."])
     P("Αν το eSocial δεν μπορεί να καταλάβει αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα, σας ζητά να το ορίσετε. Τα αρχεία της Meta γράφουν πρώτα τον μήνα. Αν ανεβάσετε ξανά αρχείο για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, τα παλιά στοιχεία αντικαθίστανται και δεν μετριούνται δύο φορές.")
@@ -444,10 +444,10 @@ def english():
     SHOT("campaign_en.png", "Figure 7. A campaign with results by network")
 
     H1("9. Statistics and reports")
-    P("Statistics come from the CSV files each network exports. The screen shows reach, engagements and link clicks for the period you choose, compared with the previous period of the same length.")
-    H2("Importing a CSV file")
+    P("Statistics come from the files each network exports (CSV, Excel or zip). You upload them as they are, unchanged. The screen shows reach, engagements and link clicks for the period you choose, compared with the previous period of the same length.")
+    H2("Importing a statistics file")
     STEPS(["On the network, export the statistics as CSV. In Meta Business Suite, for example: Insights, Content, Export data.",
-           "In eSocial click “+ Import CSV” and choose the account and the file.",
+           "In eSocial click “+ Import statistics” and choose the account and the file.",
            "Click “Check the file”. You see how many rows were read, the period, the totals and which columns were used. Compare the totals with the file.",
            "Click “Save the figures”."])
     P("If eSocial cannot tell whether dates are written day/month or month/day, it asks you to say. Meta files put the month first. If you load a file again for the same account and dates, the earlier figures are replaced and nothing is counted twice.")

@@ -225,7 +225,25 @@ def sample(db):
                     votes=[IdeaVote(user_id=v.id) for v in voters]))
 
 
+def status(db) -> None:
+    """What the database holds, so the owner can see whether any sample or test data is in it. Reads only."""
+    from sqlalchemy import func
+
+    from .models import Asset, Campaign, Idea, Metric, Post, StatImport
+    n = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))  # noqa: E731
+    print(f"users: {n(User)}  (with a sample e-mail such as editor1@shso.org.cy: {n(User, User.email.in_([u[0] for u in USERS]))})")
+    print(f"accounts: {n(Account)}  (sample hospital pages: {n(Account, Account.status == 'unconfirmed')})")
+    print(f"posts: {n(Post)}   media files: {n(Asset)}   campaigns: {n(Campaign)}   ideas: {n(Idea)}")
+    print(f"statistics rows: {n(Metric)}  (loaded from files: {n(Metric, Metric.import_id.is_not(None))}, other: {n(Metric, Metric.import_id.is_(None))})   files loaded: {n(StatImport)}")
+    for i in db.scalars(select(StatImport).order_by(StatImport.id)):
+        print(f"  file: {i.filename[:70]} | {i.level} | {i.date_from} to {i.date_to} | {i.rows} rows")
+
+
 def main():
+    if "--status" in sys.argv:
+        with SessionLocal() as db:
+            status(db)
+        return
     ref_only = "--reference" in sys.argv
     if not ref_only and settings.env == "prod":
         sys.exit("Sample data is not allowed in production. Use --reference.")

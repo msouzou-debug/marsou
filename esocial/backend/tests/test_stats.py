@@ -134,3 +134,97 @@ def test_accounts_and_units_admin(login):
     assert meta["accounts"][0]["url"] == "https://www.facebook.com/shsocy/"
     assert admin.post("/api/admin/units", json={"key": "kyp", "name_el": "Κέντρο Υγείας Κυπερούντας", "name_en": "Kyperounta Health Centre"}).status_code == 201
     assert admin.post("/api/admin/units", json={"key": "kyp", "name_el": "Διπλό", "name_en": "Duplicate"}).status_code == 409
+
+
+# ---------------- files as the networks give them (shapes taken from the real exports of 15/12/2026) ----------------
+def _fb_workbook() -> bytes:
+    """A workbook with a sheet per chart: title rows above the header, a total line below, links behind 'View post'."""
+    from datetime import datetime
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    ov = wb.active
+    ov.title = "Overview"
+    ov.append(["Facebook"]), ov.append(["Views", 300])
+
+    def sheet(name, head, rows):
+        ws = wb.create_sheet(name)
+        ws.append([name]), ws.append(["Page name"]), ws.append([]), ws.append(head)
+        for r in rows:
+            ws.append(r)
+        return ws
+    d1, d2 = datetime(2026, 11, 1), datetime(2026, 11, 2)
+    sheet("Page Engagements", ["Date", "Post Engagements", "Page Actions"], [[d1, 50, 0], [d2, 70, 0]])
+    pv = sheet("Page Views", ["Date", "Organic Views", "Paid Views"], [[d1, 100, 10], [d2, 180, 10]])
+    pv.append([]), pv.append(["Total", "Value"]), pv.append(["Views", 300])
+    sheet("Change in Page Follows", ["Date", "Page Follows", "Page Unfollows"], [[d1, 3, 1]])
+    sheet("Total Page Follows", ["Date", "Total Page Follows"], [[d1, 20000], [d2, 20010]])
+    sheet("Post Engagements", ["Date", "Clicks", "Post Shares", "Post Comments", "Post Reactions"], [[d1, 30, 1, 2, 3], [d2, 40, 1, 1, 1]])
+    sheet("Views Vs Reach", ["Date", "Post Views", "Post Reach"], [[d1, 90, 60], [d2, 150, 80]])
+    tp = sheet("Top Posts", ["Date", "Account", "Media Type", "Message", "Link", "Clicks", "Reactions", "Comments", "Shares", "Reach", "Views", "Social Actions", "Follows", "Likes"],
+               [[datetime(2026, 11, 1, 10, 1), "Page", "Image", "Πρώτη ανάρτηση", "View post", 30, 5, 1, 0, 60, 90, None, None, None],
+                [datetime(2026, 11, 2, 9, 0), "Page", "Reel", "Δεύτερη ανάρτηση", "View post", None, None, None, None, 80, None, 2, 0, 7]])
+    tp["E5"].hyperlink, tp["E6"].hyperlink = "https://www.facebook.com/1/posts/11", "https://www.facebook.com/1/posts/22"
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def test_reads_a_facebook_workbook_with_a_sheet_per_chart():
+    r = csvimport.parse_file(_fb_workbook(), "Facebook.xlsx")
+    day, post = r["parts"]
+    assert set(r["skipped_sheets"]) == {"Overview", "Change in Page Follows"}
+    assert day["level"] == "day" and len(day["rows"]) == 2 and day["date_from"] == date(2026, 11, 1)
+    # page views (the report's headline) win over post views; engagements come from their own column, not the pieces
+    assert day["totals"] == {"reach": 140.0, "impressions": 300.0, "eng": 120.0, "clicks": 70.0}
+    assert day["rows"][-1]["metrics"]["followers"] == 20010.0 and "Organic Views + Paid Views" in day["used"]["impressions"]
+    assert post["level"] == "post" and [p["ext_id"] for p in post["rows"]] == ["https://www.facebook.com/1/posts/11", "https://www.facebook.com/1/posts/22"]
+    assert post["rows"][0]["metrics"] == {"reach": 60.0, "impressions": 90.0, "clicks": 30.0, "eng": 6.0} and post["rows"][1]["metrics"]["eng"] == 9.0
+    assert post["rows"][0]["label"] == "Πρώτη ανάρτηση"
+
+
+def test_reads_linkedin_columns_and_dates_without_a_year():
+    li = ("Aggregated engagement metrics\n"
+          "Date,Impressions (organic),Impressions (sponsored),Impressions (total),Unique impressions (organic),Clicks (organic),Clicks (sponsored),Clicks (total),"
+          "Reactions (organic),Reactions (sponsored),Reactions (total),Comments (total),Reposts (total),Engagement rate (total)\n"
+          "12/31/2025,800,32,832,248,60,3,63,29,0,29,1,0,0.11\n01/01/2026,441,0,441,172,61,0,61,9,0,9,0,0,0.15\n").encode()
+    p = csvimport.parse(li)
+    assert p["date_format"] == "mdy" and p["date_from"] == date(2025, 12, 31)
+    assert p["totals"] == {"reach": 420.0, "impressions": 1273.0, "eng": 39.0, "clicks": 124.0}          # the (total) columns, counted once
+    assert p["ignored"] == ["Engagement rate (total)"]
+    # TikTok writes "December 31" with no year: the run of days ends on the latest such day that is not in the future
+    tk = b'"Date","Video Views","Profile Views","Likes","Comments","Shares"\n"December 30","5","0","1","0","0"\n"December 31","48","0","0","0","0"\n"January 1","74","4","1","0","0"\n"January 2","67","5","2","0","1"\n'
+    p = csvimport.parse(tk, today=date(2026, 12, 15))
+    assert [r["date"] for r in p["rows"]] == [date(2025, 12, 30), date(2025, 12, 31), date(2026, 1, 1), date(2026, 1, 2)]
+    assert p["totals"] == {"impressions": 194.0, "eng": 5.0} and p["ignored"] == ["Profile Views"]
+    p = csvimport.parse(b"Date,Video Views\nDecember 13,9\nDecember 14,4\n", today=date(2026, 12, 15))
+    assert [r["date"] for r in p["rows"]] == [date(2026, 12, 13), date(2026, 12, 14)]
+    p = csvimport.parse(b"Date,Video Views\nDecember 20,9\n", today=date(2026, 12, 15))                    # not yet reached this year
+    assert p["rows"][0]["date"] == date(2025, 12, 20)
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("Overview.csv", tk)
+    r = csvimport.parse_file(z.getvalue(), "Overview.zip", today=date(2026, 12, 15))
+    assert len(r["parts"]) == 1 and r["parts"][0]["totals"]["impressions"] == 194.0
+    with pytest.raises(csvimport.CsvError):
+        csvimport.parse_file(b"PK\x03\x04 not a zip", "x.zip")
+    with pytest.raises(csvimport.CsvError):
+        csvimport.parse_file(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 not excel", "x.xls")
+
+
+def test_a_workbook_is_stored_as_days_and_posts(login, db):
+    from sqlalchemy import func, select
+
+    from app.models import Metric, StatImport
+    c = login(ADMIN)
+    wb = _fb_workbook()
+    pre = c.post("/api/stats/import", data={"account_id": 8, "commit": "false"}, files={"file": ("Facebook.xlsx", wb, "application/octet-stream")})
+    assert pre.status_code == 200 and [p["level"] for p in pre.json()["parts"]] == ["day", "post"] and pre.json()["committed"] is False
+    assert db.scalar(select(func.count()).select_from(Metric).where(Metric.account_id == 8)) == 0          # a preview stores nothing
+    for _ in range(2):                                                                                     # loading twice replaces, never doubles
+        done = c.post("/api/stats/import", data={"account_id": 8, "commit": "true"}, files={"file": ("Facebook.xlsx", wb, "application/octet-stream")})
+        assert done.status_code == 200 and done.json()["committed"] is True
+    db.expire_all()
+    total = lambda level, metric: db.scalar(select(func.sum(Metric.value)).where(Metric.account_id == 8, Metric.level == level, Metric.metric == metric))  # noqa: E731
+    assert total("day", "impressions") == 300 and total("day", "eng") == 120 and total("post", "reach") == 140
+    assert db.scalar(select(func.count()).select_from(StatImport).where(StatImport.account_id == 8)) == 4  # a day part and a post part, twice

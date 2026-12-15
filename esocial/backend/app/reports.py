@@ -97,7 +97,7 @@ def stats_model(s: dict, lang: str, today: date) -> dict:
                       (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Κλικ", "Clicks"), "int")],
              "rows": [[x["date"], acc_name.get(x["account_id"], ""), (x["label"] or "")[:90], x["reach"], x["eng"], x["clicks"]] for x in s["top"]]},
         ],
-        "notes": [L("Πηγή: αρχεία CSV που εξάγονται από τα δίκτυα και εισάγονται στο eSocial.", "Source: CSV files exported from the networks and loaded into eSocial."),
+        "notes": [L("Πηγή: αρχεία που εξάγονται από τα δίκτυα και εισάγονται στο eSocial. Οι αλληλεπιδράσεις είναι αντιδράσεις, σχόλια και κοινοποιήσεις· τα κλικ μετρώνται χωριστά.", "Source: files exported from the networks and loaded into eSocial. Engagements are reactions, comments and shares; clicks are counted separately."),
                   L("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.",
                     "Reach is the sum of each post's reach. The same person can be counted in more than one post.")],
     }

@@ -41,7 +41,7 @@ function Import({ onDone, onCancel }: { onDone: () => void; onCancel: () => void
     setBusy(true); setMsg("");
     try {
       const r = await api.post("/stats/import", fd);
-      if (commit) { toast(L(`Εισήχθησαν ${r.rows} γραμμές.`, `${r.rows} rows loaded.`)); onDone(); } else setPre(r);
+      if (commit) { const n = r.parts.reduce((a: number, p: any) => a + p.rows, 0); toast(L(`Εισήχθησαν ${n} γραμμές.`, `${n} rows loaded.`)); onDone(); } else setPre(r);
     } catch (e: any) {
       setPre(null);
       if (e.detail === "AMBIGUOUS_DATES") { setFmt("mdy"); setMsg(L("Δεν φαίνεται από το αρχείο αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα. Επιλέξτε τη μορφή και δοκιμάστε ξανά. Τα αρχεία της Meta γράφουν πρώτα τον μήνα.", "The file doesn't show whether dates are day/month or month/day. Choose the format and try again. Meta files put the month first.")); }
@@ -50,21 +50,24 @@ function Import({ onDone, onCancel }: { onDone: () => void; onCancel: () => void
   };
   const M: Record<string, [string, string]> = { reach: ["Απήχηση", "Reach"], impressions: ["Εμφανίσεις", "Impressions"], eng: ["Αλληλεπιδράσεις", "Engagements"], clicks: ["Κλικ", "Clicks"], followers: ["Ακόλουθοι", "Followers"], date: ["Ημερομηνία", "Date"], ext_id: ["Κωδικός ανάρτησης", "Post ID"], label: ["Κείμενο", "Text"], permalink: ["Σύνδεσμος", "Link"] };
   return <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(false); }}>
-    <p className="muted" style={{ marginTop: 0 }}>{L("Εξαγάγετε τα στατιστικά από το δίκτυο σε CSV (π.χ. Meta Business Suite, Insights, Εξαγωγή δεδομένων) και ανεβάστε το αρχείο εδώ. Πρώτα βλέπετε τι διαβάστηκε και μετά το αποθηκεύετε.",
-      "Export the statistics from the network as CSV (e.g. Meta Business Suite, Insights, Export data) and upload the file here. You first see what was read, then you save it.")}</p>
+    <p className="muted" style={{ marginTop: 0 }}>{L("Ανεβάστε το αρχείο όπως το δίνει το δίκτυο: CSV, Excel (.xlsx ή .xls) ή zip. Δεν χρειάζεται να το αλλάξετε. Πρώτα βλέπετε τι διαβάστηκε και μετά το αποθηκεύετε.",
+      "Upload the file as the network gives it: CSV, Excel (.xlsx or .xls) or zip. There is no need to change it. You first see what was read, then you save it.")}</p>
     <Field label={L("Λογαριασμός", "Account")}><select className="w" value={account} onChange={e => { setAccount(e.target.value); setPre(null); }}>
       {meta.accounts.filter((a: any) => a.active).map((a: any) => <option key={a.id} value={a.id}>{meta.nets[a.network].n}: {B(a)}</option>)}</select></Field>
-    <Field label={L("Αρχείο CSV", "CSV file")}><input type="file" accept=".csv,text/csv,text/plain" required onChange={e => { setFile(e.target.files?.[0] || null); setPre(null); }} /></Field>
+    <Field label={L("Αρχείο", "File")}><input type="file" accept=".csv,.xlsx,.xls,.zip,text/csv,text/plain" required onChange={e => { setFile(e.target.files?.[0] || null); setPre(null); }} /></Field>
     <Field label={L("Μορφή ημερομηνίας στο αρχείο", "Date format in the file")}><select value={fmt} onChange={e => { setFmt(e.target.value); setPre(null); }}>
       <option value="auto">{L("Αυτόματη αναγνώριση", "Detect automatically")}</option><option value="dmy">{L("Ημέρα/Μήνας/Έτος", "Day/Month/Year")}</option><option value="mdy">{L("Μήνας/Ημέρα/Έτος (Meta)", "Month/Day/Year (Meta)")}</option></select></Field>
     {msg && <div className="box err" role="alert" style={{ marginTop: 10 }}>{msg}</div>}
     {pre && <div className="box info" style={{ marginTop: 12 }} role="status">
       <b>{L("Τι διαβάστηκε", "What was read")}</b>
-      <ul><li>{pre.rows} {pre.level === "post" ? L("αναρτήσεις", "posts") : L("ημέρες", "days")}, {fmtDay(pre.date_from)} – {fmtDay(pre.date_to)}</li>
-        <li>{Object.entries(pre.totals).map(([k, v]: any) => `${L(...M[k])}: ${num(v)}`).join(" · ")}</li>
-        <li>{L("Στήλες που χρησιμοποιήθηκαν: ", "Columns used: ")}{Object.entries(pre.used).map(([k, v]) => `${v} → ${L(...M[k])}`).join(", ")}</li>
-        {pre.ignored.length > 0 && <li>{L("Στήλες που δεν χρησιμοποιήθηκαν: ", "Columns not used: ")}{pre.ignored.join(", ")}</li>}
-        {pre.skipped > 0 && <li>{L(`${pre.skipped} γραμμές χωρίς ημερομηνία ή αριθμούς (π.χ. γραμμή συνόλου) παραλείφθηκαν.`, `${pre.skipped} rows without a date or figures (e.g. a total line) were skipped.`)}</li>}</ul>
+      {pre.parts.map((p: any) => <div key={p.level} style={{ marginTop: 6 }}>
+        <div style={{ fontWeight: "bold" }}>{p.level === "post" ? L("Ανά ανάρτηση", "Per post") : L("Ανά ημέρα", "Per day")}{p.sheets.length > 1 && <span className="muted" style={{ fontWeight: "normal" }}> · {L("φύλλα: ", "sheets: ")}{p.sheets.join(", ")}</span>}</div>
+        <ul style={{ margin: "2px 0 0" }}><li>{p.rows} {p.level === "post" ? L("αναρτήσεις", "posts") : L("ημέρες", "days")}, {fmtDay(p.date_from)} – {fmtDay(p.date_to)}</li>
+          <li>{Object.entries(p.totals).map(([k, v]: any) => `${L(...M[k])}: ${num(v)}`).join(" · ")}</li>
+          <li>{L("Στήλες που χρησιμοποιήθηκαν: ", "Columns used: ")}{Object.entries(p.used).filter(([k]) => k !== "date").map(([k, v]) => `${v} → ${L(...M[k])}`).join(", ")}</li>
+          {p.ignored.length > 0 && <li>{L("Στήλες που δεν χρησιμοποιήθηκαν: ", "Columns not used: ")}{p.ignored.join(", ")}</li>}
+          {p.skipped > 0 && <li>{L(`${p.skipped} γραμμές χωρίς ημερομηνία ή αριθμούς (π.χ. γραμμή συνόλου) παραλείφθηκαν.`, `${p.skipped} rows without a date or figures (e.g. a total line) were skipped.`)}</li>}</ul></div>)}
+      {pre.skipped_sheets.length > 0 && <p style={{ margin: "6px 0 0" }}>{L("Φύλλα χωρίς ημερομηνία ή χωρίς στοιχεία που χρησιμοποιεί το eSocial: ", "Sheets with no date or no figure eSocial uses: ")}{pre.skipped_sheets.join(", ")}</p>}
       <p style={{ margin: "6px 0 0" }}>{L("Αν υπάρχουν ήδη στοιχεία για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, αντικαθίστανται.", "Figures already stored for the same account and dates are replaced.")}</p></div>}
     <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button>
       {!pre ? <button className="btn p" disabled={busy || !file}>{L("Έλεγχος αρχείου", "Check the file")}</button>
@@ -99,9 +102,9 @@ export function Stats() {
         <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), today.getMonth(), 1), today)}>{L("Αυτός ο μήνας", "This month")}</button>
         <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0))}>{L("Προηγούμενος μήνας", "Last month")}</button></div>
       <span className="sp" />
-      {can("stats.import") && <button className="btn p" onClick={() => setModal(true)}>+ {L("Εισαγωγή CSV", "Import CSV")}</button>}
+      {can("stats.import") && <button className="btn p" onClick={() => setModal(true)}>+ {L("Εισαγωγή στατιστικών", "Import statistics")}</button>}
     </div>
-    {s && !s.has_data && <div className="box info">{L("Δεν υπάρχουν στατιστικά για αυτή την περίοδο.", "There are no statistics for this period.")} {can("stats.import") && L("Ανεβάστε ένα αρχείο CSV από το δίκτυο για να ξεκινήσετε.", "Upload a CSV file from the network to start.")}</div>}
+    {s && !s.has_data && <div className="box info">{L("Δεν υπάρχουν στατιστικά για αυτή την περίοδο.", "There are no statistics for this period.")} {can("stats.import") && L("Ανεβάστε ένα αρχείο από το δίκτυο για να ξεκινήσετε.", "Upload a file from the network to start.")}</div>}
     {s && <>
       <div className="grid g4">
         {[[L("Απήχηση", "Reach"), num(t.reach), change(t.reach, p.reach)], [L("Αλληλεπιδράσεις", "Engagements"), num(t.eng), change(t.eng, p.eng)],
@@ -134,6 +137,6 @@ export function Stats() {
             <td data-l={L("Αρχείο", "File")} style={{ wordBreak: "break-all" }}>{i.filename}</td><td data-l={L("Περίοδος", "Period")}>{fmtDay(i.date_from)} – {fmtDay(i.date_to)}</td><td className="num" data-l={L("Γραμμές", "Rows")}>{i.rows}</td></tr>)}</tbody></table>}</section>
     {can("stats.share") && <section className="card stack"><h2>{L("Αποστολή αναφορών με email", "Reports by e-mail")}</h2><Schedules /></section>}
     {can("stats.share") && <section className="card stack"><h2>{L("Σύνδεσμος κοινοποίησης", "Share link")}</h2><ShareLinks start={start} end={end} account={account} /></section>}
-    {modal && <Modal title={L("Εισαγωγή στατιστικών από CSV", "Import statistics from CSV")} onClose={() => setModal(false)}><Import onCancel={() => setModal(false)} onDone={() => { setModal(false); load(); }} /></Modal>}
+    {modal && <Modal title={L("Εισαγωγή στατιστικών", "Import statistics")} onClose={() => setModal(false)}><Import onCancel={() => setModal(false)} onDone={() => { setModal(false); load(); }} /></Modal>}
   </div>;
 }

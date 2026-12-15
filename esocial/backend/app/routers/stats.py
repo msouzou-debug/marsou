@@ -106,8 +106,9 @@ def imports(user: User = Depends(auth.require("stats.view")), db: Session = Depe
 @router.post("/import")
 def import_csv(file: UploadFile = File(...), account_id: int = Form(...), date_format: str = Form("auto"), commit: bool = Form(False),
                user: User = Depends(auth.require("stats.import")), db: Session = Depends(get_db)):
-    """commit=false returns a preview (period, totals, columns used); commit=true stores it.
-    Loading the same account, level and dates again replaces the earlier figures."""
+    """Takes a CSV, an Excel workbook or a zip of CSV files, as the network gives it. commit=false returns a preview
+    (period, totals, columns used) for each part of the file: the figures per day and, when the file has them, the
+    figures per post. commit=true stores them. Loading the same account, level and dates again replaces the earlier figures."""
     acc = db.get(Account, account_id)
     if not acc:
         raise HTTPException(422, "Unknown account")
@@ -115,38 +116,46 @@ def import_csv(file: UploadFile = File(...), account_id: int = Form(...), date_f
         raise HTTPException(422, "Unknown date format")
     raw = file.file.read(20_000_001)
     if len(raw) > 20_000_000:
-        raise HTTPException(413, "The CSV is over 20 MB")
+        raise HTTPException(413, "The file is over 20 MB")
+    name = (file.filename or "file.csv")[:300]
     try:
-        p = csvimport.parse(raw, date_format)
+        parsed = csvimport.parse_file(raw, name, date_format, today())
     except csvimport.CsvError as e:
         raise HTTPException(422, str(e))
-    preview = {"level": p["level"], "rows": len(p["rows"]), "date_from": p["date_from"].isoformat(), "date_to": p["date_to"].isoformat(),
-               "totals": p["totals"], "used": p["used"], "ignored": p["ignored"], "skipped": p["skipped"], "date_format": p["date_format"],
-               "committed": False, "linked": 0}
+
+    def show(p):
+        return {"level": p["level"], "rows": len(p["rows"]), "date_from": p["date_from"].isoformat(), "date_to": p["date_to"].isoformat(),
+                "totals": p["totals"], "used": p["used"], "ignored": p["ignored"], "skipped": p["skipped"], "date_format": p["date_format"],
+                "sheets": p["sheets"]}
+
+    parts = [show(p) for p in parsed["parts"]]
+    # the first part's fields are repeated at the top, as before the file could hold several parts
+    preview = parts[0] | {"parts": parts, "skipped_sheets": parsed["skipped_sheets"], "committed": False, "linked": 0}
     if not commit:
         return preview
-    db.execute(delete(Metric).where(Metric.account_id == acc.id, Metric.source == "csv", Metric.level == p["level"],
-                                    Metric.date >= p["date_from"], Metric.date <= p["date_to"]))
-    imp = StatImport(account_id=acc.id, filename=(file.filename or "file.csv")[:300], level=p["level"], rows=len(p["rows"]),
-                     date_from=p["date_from"], date_to=p["date_to"], totals=p["totals"], user_id=user.id)
-    db.add(imp)
-    db.flush()
-    # link a CSV row to an eSocial post when exactly one published post went to this account that day
-    by_day: dict = {}
-    if p["level"] == "post":
-        for post in db.scalars(select(Post).where(Post.status == "published", Post.scheduled_at.is_not(None))).unique():
-            if acc.id in [a.id for a in post.accounts]:
-                by_day.setdefault(post.scheduled_at.astimezone(TZ).date(), []).append(post.id)
     linked = 0
-    for r in p["rows"]:
-        cand = by_day.get(r["date"], [])
-        pid = cand[0] if len(cand) == 1 else None
-        linked += 1 if pid else 0
-        for m, v in r["metrics"].items():
-            db.add(Metric(account_id=acc.id, post_id=pid, network=acc.network, date=r["date"], metric=m, value=v, source="csv",
-                          level=p["level"], ext_id=r["ext_id"], label=r["label"], import_id=imp.id))
-    audit.log(db, user, "stats.import", "account", acc.id, None, {"file": imp.filename, "rows": imp.rows, "level": imp.level,
-                                                                 "from": preview["date_from"], "to": preview["date_to"], "totals": p["totals"]})
+    for p in parsed["parts"]:
+        db.execute(delete(Metric).where(Metric.account_id == acc.id, Metric.source == "csv", Metric.level == p["level"],
+                                        Metric.date >= p["date_from"], Metric.date <= p["date_to"]))
+        imp = StatImport(account_id=acc.id, filename=name, level=p["level"], rows=len(p["rows"]),
+                         date_from=p["date_from"], date_to=p["date_to"], totals=p["totals"], user_id=user.id)
+        db.add(imp)
+        db.flush()
+        # link a row to an eSocial post when exactly one published post went to this account that day
+        by_day: dict = {}
+        if p["level"] == "post":
+            for post in db.scalars(select(Post).where(Post.status == "published", Post.scheduled_at.is_not(None))).unique():
+                if acc.id in [a.id for a in post.accounts]:
+                    by_day.setdefault(post.scheduled_at.astimezone(TZ).date(), []).append(post.id)
+        for r in p["rows"]:
+            cand = by_day.get(r["date"], [])
+            pid = cand[0] if len(cand) == 1 else None
+            linked += 1 if pid else 0
+            for m, v in r["metrics"].items():
+                db.add(Metric(account_id=acc.id, post_id=pid, network=acc.network, date=r["date"], metric=m, value=v, source="csv",
+                              level=p["level"], ext_id=r["ext_id"], label=r["label"], import_id=imp.id))
+        audit.log(db, user, "stats.import", "account", acc.id, None, {"file": imp.filename, "rows": imp.rows, "level": imp.level,
+                                                                     "from": p["date_from"].isoformat(), "to": p["date_to"].isoformat(), "totals": p["totals"]})
     return preview | {"committed": True, "linked": linked}
 
 
