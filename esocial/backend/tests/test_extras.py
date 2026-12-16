@@ -68,7 +68,7 @@ def test_quarterly_access_review(login):
 def test_manuals_in_the_app(login):
     ed = login(EDITOR)
     docs = ed.get("/api/docs-list").json()
-    assert {d["name"] for d in docs} == {"eSocial_Manual_v1.6.pdf", "eSocial_Manual_v1.6.docx", "eSocial_UAT_v1.5.xlsx"}
+    assert {d["name"] for d in docs} == {"eSocial_Manual_v1.6.pdf", "eSocial_Manual_v1.6.docx", "eSocial_UAT_v1.6.xlsx"}
     pdf = ed.get("/api/docs-file/eSocial_Manual_v1.6.pdf")
     assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-"
     assert ed.get("/api/docs-file/..%2F..%2Fconfig.py").status_code == 404

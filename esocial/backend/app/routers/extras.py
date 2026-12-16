@@ -28,7 +28,7 @@ DOCS_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "docs")
 DOCS = [  # file, Greek title, English title, who it is for
     ("eSocial_Manual_v1.6.pdf", "Οδηγός χρήστη (PDF)", "User guide (PDF)", "all"),
     ("eSocial_Manual_v1.6.docx", "Οδηγός χρήστη (Word)", "User guide (Word)", "all"),
-    ("eSocial_UAT_v1.5.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
+    ("eSocial_UAT_v1.6.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
 ]
 
 
