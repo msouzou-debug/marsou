@@ -251,7 +251,7 @@ def schedule_recipients(db: Session, sc: ReportSchedule) -> list[str]:
 
 def send_schedule(db: Session, sc: ReportSchedule, on: date) -> int:
     start, end = due_period(sc.frequency, on)
-    data = stats_data(db, None, start, end)
+    data = stats_data(db, None, start, end, None, sc.compare or "prev")
     model = reports.stats_model(data, sc.lang, on)
     files = [(f"eSocial_{start.isoformat()}_{end.isoformat()}.{f}", reports.RENDER[f](model), MIME[f]) for f in sc.formats]
     period = f"{reports.dmy(start)} – {reports.dmy(end)}"
@@ -266,7 +266,7 @@ def send_schedule(db: Session, sc: ReportSchedule, on: date) -> int:
 
 
 def _sched_out(db: Session, sc: ReportSchedule) -> dict:
-    return {"id": sc.id, "name": sc.name, "frequency": sc.frequency, "formats": sc.formats, "lang": sc.lang, "include_team": sc.include_team,
+    return {"id": sc.id, "name": sc.name, "frequency": sc.frequency, "formats": sc.formats, "lang": sc.lang, "compare": sc.compare or "prev", "include_team": sc.include_team,
             "recipients": sc.recipients or [], "active": sc.active, "last_period_end": sc.last_period_end.isoformat() if sc.last_period_end else None,
             "all_recipients": schedule_recipients(db, sc)}
 
@@ -276,6 +276,7 @@ class ScheduleIn(BaseModel):
     frequency: str = Field(pattern="^(weekly|monthly)$")
     formats: list[str] = Field(min_length=1)
     lang: str = Field("el", pattern="^(el|en)$")
+    compare: str = Field("prev", pattern="^(prev|year|none)$")
     include_team: bool = True
     recipients: list[str] = []
     active: bool = True
@@ -291,7 +292,7 @@ def _sched_fill(sc: ReportSchedule, body: ScheduleIn):
     if not body.include_team and not emails:
         raise HTTPException(422, "Add at least one recipient")
     sc.name, sc.frequency, sc.formats, sc.lang = body.name.strip(), body.frequency, list(dict.fromkeys(body.formats)), body.lang
-    sc.include_team, sc.recipients, sc.active = body.include_team, emails, body.active
+    sc.include_team, sc.recipients, sc.active, sc.compare = body.include_team, emails, body.active, body.compare
 
 
 @router.get("/schedules")

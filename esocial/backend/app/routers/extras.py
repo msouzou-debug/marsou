@@ -20,7 +20,7 @@ from ..config import settings
 from ..db import get_db, now
 from ..models import AccessReview, Account, Campaign, ShareLink, ShortLink, User
 from .meta import INACTIVE_DAYS
-from .stats import stats_data
+from .stats import compare_period, stats_data
 
 router = APIRouter(prefix="/api", tags=["extras"])
 open_router = APIRouter(tags=["public"])  # no sign-in: the report page and the short-link redirect
@@ -60,6 +60,9 @@ class ShareIn(BaseModel):
     end: date
     account_id: Optional[int] = None
     lang: str = Field("el", pattern="^(el|en)$")
+    compare: str = Field("prev", pattern="^(prev|year|custom|none)$")
+    compare_start: Optional[date] = None
+    compare_end: Optional[date] = None
     days: int = Field(30, ge=1, le=90)
 
 
@@ -80,6 +83,7 @@ def create_share(body: ShareIn, user: User = Depends(auth.require("stats.share")
         raise HTTPException(422, "Choose a period of up to two years, with the start before the end")
     if body.account_id and not db.get(Account, body.account_id):
         raise HTTPException(422, "Unknown account")
+    compare_period(body.start, body.end, body.compare, body.compare_start, body.compare_end)  # refuses a chosen period without both dates
     token = secrets.token_urlsafe(32)
     s = ShareLink(token_hash=_h(token), params=body.model_dump(mode="json", exclude={"days"}),
                   expires_at=now() + timedelta(days=body.days), created_by=user.id)
@@ -104,7 +108,8 @@ def shared_report(token: str, db: Session = Depends(get_db)):
     if not s or s.revoked or s.expires_at < now():
         raise HTTPException(404, "This link is not valid or has expired")
     p = s.params
-    data = stats_data(db, None, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), p.get("account_id"))
+    data = stats_data(db, None, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), p.get("account_id"), p.get("compare", "prev"),
+                      *(date.fromisoformat(p[k]) if p.get(k) else None for k in ("compare_start", "compare_end")))
     s.views += 1
     page = reports.to_html(reports.stats_model(data, p.get("lang", "el"), today()))
     return Response(page, media_type="text/html; charset=utf-8", headers={

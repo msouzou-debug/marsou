@@ -171,7 +171,7 @@ export function Stats() {
           <tbody>{imports.map(i => <tr key={i.id}><td data-l={L("Πότε", "When")}>{fmtDT(i.at)}</td><td data-l={L("Λογαριασμός", "Account")}>{meta.nets[acc(i.account_id).network].n}: {B(acc(i.account_id))}</td>
             <td data-l={L("Αρχείο", "File")} style={{ wordBreak: "break-all" }}>{i.filename}</td><td data-l={L("Περίοδος", "Period")}>{fmtDay(i.date_from)} – {fmtDay(i.date_to)}</td><td className="num" data-l={L("Γραμμές", "Rows")}>{i.rows}</td></tr>)}</tbody></table>}</section>
     {can("stats.share") && <section className="card stack"><h2>{L("Αποστολή αναφορών με email", "Reports by e-mail")}</h2><Schedules /></section>}
-    {can("stats.share") && <section className="card stack"><h2>{L("Σύνδεσμος κοινοποίησης", "Share link")}</h2><ShareLinks start={start} end={end} account={account} /></section>}
+    {can("stats.share") && <section className="card stack"><h2>{L("Σύνδεσμος κοινοποίησης", "Share link")}</h2><ShareLinks start={start} end={end} account={account} compare={cmp} cStart={cStart} cEnd={cEnd} /></section>}
     {modal && <Modal title={L("Εισαγωγή στατιστικών", "Import statistics")} onClose={() => setModal(false)}><Import onCancel={() => setModal(false)} onDone={() => { setModal(false); load(); }} /></Modal>}
   </div>;
 }

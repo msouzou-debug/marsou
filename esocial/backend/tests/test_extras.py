@@ -27,6 +27,13 @@ def test_report_share_link(login):
     assert listed["views"] == 1 and "url" not in listed                   # the address is shown once, never again
     assert ed.delete(f"/api/stats/shares/{s['id']}").status_code == 204
     assert anon.get(path).status_code == 404                              # revoked
+    yr = ed.post("/api/stats/shares", json=body | {"compare": "year"}).json()   # the comparison chosen on screen travels with the link
+    assert "compared with" in anon.get(yr["url"].split("localhost:5173")[1]).text and yr["params"]["compare"] == "year"
+    none = ed.post("/api/stats/shares", json=body | {"compare": "none"}).json()
+    assert "compared with" not in anon.get(none["url"].split("localhost:5173")[1]).text
+    assert ed.post("/api/stats/shares", json=body | {"compare": "custom", "compare_start": "2025-01-01"}).status_code == 422
+    cu = ed.post("/api/stats/shares", json=body | {"compare": "custom", "compare_start": "2025-01-01", "compare_end": "2025-01-31"}).json()
+    assert "01/01/2025 – 31/01/2025" in anon.get(cu["url"].split("localhost:5173")[1]).text
 
 
 def test_short_link_adds_utm_and_counts(login):

@@ -346,6 +346,7 @@ class ReportSchedule(Base):
     frequency: Mapped[str] = mapped_column(String(10))  # weekly | monthly
     formats: Mapped[list] = mapped_column(JSON, default=list)  # pdf, xlsx, pptx, html
     lang: Mapped[str] = mapped_column(String(2), default="el")
+    compare: Mapped[str] = mapped_column(String(10), default="prev", server_default="prev")  # prev | year | none
     include_team: Mapped[bool] = mapped_column(Boolean, default=True)  # every active editor, approver and administrator
     recipients: Mapped[list] = mapped_column(JSON, default=list)  # extra e-mail addresses
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -360,7 +361,7 @@ class ShareLink(Base):
     __tablename__ = "share_links"
     id: Mapped[int] = mapped_column(primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    params: Mapped[dict] = mapped_column(JSON)  # start, end, account_id, lang
+    params: Mapped[dict] = mapped_column(JSON)  # start, end, account_id, lang, compare, compare_start, compare_end
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     views: Mapped[int] = mapped_column(Integer, default=0)

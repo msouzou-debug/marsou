@@ -148,6 +148,12 @@ def test_scheduled_report_goes_once_per_period(login, db):
     assert "30/11/2026 – 06/12/2026" in mail.subject and ".pdf]" in mail.body and ".xlsx]" in mail.body and "Αυτόματο μήνυμα από το eSocial" in mail.body
     assert ed.post(f"/api/stats/schedules/{sc['id']}/send").json()["sent"] == len(sc["all_recipients"])
     assert ed.put(f"/api/stats/schedules/{sc['id']}", json=body | {"include_team": False, "recipients": []}).status_code == 422
+    assert sc["compare"] == "prev" and ed.put(f"/api/stats/schedules/{sc['id']}", json=body | {"compare": "custom"}).status_code == 422
+    assert ed.put(f"/api/stats/schedules/{sc['id']}", json=body | {"compare": "year"}).json()["compare"] == "year"
+    assert ed.post(f"/api/stats/schedules/{sc['id']}/send").status_code == 200
+    db.expire_all()
+    mail = db.scalars(select(EmailOutbox).where(EmailOutbox.to == "ceo.office@example.org").order_by(EmailOutbox.id.desc())).first()
+    assert "την ίδια περίοδο πέρσι" in mail.body
     assert ed.delete(f"/api/stats/schedules/{sc['id']}").status_code == 204
 
 
