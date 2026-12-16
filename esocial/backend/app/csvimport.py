@@ -234,8 +234,18 @@ def parse_file(raw: bytes, filename: str = "", date_format: str = "auto", today:
                     if (r["date"], m) not in rank or score < rank[(r["date"], m)]:
                         days.setdefault(r["date"], {})[m] = v
                         rank[(r["date"], m)] = score
+        # a figure that is zero on every day was not collected by the report (a TikTok year before the account was
+        # linked, for instance): storing it would show "0 followers" as if it were a count
+        empty = {m for m in METRICS if any(m in v for v in days.values()) and not any(v.get(m) for v in days.values())}
+        if empty and len(by_level["day"]) > 1:
+            days = {d: {m: x for m, x in v.items() if m not in empty} for d, v in days.items()}
+            days = {d: v for d, v in days.items() if v}
+            used = {k: v for k, v in used.items() if k not in empty}
         rows = [{"date": d, "ext_id": None, "label": None, "metrics": m} for d, m in sorted(days.items())]
-        parts.append(_summary("day", rows, used, ignored, skipped, by_level["day"][0][1]["date_format"], [n for n, _ in by_level["day"]]))
+        if not rows:
+            by_level["day"] = []
+        if rows:
+            parts.append(_summary("day", rows, used, ignored, skipped, by_level["day"][0][1]["date_format"], [n for n, _ in by_level["day"]]))
     if by_level["post"]:
         rows = [r for _, part in by_level["post"] for r in part["rows"]]
         first = by_level["post"][0][1]

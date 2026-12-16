@@ -263,3 +263,27 @@ def test_meta_content_export_and_instagram_stories():
     day, post = r["parts"]
     assert set(r["skipped_sheets"]) == {"Stories Performance", "Top Stories"}                        # stories are not the account's reach
     assert day["totals"] == {"eng": 12.0} and len(post["rows"]) == 1 and post["totals"] == {"reach": 100.0, "impressions": 150.0, "eng": 9.0}
+
+
+def test_a_figure_that_is_zero_every_day_is_not_stored():
+    """A report for a year before the account was linked gives 0 followers and 0 views on every day: that is "not collected", not a count."""
+    from datetime import datetime
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.title = "Total Followers"
+    wb.active.append(["Date", "Total Followers"])
+    v = wb.create_sheet("Post Views")
+    v.append(["Date", "Post Views"])
+    r = wb.create_sheet("Post Views (2)")
+    r.append(["Date", "Post Views", "Reach"])
+    for d in (1, 2, 3):
+        wb.active.append([datetime(2025, 1, d), 0]), v.append([datetime(2025, 1, d), 0]), r.append([datetime(2025, 1, d), 0, 40 * d])
+    tp = wb.create_sheet("Top Posts")
+    tp.append(["Date", "Message", "Link", "Likes", "Comments", "Shares", "Views", "Reach"]), tp.append([datetime(2025, 1, 2), "Βίντεο", "https://www.tiktok.com/v/1", 5, 1, 2, 300, 240])
+    out = io.BytesIO()
+    wb.save(out)
+    res = csvimport.parse_file(out.getvalue(), "TikTok.xlsx")
+    day, post = res["parts"]
+    assert day["totals"] == {"reach": 240.0} and all(set(x["metrics"]) == {"reach"} for x in day["rows"]) and "followers" not in day["used"]
+    assert post["totals"] == {"reach": 240.0, "impressions": 300.0, "eng": 8.0}
