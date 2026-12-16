@@ -306,3 +306,49 @@ def test_linkedin_report_workbook_counts_every_reaction_and_the_clicks():
     day, post = csvimport.parse_file(out.getvalue(), "LinkedIn.xlsx")["parts"]
     assert day["totals"] == {"reach": 300.0, "impressions": 900.0, "eng": 12.0, "clicks": 61.0} and day["ignored"] == []
     assert post["totals"] == {"eng": 15.0, "clicks": 40.0} and post["ignored"] == []
+
+
+def test_comparison_with_last_year_and_chosen_dates(login, tmp_path):
+    """The same dates a year earlier, a chosen period, and no comparison; the Excel comparison is live formulas."""
+    ed = login(EDITOR)
+    y0, y1 = date(2026, 3, 2), date(2025, 3, 3)                       # both Mondays, one year apart (less a day)
+    days = lambda d0, vals: "Date,Reach,Reactions\n" + "".join(f"{(d0 + timedelta(days=7 * i)).isoformat()},{v},{v // 10}\n" for i, v in enumerate(vals))  # noqa: E731
+    assert load(ed, data=days(y0, (1000, 2000, 3000)).encode(), fmt="auto").status_code == 200
+    assert load(ed, data=days(y1, (500, 500, 1000)).encode(), fmt="auto").status_code == 200
+    q = "start=2026-03-01&end=2026-03-28&account_id=10"
+    s = ed.get(f"/api/stats?{q}&compare=year").json()
+    assert (s["prev_start"], s["prev_end"]) == ("2025-03-01", "2025-03-28")
+    assert s["totals"]["reach"] == 6000 and s["prev"]["reach"] == 2000 and s["accounts"][0]["prev"]["eng"] == 200
+    assert [w["prev_reach"] for w in s["weeks"]][1:4] == [500, 500, 1000]            # last year's weeks line up with this year's
+    s = ed.get(f"/api/stats?{q}").json()                                             # default: the 28 days before
+    assert (s["compare"], s["prev_start"], s["prev_end"], s["prev"]["reach"]) == ("prev", "2026-02-01", "2026-02-28", 0)
+    s = ed.get(f"/api/stats?{q}&compare=custom&compare_start=2025-03-01&compare_end=2025-03-10").json()
+    assert s["prev"]["reach"] == 1000
+    assert ed.get(f"/api/stats?{q}&compare=none").json()["prev"] is None
+    assert ed.get(f"/api/stats?{q}&compare=custom&compare_start=2025-03-01").status_code == 422
+    assert ed.get(f"/api/stats?{q}&compare=week").status_code == 422
+    assert ed.get("/api/stats?start=2024-02-29&end=2024-02-29&compare=year").json()["prev_start"] == "2023-02-28"
+
+    x = ed.get(f"/api/stats/export?format=xlsx&{q}&compare=year&lang=en")
+    wb = load_workbook(io.BytesIO(x.content))
+    assert wb.sheetnames == ["Summary", "Accounts", "Comparison", "Weeks", "Posts"]
+    cmp = wb["Comparison"]
+    cells = {c.coordinate: c for row in cmp.iter_rows() for c in row if c.value is not None}
+    assert cells["D6"].value == 2000 and cells["D6"].font.color.rgb.endswith("0000FF")                  # typed figure, blue
+    link = next(c for c in cells.values() if str(c.value).startswith("='Accounts'!D"))
+    assert link.font.color.rgb.endswith("008000")                                                        # cross-sheet link, green
+    assert any(str(c.value).startswith("=IF(C") for c in cells.values())                                 # change % is a formula
+    if shutil.which("soffice"):
+        calc = _recalc(x.content, tmp_path)
+        vals = [c.value for ws in calc for row in ws.iter_rows() for c in row]
+        assert not [v for v in vals if isinstance(v, str) and v.startswith(("#", "Err:"))]
+        row = next(r for r in calc["Comparison"].iter_rows(values_only=True) if r[0] == "Reach" and r[1] == 6000)
+        assert row[1:5] == (6000, 2000, 4000, 2.0)
+        assert calc["Summary"]["B10"].value == 2.0 and calc["Summary"]["B11"].value == 0                 # reach change, and the check cell
+    for f in ("pdf", "pptx", "html"):
+        r = ed.get(f"/api/stats/export?format={f}&{q}&compare=year&lang=el")
+        assert r.status_code == 200 and len(r.content) > 3000
+    html = ed.get(f"/api/stats/export?format=html&{q}&compare=year&lang=el").text
+    assert "01/03/2025 – 28/03/2025" in html and "stroke-dasharray" in html and "την ίδια περίοδο πέρσι" in html
+    assert "stroke-dasharray" not in ed.get(f"/api/stats/export?format=html&{q}&compare=none&lang=el").text
+    assert ed.get(f"/api/stats/export?format=xlsx&{q}&compare=none").status_code == 200

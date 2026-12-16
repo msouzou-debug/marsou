@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
 from .. import audit, auth, csvimport, reports
@@ -24,8 +24,32 @@ def _accounts(db: Session, user: User) -> list[Account]:
     return [a for a in db.scalars(select(Account).order_by(Account.id)) if g.full or a.unit_key in g.units]
 
 
-def stats_data(db: Session, user: Optional[User], start: date, end: date, account_id: Optional[int] = None) -> dict:
-    """Totals per account for [start, end], the same period before it, weekly series and top posts.
+def year_back(d: date) -> date:
+    try:
+        return d.replace(year=d.year - 1)
+    except ValueError:  # 29 February
+        return d.replace(year=d.year - 1, day=28)
+
+
+def compare_period(start: date, end: date, compare: str = "prev", c_start: Optional[date] = None, c_end: Optional[date] = None) -> Optional[tuple[date, date]]:
+    """The period the figures are compared with: the one just before, the same dates a year earlier, or chosen dates."""
+    if compare == "none":
+        return None
+    if compare == "year":
+        return year_back(start), year_back(end)
+    if compare == "custom":
+        if not c_start or not c_end or c_start > c_end or (c_end - c_start).days > 731:
+            raise HTTPException(422, "Choose both dates of the comparison period, up to two years, with the start before the end")
+        return c_start, c_end
+    if compare != "prev":
+        raise HTTPException(422, "Unknown comparison")
+    span = (end - start).days + 1
+    return start - timedelta(days=span), start - timedelta(days=1)
+
+
+def stats_data(db: Session, user: Optional[User], start: date, end: date, account_id: Optional[int] = None,
+               compare: str = "prev", c_start: Optional[date] = None, c_end: Optional[date] = None) -> dict:
+    """Totals per account for [start, end] and for the comparison period, weekly series and top posts.
 
     Per account and metric, post-level rows are used when the period has any; otherwise day-level
     rows. The two are never added together, so nothing is counted twice.
@@ -35,34 +59,51 @@ def stats_data(db: Session, user: Optional[User], start: date, end: date, accoun
     if account_id and not accounts:
         raise HTTPException(404, "Account not found")
     ids = [a.id for a in accounts]
-    span = (end - start).days + 1
-    p_start, p_end = start - timedelta(days=span), start - timedelta(days=1)
-    rows = db.scalars(select(Metric).where(Metric.account_id.in_(ids), Metric.date >= p_start, Metric.date <= end)).all() if ids else []
+    cmp = compare_period(start, end, compare, c_start, c_end)
+    spans = [(start, end)] + ([cmp] if cmp else [])
+    rows = db.scalars(select(Metric).where(Metric.account_id.in_(ids), or_(*[and_(Metric.date >= lo, Metric.date <= hi) for lo, hi in spans]))).all() if ids else []
+
+    def used(i: int, m: str, lo: date, hi: date):
+        mine = [r for r in rows if r.account_id == i and r.metric == m and lo <= r.date <= hi]
+        post_rows = [r for r in mine if r.level == "post"]
+        return (post_rows, "post") if post_rows else ([r for r in mine if r.level == "day"], "day")
 
     def totals(lo: date, hi: date):
-        per = {i: {m: 0.0 for m in SUMS} | {"posts": 0, "followers": None} for i in ids}
+        per = {}
         for i in ids:
-            mine = [r for r in rows if r.account_id == i and lo <= r.date <= hi]
+            v: dict = {}
             for m in SUMS:
-                post_rows = [r for r in mine if r.metric == m and r.level == "post"]
-                per[i][m] = sum(r.value for r in (post_rows or [r for r in mine if r.metric == m and r.level == "day"]))
-            per[i]["posts"] = len({(r.ext_id or r.label or r.id, r.date) for r in mine if r.level == "post"})
+                rs, level = used(i, m, lo, hi)
+                v[m] = sum(r.value for r in rs)
+                if m == "reach":
+                    v["basis"] = level if rs else None
+            mine = [r for r in rows if r.account_id == i and lo <= r.date <= hi]
+            v["posts"] = len({(r.ext_id or r.label or r.id, r.date) for r in mine if r.level == "post"})
             f = sorted((r for r in mine if r.metric == "followers"), key=lambda r: r.date)
-            per[i]["followers"] = f[-1].value if f else None
+            v["followers"] = f[-1].value if f else None
+            per[i] = v
         return per
 
-    cur, prev = totals(start, end), totals(p_start, p_end)
+    def weekly(lo: date, hi: date, shift: timedelta):
+        """Weekly sums; dates are moved by `shift` first, so a comparison period lines up with the current weeks."""
+        out = {w: {m: 0.0 for m in SUMS} for w in weeks}
+        for i in ids:
+            for m in SUMS:
+                for r in used(i, m, lo, hi)[0]:
+                    d = r.date + shift
+                    w = d - timedelta(days=d.weekday())
+                    if w in out:
+                        out[w][m] += r.value
+        return out
+
     add = lambda per: {m: sum(v[m] for v in per.values()) for m in SUMS} | {  # noqa: E731
         "posts": sum(v["posts"] for v in per.values()), "followers": sum(v["followers"] or 0 for v in per.values())}
     # weekly series, weeks start on Monday
     first = start - timedelta(days=start.weekday())
     weeks = [first + timedelta(days=7 * i) for i in range(((end - first).days // 7) + 1)]
-    series = {w: {m: 0.0 for m in SUMS} for w in weeks}
-    for i in ids:
-        for m in SUMS:
-            mine = [r for r in rows if r.account_id == i and r.metric == m and start <= r.date <= end]
-            for r in ([x for x in mine if x.level == "post"] or [x for x in mine if x.level == "day"]):
-                series[r.date - timedelta(days=r.date.weekday())][m] += r.value
+    cur, series = totals(start, end), weekly(start, end, timedelta(0))
+    prev = totals(*cmp) if cmp else None
+    c_series = weekly(*cmp, start - cmp[0]) if cmp else None
     posts: dict = {}
     for r in rows:
         if r.level == "post" and start <= r.date <= end:
@@ -72,10 +113,13 @@ def stats_data(db: Session, user: Optional[User], start: date, end: date, accoun
                 p[r.metric] += r.value
     top = sorted(posts.values(), key=lambda p: -p["eng"])[:10]
     return {
-        "start": start.isoformat(), "end": end.isoformat(), "prev_start": p_start.isoformat(), "prev_end": p_end.isoformat(),
-        "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, **cur[a.id]} for a in accounts],
-        "totals": add(cur), "prev": add(prev),
-        "weeks": [{"week": w.isoformat(), **series[w]} for w in weeks], "top": top,
+        "start": start.isoformat(), "end": end.isoformat(), "compare": compare,
+        "prev_start": cmp[0].isoformat() if cmp else None, "prev_end": cmp[1].isoformat() if cmp else None,
+        "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, **cur[a.id],
+                      "prev": prev[a.id] if cmp else None} for a in accounts],
+        "totals": add(cur), "prev": add(prev) if cmp else None,
+        "weeks": [{"week": w.isoformat(), **series[w], "prev_reach": c_series[w]["reach"] if cmp else None,
+                   "prev_eng": c_series[w]["eng"] if cmp else None} for w in weeks], "top": top,
         "has_data": any(start <= r.date <= end for r in rows),
     }
 
@@ -90,8 +134,9 @@ def _period(start: Optional[date], end: Optional[date]) -> tuple[date, date]:
 
 @router.get("")
 def get_stats(start: Optional[date] = None, end: Optional[date] = None, account_id: Optional[int] = None,
+              compare: str = "prev", compare_start: Optional[date] = None, compare_end: Optional[date] = None,
               user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
-    return stats_data(db, user, *_period(start, end), account_id)
+    return stats_data(db, user, *_period(start, end), account_id, compare, compare_start, compare_end)
 
 
 @router.get("/imports")
@@ -165,7 +210,8 @@ MIME = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.she
 
 @router.get("/export")
 def export(format: str, scope: str = "stats", start: Optional[date] = None, end: Optional[date] = None, account_id: Optional[int] = None,
-           campaign_id: Optional[int] = None, lang: str = "el", user: User = Depends(auth.require("stats.export")), db: Session = Depends(get_db)):
+           campaign_id: Optional[int] = None, lang: str = "el",
+           compare: str = "prev", compare_start: Optional[date] = None, compare_end: Optional[date] = None, user: User = Depends(auth.require("stats.export")), db: Session = Depends(get_db)):
     if format not in MIME or lang not in ("el", "en") or scope not in ("stats", "campaign"):
         raise HTTPException(422, "Unknown format, language or scope")
     if scope == "campaign":
@@ -177,7 +223,7 @@ def export(format: str, scope: str = "stats", start: Optional[date] = None, end:
         name = f"eSocial_campaign_{c.id}_{today().isoformat()}"
     else:
         s, e = _period(start, end)
-        model = reports.stats_model(stats_data(db, user, s, e, account_id), lang, today())
+        model = reports.stats_model(stats_data(db, user, s, e, account_id, compare, compare_start, compare_end), lang, today())
         name = f"eSocial_statistics_{s.isoformat()}_{e.isoformat()}"
     data = reports.RENDER[format](model)
     audit.log(db, user, "report.export", scope, campaign_id if scope == "campaign" else account_id, None, {"format": format, "lang": lang})

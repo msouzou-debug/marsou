@@ -15,17 +15,21 @@ export function ExportButtons({ query }: { query: string }) {
   </div>;
 }
 
-function LineChart({ labels, values, title }: { labels: string[]; values: number[]; title: string }) {
-  const max = Math.max(...values, 1), n = values.length, W = 720, H = 200;
+function LineChart({ labels, values, values2, title, names }: { labels: string[]; values: number[]; values2?: number[]; title: string; names?: [string, string] }) {
+  const max = Math.max(...values, ...(values2 || []), 1), n = values.length, W = 720, H = 200;
   const x = (i: number) => 56 + (n === 1 ? 320 : i * (640 / (n - 1))), y = (v: number) => 170 - (v / max) * 140;
-  const step = Math.ceil(n / 9);
-  return <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} style={{ width: "100%", maxHeight: 260 }}>
+  const step = Math.ceil(n / 9), dots = n <= 60;
+  return <><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} style={{ width: "100%", maxHeight: 260 }}>
     {[0, 0.5, 1].map(f => <g key={f}><line x1={56} x2={700} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" />
       <text x={50} y={y(max * f) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">{num(max * f)}</text></g>)}
+    {values2 && <polyline fill="none" stroke="var(--muted)" strokeWidth={2} strokeDasharray="6 4" points={values2.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />}
     <polyline fill="none" stroke="var(--blue-deep)" strokeWidth={2.5} points={values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-    {values.map((v, i) => <g key={i}><circle cx={x(i)} cy={y(v)} r={4} fill="var(--blue-deep)"><title>{labels[i]}: {num(v)}</title></circle>
+    {values.map((v, i) => <g key={i}>{dots && <circle cx={x(i)} cy={y(v)} r={4} fill="var(--blue-deep)"><title>{labels[i]}: {num(v)}{values2 ? ` / ${num(values2[i])}` : ""}</title></circle>}
       {i % step === 0 && <text x={x(i)} y={190} textAnchor="middle" fontSize={12} fill="var(--muted)">{labels[i]}</text>}</g>)}
-  </svg>;
+  </svg>
+    {values2 && names && <div className="row small muted" style={{ gap: 16 }}>
+      <span><svg width="28" height="8" aria-hidden="true"><line x1="0" x2="28" y1="4" y2="4" stroke="var(--blue-deep)" strokeWidth="2.5" /></svg> {names[0]}</span>
+      <span><svg width="28" height="8" aria-hidden="true"><line x1="0" x2="28" y1="4" y2="4" stroke="var(--muted)" strokeWidth="2" strokeDasharray="6 4" /></svg> {names[1]}</span></div>}</>;
 }
 
 function Import({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
@@ -81,17 +85,23 @@ export function Stats() {
   const today = new Date(), ago = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
   const [start, setStart] = useState(ymd(ago(27))); const [end, setEnd] = useState(ymd(today));
   const [account, setAccount] = useState("");
+  const [cmp, setCmp] = useState("prev"); const [cStart, setCStart] = useState(""); const [cEnd, setCEnd] = useState("");
   const [s, setS] = useState<any>(null); const [imports, setImports] = useState<any[]>([]);
   const [modal, setModal] = useState(false);
-  const query = `start=${start}&end=${end}${account ? "&account_id=" + account : ""}`;
-  const load = () => { if (start && end && start <= end) { api.get("/stats?" + query).then(setS).catch(err); api.get("/stats/imports").then(setImports).catch(() => { }); } };
+  const cmpOk = cmp !== "custom" || (!!cStart && !!cEnd && cStart <= cEnd);
+  const query = `start=${start}&end=${end}${account ? "&account_id=" + account : ""}&compare=${cmp}${cmp === "custom" ? `&compare_start=${cStart}&compare_end=${cEnd}` : ""}`;
+  const load = () => { if (start && end && start <= end && cmpOk) { api.get("/stats?" + query).then(setS).catch(err); api.get("/stats/imports").then(setImports).catch(() => { }); } };
   useEffect(load, [query]);
   const preset = (a: Date, b: Date) => { setStart(ymd(a)); setEnd(ymd(b)); };
-  const change = (cur: number, prev: number) => !prev ? L("χωρίς στοιχεία προηγούμενης περιόδου", "no figures for the previous period") : cur / prev - 1 > 10 ? L("τα στοιχεία της προηγούμενης περιόδου δεν είναι πλήρη", "the previous period's figures are incomplete") : `${cur >= prev ? "+" : ""}${pct(cur / prev - 1)} ${L("από την προηγούμενη περίοδο", "on the previous period")}`;
+  const what = cmp === "year" ? L("την ίδια περίοδο πέρσι", "the same period last year") : cmp === "custom" ? L("την περίοδο σύγκρισης", "the comparison period") : L("την προηγούμενη περίοδο", "the previous period");
+  const change = (cur: number, prev: number) => !prev ? L("χωρίς στοιχεία για ", "no figures for ") + what : cur / prev - 1 > 10 ? L(`τα στοιχεία για ${what} δεν είναι πλήρη`, `the figures for ${what} are incomplete`) : `${cur >= prev ? "+" : ""}${pct(cur / prev - 1)} ${L("από", "on")} ${what} (${num(prev)})`;
+  const delta = (cur: number, prev: number) => !prev ? "–" : `${cur >= prev ? "+" : ""}${pct(cur / prev - 1)}`;
   const acc = (id: number) => meta.accounts.find((a: any) => a.id === id);
   const t = s?.totals, p = s?.prev;
   const withData = (s?.accounts || []).filter((a: any) => a.posts || a.reach || a.impressions || a.eng || a.clicks || a.followers != null);
   const shown = withData.length ? withData : (s?.accounts || []);
+  const cmpShown = p ? s.accounts.filter((a: any) => a.basis || a.prev.basis) : [];
+  const mixed = cmpShown.filter((a: any) => a.basis && a.prev.basis && a.basis !== a.prev.basis), empty = cmpShown.filter((a: any) => a.basis && !a.prev.basis), gone = cmpShown.filter((a: any) => !a.basis && a.prev.basis);
   return <div className="stack">
     <div className="row" style={{ alignItems: "flex-end" }}>
       <Field label={L("Από", "From")}><input type="date" value={start} max={end} onChange={e => setStart(e.target.value)} /></Field>
@@ -101,24 +111,48 @@ export function Stats() {
       <div className="row" style={{ gap: 6 }}>
         <button className="btn sm" onClick={() => preset(ago(27), today)}>{L("4 εβδομάδες", "4 weeks")}</button>
         <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), today.getMonth(), 1), today)}>{L("Αυτός ο μήνας", "This month")}</button>
-        <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0))}>{L("Προηγούμενος μήνας", "Last month")}</button></div>
+        <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0))}>{L("Προηγούμενος μήνας", "Last month")}</button>
+        <button className="btn sm" onClick={() => preset(new Date(today.getFullYear(), 0, 1), today)}>{L("Φέτος", "This year")}</button></div>
+      <Field label={L("Σύγκριση με", "Compare with")}><select value={cmp} onChange={e => setCmp(e.target.value)}>
+        <option value="prev">{L("Προηγούμενη περίοδο", "Previous period")}</option><option value="year">{L("Ίδια περίοδο πέρσι", "Same period last year")}</option>
+        <option value="custom">{L("Ημερομηνίες που επιλέγω", "Dates I choose")}</option><option value="none">{L("Χωρίς σύγκριση", "No comparison")}</option></select></Field>
+      {cmp === "custom" && <><Field label={L("Σύγκριση από", "Compare from")}><input type="date" value={cStart} max={cEnd || undefined} onChange={e => setCStart(e.target.value)} /></Field>
+        <Field label={L("Σύγκριση έως", "Compare to")}><input type="date" value={cEnd} min={cStart || undefined} onChange={e => setCEnd(e.target.value)} /></Field></>}
       <span className="sp" />
       {can("stats.import") && <button className="btn p" onClick={() => setModal(true)}>+ {L("Εισαγωγή στατιστικών", "Import statistics")}</button>}
     </div>
     {s && !s.has_data && <div className="box info">{L("Δεν υπάρχουν στατιστικά για αυτή την περίοδο.", "There are no statistics for this period.")} {can("stats.import") && L("Ανεβάστε ένα αρχείο από το δίκτυο για να ξεκινήσετε.", "Upload a file from the network to start.")}</div>}
+    {!cmpOk && <div className="box info">{L("Επιλέξτε τις δύο ημερομηνίες της περιόδου σύγκρισης.", "Choose both dates of the comparison period.")}</div>}
     {s && <>
+      {p && <p className="small muted" style={{ margin: 0 }}>{L("Σύγκριση με", "Compared with")} {fmtDay(s.prev_start)} – {fmtDay(s.prev_end)}</p>}
       <div className="grid g4">
-        {[[L("Απήχηση", "Reach"), num(t.reach), change(t.reach, p.reach)], [L("Αλληλεπιδράσεις", "Engagements"), num(t.eng), change(t.eng, p.eng)],
-          [L("Κλικ σε συνδέσμους", "Link clicks"), num(t.clicks), change(t.clicks, p.clicks)],
+        {[[L("Απήχηση", "Reach"), num(t.reach), p ? change(t.reach, p.reach) : ""], [L("Αλληλεπιδράσεις", "Engagements"), num(t.eng), p ? change(t.eng, p.eng) : ""],
+          [L("Κλικ σε συνδέσμους", "Link clicks"), num(t.clicks), p ? change(t.clicks, p.clicks) : ""],
           [L("Αλληλεπιδράσεις προς απήχηση", "Engagement rate"), t.reach ? (t.eng / t.reach * 100).toLocaleString("el-GR", { maximumFractionDigits: 1 }) + "%" : "–", `${num(t.posts)} ${L("αναρτήσεις", "posts")}`]]
           .map(([l, v, n]) => <div key={l} className="card kpi"><div className="l">{l}</div><div className="v">{v}</div><div className="small muted">{n}</div></div>)}
       </div>
       <ExportButtons query={query} />
       {s.has_data && <section className="card"><h2>{L("Απήχηση ανά εβδομάδα", "Reach by week")}</h2>
-        <LineChart title={L("Απήχηση ανά εβδομάδα", "Reach by week")} labels={s.weeks.map((w: any) => fmtDay(w.week).slice(0, 5))} values={s.weeks.map((w: any) => w.reach)} />
+        <LineChart title={L("Απήχηση ανά εβδομάδα", "Reach by week")} labels={s.weeks.map((w: any) => fmtDay(w.week).slice(0, 5))} values={s.weeks.map((w: any) => w.reach)}
+          values2={p ? s.weeks.map((w: any) => w.prev_reach) : undefined} names={[`${fmtDay(s.start)} – ${fmtDay(s.end)}`, p ? `${fmtDay(s.prev_start)} – ${fmtDay(s.prev_end)}` : ""]} />
         <details><summary className="small">{L("Τα ίδια στοιχεία σε πίνακα", "The same figures as a table")}</summary>
-          <table className="t resp" style={{ marginTop: 8 }}><thead><tr><th>{L("Εβδομάδα από", "Week starting")}</th><th className="num">{L("Απήχηση", "Reach")}</th><th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Κλικ", "Clicks")}</th></tr></thead>
-            <tbody>{s.weeks.map((w: any) => <tr key={w.week}><td data-l={L("Εβδομάδα από", "Week starting")}>{fmtDay(w.week)}</td><td className="num" data-l={L("Απήχηση", "Reach")}>{num(w.reach)}</td><td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(w.eng)}</td><td className="num" data-l={L("Κλικ", "Clicks")}>{num(w.clicks)}</td></tr>)}</tbody></table></details></section>}
+          <table className="t resp" style={{ marginTop: 8 }}><thead><tr><th>{L("Εβδομάδα από", "Week starting")}</th><th className="num">{L("Απήχηση", "Reach")}</th><th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Κλικ", "Clicks")}</th>{p && <th className="num">{L("Απήχηση, σύγκριση", "Reach, comparison")}</th>}</tr></thead>
+            <tbody>{s.weeks.map((w: any) => <tr key={w.week}><td data-l={L("Εβδομάδα από", "Week starting")}>{fmtDay(w.week)}</td><td className="num" data-l={L("Απήχηση", "Reach")}>{num(w.reach)}</td><td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(w.eng)}</td><td className="num" data-l={L("Κλικ", "Clicks")}>{num(w.clicks)}</td>{p && <td className="num" data-l={L("Απήχηση, σύγκριση", "Reach, comparison")}>{num(w.prev_reach)}</td>}</tr>)}</tbody></table></details></section>}
+      {p && <section className="card"><h2>{L("Σύγκριση περιόδων", "Period comparison")}</h2>
+        <p className="small muted" style={{ marginTop: 4 }}>{fmtDay(s.start)} – {fmtDay(s.end)} {L("με", "against")} {fmtDay(s.prev_start)} – {fmtDay(s.prev_end)}</p>
+        <table className="t resp"><thead><tr><th>{L("Δείκτης", "Measure")}</th><th className="num">{L("Περίοδος", "Period")}</th><th className="num">{L("Περίοδος σύγκρισης", "Comparison period")}</th><th className="num">{L("Μεταβολή", "Change")}</th><th className="num">{L("Μεταβολή %", "Change %")}</th></tr></thead>
+          <tbody>{([["posts", L("Αναρτήσεις", "Posts")], ["reach", L("Απήχηση", "Reach")], ["impressions", L("Εμφανίσεις", "Impressions")], ["eng", L("Αλληλεπιδράσεις", "Engagements")], ["clicks", L("Κλικ", "Clicks")]] as [string, string][]).map(([k, l]) =>
+            <tr key={k}><td data-l={L("Δείκτης", "Measure")}>{l}</td><td className="num" data-l={L("Περίοδος", "Period")}>{num(t[k])}</td><td className="num" data-l={L("Περίοδος σύγκρισης", "Comparison period")}>{num(p[k])}</td>
+              <td className="num" data-l={L("Μεταβολή", "Change")}>{num(t[k] - p[k])}</td><td className="num" data-l={L("Μεταβολή %", "Change %")}>{delta(t[k], p[k])}</td></tr>)}</tbody></table>
+        <h3 style={{ margin: "18px 0 0" }}>{L("Ανά λογαριασμό", "By account")}</h3>
+        <table className="t resp" style={{ marginTop: 8 }}><thead><tr><th>{L("Λογαριασμός", "Account")}</th><th className="num">{L("Απήχηση", "Reach")}</th><th className="num">{L("Απήχηση, σύγκριση", "Reach, comparison")}</th><th className="num">{L("Μεταβολή %", "Change %")}</th>
+          <th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Αλληλεπιδράσεις, σύγκριση", "Engagements, comparison")}</th><th className="num">{L("Μεταβολή %", "Change %")}</th></tr></thead>
+          <tbody>{cmpShown.map((a: any) => <tr key={a.id}><td data-l={L("Λογαριασμός", "Account")}>{meta.nets[a.network].n}: {B(a)}</td>
+            <td className="num" data-l={L("Απήχηση", "Reach")}>{num(a.reach)}</td><td className="num" data-l={L("Απήχηση, σύγκριση", "Reach, comparison")}>{num(a.prev.reach)}</td><td className="num" data-l={L("Μεταβολή %", "Change %")}>{delta(a.reach, a.prev.reach)}</td>
+            <td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(a.eng)}</td><td className="num" data-l={L("Αλληλεπιδράσεις, σύγκριση", "Engagements, comparison")}>{num(a.prev.eng)}</td><td className="num" data-l={L("Μεταβολή %", "Change %")}>{delta(a.eng, a.prev.eng)}</td></tr>)}</tbody></table>
+        {mixed.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{L("Η σύγκριση δεν γίνεται με τα ίδια στοιχεία (σε μία περίοδο ανά ανάρτηση, στην άλλη ανά ημέρα) για: ", "The comparison is not like for like (per-post figures in one period, daily figures in the other) for: ")}{mixed.map((a: any) => `${meta.nets[a.network].n}: ${B(a)}`).join(", ")}.</p>}
+        {empty.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{L("Χωρίς στοιχεία στην περίοδο σύγκρισης: ", "No figures in the comparison period: ")}{empty.map((a: any) => `${meta.nets[a.network].n}: ${B(a)}`).join(", ")}.</p>}
+        {gone.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{L("Χωρίς στοιχεία απήχησης στην περίοδο, ενώ υπάρχουν στην περίοδο σύγκρισης: ", "No reach figures in the period, although the comparison period has them: ")}{gone.map((a: any) => `${meta.nets[a.network].n}: ${B(a)}`).join(", ")}.</p>}</section>}
       <section className="card"><h2>{L("Ανά λογαριασμό", "By account")}</h2>
         <table className="t resp" style={{ marginTop: 10 }}><thead><tr><th>{L("Λογαριασμός", "Account")}</th><th className="num">{L("Αναρτήσεις", "Posts")}</th><th className="num">{L("Απήχηση", "Reach")}</th><th className="num">{L("Εμφανίσεις", "Impressions")}</th><th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Κλικ", "Clicks")}</th><th className="num">{L("Ακόλουθοι", "Followers")}</th></tr></thead>
           <tbody>{shown.map((a: any) => <tr key={a.id}><td data-l={L("Λογαριασμός", "Account")}><span className="net" aria-hidden="true">{meta.nets[a.network].s}</span> {meta.nets[a.network].n}: {B(a)}</td>

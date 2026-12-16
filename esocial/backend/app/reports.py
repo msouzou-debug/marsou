@@ -39,13 +39,22 @@ def fmt(v, kind: str) -> str:
     return ("€ " + s) if kind in ("eur", "eur2") else s
 
 
-def _change(cur: float, prev: float, lang: str) -> str:
+WHAT = {"prev": ("την προηγούμενη περίοδο", "the previous period"), "year": ("την ίδια περίοδο πέρσι", "the same period last year"),
+        "custom": ("την περίοδο σύγκρισης", "the comparison period")}
+
+
+def _change(cur: float, prev: float, lang: str, mode: str = "prev") -> str:
     if not prev:
-        return T(lang, "χωρίς στοιχεία προηγούμενης περιόδου", "no figures for the previous period")
+        return T(lang, "χωρίς στοιχεία για ", "no figures for ") + T(lang, *WHAT[mode])
     c = (cur - prev) / prev
     if c > 10:  # more than eleven times the earlier figure: the earlier period was only partly loaded, so a percentage would mislead
-        return T(lang, "τα στοιχεία της προηγούμενης περιόδου δεν είναι πλήρη", "the previous period's figures are incomplete")
-    return ("+" if c >= 0 else "") + fmt(c, "pct") + T(lang, " από την προηγούμενη περίοδο", " on the previous period")
+        return T(lang, "τα στοιχεία για ", "the figures for ") + T(lang, *WHAT[mode]) + T(lang, " δεν είναι πλήρη", " are incomplete")
+    return ("+" if c >= 0 else "") + fmt(c, "pct") + T(lang, " από ", " on ") + T(lang, *WHAT[mode])
+
+
+def _ratio(cur, prev):
+    """Change as a fraction, or None when there is nothing to compare with."""
+    return (cur - prev) / prev if prev else None
 
 
 def _polish(sentences: list[str], lang: str) -> tuple[list[str], bool]:
@@ -61,39 +70,77 @@ def _polish(sentences: list[str], lang: str) -> tuple[list[str], bool]:
 
 def stats_model(s: dict, lang: str, today: date) -> dict:
     L = lambda el, en: T(lang, el, en)  # noqa: E731
-    t, p = s["totals"], s["prev"]
+    t, p, mode = s["totals"], s.get("prev"), s.get("compare", "prev")
+    ch = (lambda k: _change(t[k], p[k], lang, mode)) if p else (lambda k: "")  # noqa: E731
     rate = t["eng"] / t["reach"] if t["reach"] else 0
-    accounts = [[a["name_en"] if lang == "en" else a["name_el"], rules.NETS[a["network"]]["n"], a["posts"], a["reach"], a["impressions"],
+    nm = lambda a: a["name_en"] if lang == "en" else a["name_el"]  # noqa: E731
+    accounts = [[nm(a), rules.NETS[a["network"]]["n"], a["posts"], a["reach"], a["impressions"],
                  a["eng"], a["clicks"], a["followers"]] for a in s["accounts"]]
     best = max(s["accounts"], key=lambda a: a["eng"], default=None)
     summary = [L(f"Από {dmy(s['start'])} έως {dmy(s['end'])} οι αναρτήσεις έφτασαν σε {fmt(t['reach'], 'int')} χρήστες και συγκέντρωσαν {fmt(t['eng'], 'int')} αλληλεπιδράσεις και {fmt(t['clicks'], 'int')} κλικ.",
-                 f"From {dmy(s['start'])} to {dmy(s['end'])} posts reached {fmt(t['reach'], 'int')} people, with {fmt(t['eng'], 'int')} engagements and {fmt(t['clicks'], 'int')} link clicks."),
-               L(f"Απήχηση: {_change(t['reach'], p['reach'], lang)}. Αλληλεπιδράσεις: {_change(t['eng'], p['eng'], lang)}.",
-                 f"Reach: {_change(t['reach'], p['reach'], lang)}. Engagements: {_change(t['eng'], p['eng'], lang)}.")]
+                 f"From {dmy(s['start'])} to {dmy(s['end'])} posts reached {fmt(t['reach'], 'int')} people, with {fmt(t['eng'], 'int')} engagements and {fmt(t['clicks'], 'int')} link clicks.")]
+    if p:
+        summary.append(L(f"Απήχηση: {ch('reach')}. Αλληλεπιδράσεις: {ch('eng')}.", f"Reach: {ch('reach')}. Engagements: {ch('eng')}."))
     if best and best["eng"]:
-        nm = best["name_en"] if lang == "en" else best["name_el"]
-        summary.append(L(f"Τις περισσότερες αλληλεπιδράσεις είχε ο λογαριασμός {nm} ({rules.NETS[best['network']]['n']}).",
-                         f"The account with the most engagements was {nm} ({rules.NETS[best['network']]['n']})."))
+        summary.append(L(f"Τις περισσότερες αλληλεπιδράσεις είχε ο λογαριασμός {nm(best)} ({rules.NETS[best['network']]['n']}).",
+                         f"The account with the most engagements was {nm(best)} ({rules.NETS[best['network']]['n']})."))
     summary, by_ai = _polish(summary, lang)
-    acc_name = {a["id"]: (a["name_en"] if lang == "en" else a["name_el"]) for a in s["accounts"]}
+    acc_name = {a["id"]: nm(a) for a in s["accounts"]}
+    subtitle = L(f"Περίοδος {dmy(s['start'])} – {dmy(s['end'])}", f"Period {dmy(s['start'])} – {dmy(s['end'])}")
+    cmp_tables, cmp_notes = [], []
+    chart = {"title": L("Απήχηση ανά εβδομάδα", "Reach by week"), "labels": [dmy(w["week"])[:5] for w in s["weeks"]],
+             "name": L("Απήχηση", "Reach"), "values": [w["reach"] for w in s["weeks"]]}
+    wk_cols = [(L("Εβδομάδα από", "Week starting"), "date"), (L("Απήχηση", "Reach"), "int"), (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Κλικ", "Clicks"), "int")]
+    wk_rows = [[w["week"], w["reach"], w["eng"], w["clicks"]] for w in s["weeks"]]
+    if p:
+        span = f"{dmy(s['prev_start'])} – {dmy(s['prev_end'])}"
+        subtitle += L(f" · σύγκριση με {span}", f" · compared with {span}")
+        c_lbl, p_lbl = L("Περίοδος σύγκρισης", "Comparison period"), L("Περίοδος", "Period")
+        meas = [("posts", L("Αναρτήσεις", "Posts")), ("reach", L("Απήχηση", "Reach")), ("impressions", L("Εμφανίσεις", "Impressions")),
+                ("eng", L("Αλληλεπιδράσεις", "Engagements")), ("clicks", L("Κλικ", "Clicks"))]
+        cmp_tables = [
+            {"key": "compare", "title": L(f"Σύγκριση με {span}", f"Compared with {span}"), "total": False,
+             "cols": [(L("Δείκτης", "Measure"), "text"), (p_lbl, "int"), (c_lbl, "int"), (L("Μεταβολή", "Change"), "int"), (L("Μεταβολή %", "Change %"), "pct")],
+             "rows": [[lbl, t[k], p[k], t[k] - p[k], _ratio(t[k], p[k])] for k, lbl in meas]},
+            {"key": "accounts_cmp", "title": L("Σύγκριση ανά λογαριασμό", "Comparison by account"), "total": True,
+             "cols": [(L("Λογαριασμός", "Account"), "text"), (L("Απήχηση", "Reach"), "int"), (L("Απήχηση, σύγκριση", "Reach, comparison"), "int"), (L("Μεταβολή %", "Change %"), "pct"),
+                      (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Αλληλεπιδράσεις, σύγκριση", "Engagements, comparison"), "int"), (L("Μεταβολή % ", "Change % "), "pct")],
+             "rows": [[f"{rules.NETS[a['network']]['n']}: {acc_name[a['id']]}", a["reach"], a["prev"]["reach"], _ratio(a["reach"], a["prev"]["reach"]),
+                       a["eng"], a["prev"]["eng"], _ratio(a["eng"], a["prev"]["eng"])] for a in s["accounts"]]}]
+        chart |= {"name": L(f"Απήχηση {dmy(s['start'])} – {dmy(s['end'])}", f"Reach {dmy(s['start'])} – {dmy(s['end'])}"),
+                  "name2": L(f"Απήχηση {span}", f"Reach {span}"), "values2": [w["prev_reach"] for w in s["weeks"]]}
+        wk_cols.append((L("Απήχηση, περίοδος σύγκρισης", "Reach, comparison period"), "int"))
+        wk_rows = [r + [w["prev_reach"]] for r, w in zip(wk_rows, s["weeks"])]
+        days = lambda a, b: (date.fromisoformat(b) - date.fromisoformat(a)).days + 1  # noqa: E731
+        d1, d2 = days(s["start"], s["end"]), days(s["prev_start"], s["prev_end"])
+        if d1 != d2:
+            cmp_notes.append(L(f"Οι δύο περίοδοι δεν έχουν την ίδια διάρκεια ({d1} και {d2} ημέρες).", f"The two periods are not the same length ({d1} and {d2} days)."))
+        nm = lambda a, _n=nm: f"{rules.NETS[a['network']]['n']}: {_n(a)}"  # noqa: E731
+        none = [nm(a) for a in s["accounts"] if a["basis"] and not a["prev"]["basis"]]
+        if none:
+            cmp_notes.append(L("Χωρίς στοιχεία στην περίοδο σύγκρισης: ", "No figures in the comparison period: ") + ", ".join(none) + ".")
+        gone = [nm(a) for a in s["accounts"] if a["prev"]["basis"] and not a["basis"]]
+        if gone:
+            cmp_notes.append(L("Χωρίς στοιχεία απήχησης στην περίοδο, ενώ υπάρχουν στην περίοδο σύγκρισης: ", "No reach figures in the period, although the comparison period has them: ") + ", ".join(gone) + ".")
+        mixed = [nm(a) for a in s["accounts"] if a["basis"] and a["prev"]["basis"] and a["basis"] != a["prev"]["basis"]]
+        if mixed:
+            cmp_notes.append(L("Η σύγκριση δεν γίνεται με τα ίδια στοιχεία (σε μία περίοδο ανά ανάρτηση, στην άλλη ανά ημέρα) για: ",
+                               "The comparison is not like for like (per-post figures in one period, daily figures in the other) for: ") + ", ".join(mixed) + ".")
     return {
         "scope": "stats", "lang": lang, "title": L("Στατιστικά μέσων κοινωνικής δικτύωσης", "Social media statistics"),
-        "subtitle": L(f"Περίοδος {dmy(s['start'])} – {dmy(s['end'])}", f"Period {dmy(s['start'])} – {dmy(s['end'])}"),
+        "subtitle": subtitle,
         "generated": dmy(today), "summary": summary, "summary_by_ai": by_ai, "raw": s,
-        "kpis": [{"label": L("Απήχηση", "Reach"), "value": t["reach"], "kind": "int", "note": _change(t["reach"], p["reach"], lang)},
-                 {"label": L("Αλληλεπιδράσεις", "Engagements"), "value": t["eng"], "kind": "int", "note": _change(t["eng"], p["eng"], lang)},
-                 {"label": L("Κλικ σε συνδέσμους", "Link clicks"), "value": t["clicks"], "kind": "int", "note": _change(t["clicks"], p["clicks"], lang)},
+        "kpis": [{"label": L("Απήχηση", "Reach"), "value": t["reach"], "kind": "int", "note": ch("reach")},
+                 {"label": L("Αλληλεπιδράσεις", "Engagements"), "value": t["eng"], "kind": "int", "note": ch("eng")},
+                 {"label": L("Κλικ σε συνδέσμους", "Link clicks"), "value": t["clicks"], "kind": "int", "note": ch("clicks")},
                  {"label": L("Αλληλεπιδράσεις προς απήχηση", "Engagement rate"), "value": rate, "kind": "pct", "note": L("αλληλεπιδράσεις / απήχηση", "engagements / reach")}],
-        "chart": {"title": L("Απήχηση ανά εβδομάδα", "Reach by week"), "labels": [dmy(w["week"])[:5] for w in s["weeks"]],
-                  "name": L("Απήχηση", "Reach"), "values": [w["reach"] for w in s["weeks"]]},
-        "tables": [
+        "chart": chart,
+        "tables": cmp_tables[:1] + [
             {"key": "accounts", "title": L("Ανά λογαριασμό", "By account"), "total": True,
              "cols": [(L("Λογαριασμός", "Account"), "text"), (L("Δίκτυο", "Network"), "text"), (L("Αναρτήσεις", "Posts"), "int"), (L("Απήχηση", "Reach"), "int"),
                       (L("Εμφανίσεις", "Impressions"), "int"), (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Κλικ", "Clicks"), "int"), (L("Ακόλουθοι", "Followers"), "int")],
-             "rows": accounts},
-            {"key": "weeks", "title": L("Ανά εβδομάδα", "By week"), "total": True,
-             "cols": [(L("Εβδομάδα από", "Week starting"), "date"), (L("Απήχηση", "Reach"), "int"), (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Κλικ", "Clicks"), "int")],
-             "rows": [[w["week"], w["reach"], w["eng"], w["clicks"]] for w in s["weeks"]]},
+             "rows": accounts}] + cmp_tables[1:] + [
+            {"key": "weeks", "title": L("Ανά εβδομάδα", "By week"), "total": True, "cols": wk_cols, "rows": wk_rows},
             {"key": "top", "title": L("Αναρτήσεις με τις περισσότερες αλληλεπιδράσεις", "Posts with the most engagements"), "total": False,
              "cols": [(L("Ημερομηνία", "Date"), "date"), (L("Λογαριασμός", "Account"), "text"), (L("Ανάρτηση", "Post"), "text"), (L("Απήχηση", "Reach"), "int"),
                       (L("Αλληλεπιδράσεις", "Engagements"), "int"), (L("Κλικ", "Clicks"), "int")],
@@ -101,7 +148,7 @@ def stats_model(s: dict, lang: str, today: date) -> dict:
         ],
         "notes": [L("Πηγή: αρχεία που εξάγονται από τα δίκτυα και εισάγονται στο eSocial. Οι αλληλεπιδράσεις είναι αντιδράσεις, σχόλια και κοινοποιήσεις· τα κλικ μετρώνται χωριστά.", "Source: files exported from the networks and loaded into eSocial. Engagements are reactions, comments and shares; clicks are counted separately."),
                   L("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.",
-                    "Reach is the sum of each post's reach. The same person can be counted in more than one post.")],
+                    "Reach is the sum of each post's reach. The same person can be counted in more than one post.")] + cmp_notes,
     }
 
 
@@ -212,18 +259,43 @@ def to_xlsx(m: dict) -> bytes:
     q = lambda name: f"'{name}'"  # noqa: E731
 
     if m["scope"] == "stats":
-        acc, wk, top = m["tables"]
-        n_acc, n_wk, n_top = L("Λογαριασμοί", "Accounts"), L("Εβδομάδες", "Weeks"), L("Αναρτήσεις", "Posts")
+        tb = {x["key"]: x for x in m["tables"]}
+        acc, wk, top, raw = tb["accounts"], tb["weeks"], tb["top"], m["raw"]
+        n_acc, n_wk, n_top, n_cmp = L("Λογαριασμοί", "Accounts"), L("Εβδομάδες", "Weeks"), L("Αναρτήσεις", "Posts"), L("Σύγκριση", "Comparison")
         wa = wb.create_sheet(n_acc)
         title(wa, acc["title"])
         f1, l1, t1 = sheet_table(wa, acc, extra=[(L("Αλληλεπιδράσεις προς απήχηση", "Engagement rate"), "pct", lambda r: f"=IF(D{r}=0,0,F{r}/D{r})")])
-        p = m["raw"]["prev"]
-        prow = t1 + 2
-        put(wa, f"A{prow}", L("Προηγούμενη περίοδος", "Previous period") + f" ({dmy(m['raw']['prev_start'])} – {dmy(m['raw']['prev_end'])})", calc, bold=True)
-        for letter, key in (("C", "posts"), ("D", "reach"), ("E", "impressions"), ("F", "eng"), ("G", "clicks")):
-            put(wa, f"{letter}{prow}", p[key], inp, "int")
-            put(wa, f"{letter}{prow + 1}", f"=IF({letter}{prow}=0,0,{letter}{t1}/{letter}{prow}-1)", calc, "pct")
-        put(wa, f"A{prow + 1}", L("Μεταβολή", "Change"), calc, bold=True)
+        cmp_rows = []
+        if raw.get("prev"):
+            # comparison period: typed figures per account, then live formulas against the Accounts sheet
+            wc = wb.create_sheet(n_cmp)
+            title(wc, tb["compare"]["title"])
+            ctbl = {"total": True, "cols": [(lbl, kind) for lbl, kind in acc["cols"][:7]],
+                    "rows": [r[:2] + [a["prev"][k] for k in ("posts", "reach", "impressions", "eng", "clicks")] for r, a in zip(acc["rows"], raw["accounts"])]}
+            fc, lc, tc = sheet_table(wc, ctbl, top=5)
+            put(wc, "A4", L("Στοιχεία της περιόδου σύγκρισης ", "Figures of the comparison period ") + f"{dmy(raw['prev_start'])} – {dmy(raw['prev_end'])}", calc, bold=True)
+            for j, h in enumerate(("", L("Μεταβολή απήχησης %", "Reach change %"), L("Μεταβολή αλληλεπιδράσεων %", "Engagements change %")), 8):
+                if h:
+                    c = put(wc, f"{col(j)}5", h, head)
+                    c.fill, c.alignment = fill, Alignment(wrap_text=True, vertical="center")
+                    wc.column_dimensions[col(j)].width = 18
+            for i in range(len(ctbl["rows"]) + 1):  # one row per account, then the total row
+                rc, ra = fc + i, f1 + i
+                for letter, src in (("I", "D"), ("J", "F")):
+                    put(wc, f"{letter}{rc}", f'=IF({src}{rc}=0,"",{q(n_acc)}!{src}{ra}/{src}{rc}-1)', link, "pct", bold=rc == tc)
+            top2 = tc + 3
+            for j, h in enumerate((L("Δείκτης", "Measure"), L("Περίοδος", "Period"), L("Περίοδος σύγκρισης", "Comparison period"), L("Μεταβολή", "Change"), L("Μεταβολή %", "Change %")), 1):
+                put(wc, f"{col(j)}{top2}", h, head).fill = fill
+            for i, (lbl, letter) in enumerate(zip([r[0] for r in tb["compare"]["rows"]], "CDEFG")):
+                r = top2 + 1 + i
+                put(wc, f"A{r}", lbl)
+                put(wc, f"B{r}", f"={q(n_acc)}!{letter}{t1}", link, "int")
+                put(wc, f"C{r}", f"={letter}{tc}", calc, "int")
+                put(wc, f"D{r}", f"=B{r}-C{r}", calc, "int")
+                put(wc, f"E{r}", f'=IF(C{r}=0,"",B{r}/C{r}-1)', calc, "pct")
+                cmp_rows.append((lbl, r))
+            for i, n in enumerate(m["notes"][2:]):
+                put(wc, f"A{top2 + 8 + i}", n, F(color="5F6368"))
         ww = wb.create_sheet(n_wk)
         title(ww, wk["title"])
         f2, l2, t2 = sheet_table(ww, wk)
@@ -231,8 +303,11 @@ def to_xlsx(m: dict) -> bytes:
             ch = LineChart()
             ch.title, ch.height, ch.width = m["chart"]["title"], 8, 18
             ch.add_data(Reference(ww, min_col=2, min_row=f2 - 1, max_row=l2), titles_from_data=True)
+            if len(wk["cols"]) > 4:
+                ch.add_data(Reference(ww, min_col=5, min_row=f2 - 1, max_row=l2), titles_from_data=True)
+                ch.series[1].graphicalProperties.line.dashStyle = "dash"
             ch.set_categories(Reference(ww, min_col=1, min_row=f2, max_row=l2))
-            ww.add_chart(ch, "F4")
+            ww.add_chart(ch, "G4")
         wt = wb.create_sheet(n_top)
         title(wt, top["title"])
         sheet_table(wt, top, extra=[(L("Αλληλεπιδράσεις προς απήχηση", "Engagement rate"), "pct", lambda r: f"=IF(D{r}=0,0,E{r}/D{r})")])
@@ -242,8 +317,15 @@ def to_xlsx(m: dict) -> bytes:
                 (m["kpis"][3]["label"], "=IF(B4=0,0,B5/B4)", "pct", L("Αλληλεπιδράσεις / απήχηση", "Engagements / reach")),
                 (L("Αναρτήσεις", "Posts"), f"={q(n_acc)}!C{t1}", "int", ""),
                 (L("Ακόλουθοι", "Followers"), f"={q(n_acc)}!H{t1}", "int", L("Τελευταία τιμή κάθε λογαριασμού στην περίοδο", "Latest figure of each account in the period")),
-                (L("Μεταβολή απήχησης από την προηγούμενη περίοδο", "Reach change on the previous period"), f"={q(n_acc)}!D{prow + 1}", "pct", ""),
                 (L("Έλεγχος: απήχηση εβδομάδων μείον απήχηση λογαριασμών (πρέπει 0)", "Check: weekly reach minus account reach (must be 0)"), f"={q(n_wk)}!B{t2}-{q(n_acc)}!D{t1}", "int", "")]
+        if not cmp_rows:
+            rows[6:6] = [(L("Χωρίς σύγκριση περιόδων", "No period comparison"), "", "text", "")]
+        else:
+            what = T(lang, *WHAT[raw.get("compare", "prev")])
+            line = lambda i: (f"{cmp_rows[i][0]}: " + L(f"μεταβολή από {what}", f"change on {what}"), f"={q(n_cmp)}!E{cmp_rows[i][1]}", "pct",  # noqa: E731
+                              f"{dmy(raw['prev_start'])} – {dmy(raw['prev_end'])}")
+            rows[6:6] = [line(1)]          # reach, above the check row
+            rows += [line(3), line(4)]     # engagements and clicks
     else:
         nets = m["tables"][0]
         n_net = L("Δίκτυα", "Networks")
@@ -361,8 +443,9 @@ def to_pdf(m: dict) -> bytes:
         d = Drawing(W, 150)
         c = VerticalBarChart() if ch.get("bar") else HorizontalLineChart()
         c.x, c.y, c.width, c.height = 46, 24, W - 60, 110
-        c.data = [ch["values"]]
-        c.categoryAxis.categoryNames = ch["labels"]
+        c.data = [ch["values"]] + ([ch["values2"]] if ch.get("values2") else [])
+        step = -(-len(ch["labels"]) // 12)  # at most a dozen labels, so they do not run into each other
+        c.categoryAxis.categoryNames = [l if i % step == 0 else "" for i, l in enumerate(ch["labels"])]
         c.categoryAxis.labels.fontName = c.valueAxis.labels.fontName = reg
         c.categoryAxis.labels.fontSize = c.valueAxis.labels.fontSize = 7.5
         c.valueAxis.valueMin = 0
@@ -371,8 +454,12 @@ def to_pdf(m: dict) -> bytes:
             c.bars[0].fillColor = blue
         else:
             c.lines[0].strokeColor, c.lines[0].strokeWidth = blue, 2
+            if ch.get("values2"):
+                c.lines[1].strokeColor, c.lines[1].strokeWidth, c.lines[1].strokeDashArray = colors.HexColor("#8A9099"), 1.5, (4, 3)
         d.add(c)
         story += [Paragraph(esc(ch["title"]), h2), d]
+        if ch.get("values2"):
+            story.append(Paragraph(esc(T(lang, "Συνεχής γραμμή: ", "Solid line: ") + ch["name"] + T(lang, ". Διακεκομμένη: ", ". Dashed: ") + ch["name2"] + "."), small))
     for tbl in m["tables"]:
         if not tbl["rows"]:
             continue
@@ -454,9 +541,17 @@ def to_pptx(m: dict) -> bytes:
         cd = CategoryChartData()
         cd.categories = ch["labels"]
         cd.add_series(ch["name"], ch["values"])
+        if ch.get("values2"):
+            cd.add_series(ch["name2"], ch["values2"])
         g = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED if ch.get("bar") else XL_CHART_TYPE.LINE_MARKERS, Inches(0.6), Inches(1.4), Inches(12.1), Inches(5.3), cd).chart
         g.has_legend, g.font.name, g.font.size = False, "Arial", Pt(12)
         g.plots[0].series[0].format.line.color.rgb = blue
+        if ch.get("values2"):
+            from pptx.enum.chart import XL_LEGEND_POSITION
+            from pptx.enum.dml import MSO_LINE
+            g.has_legend, g.legend.position, g.legend.include_in_layout = True, XL_LEGEND_POSITION.BOTTOM, False
+            g.plots[0].series[1].format.line.color.rgb = RGBColor(0x8A, 0x90, 0x99)
+            g.plots[0].series[1].format.line.dash_style = MSO_LINE.DASH
         if ch.get("bar"):
             g.plots[0].series[0].format.fill.solid()
             g.plots[0].series[0].format.fill.fore_color.rgb = blue
@@ -506,15 +601,20 @@ def to_html(m: dict) -> bytes:
     chart = ""
     ch = m.get("chart")
     if ch and any(ch["values"]):
-        vals, mx, n = ch["values"], max(ch["values"]) or 1, len(ch["values"])
+        vals, v2, n = ch["values"], ch.get("values2") or [], len(ch["values"])
+        mx = max(vals + v2) or 1
         X = lambda i: 50 + (i + (0.5 if ch.get("bar") or n == 1 else 0)) * (640 / (n if ch.get("bar") or n == 1 else n - 1))  # noqa: E731
         Y = lambda v: 190 - v / mx * 160  # noqa: E731
         marks = "".join(f'<rect x="{X(i) - 18:.1f}" y="{Y(v):.1f}" width="36" height="{190 - Y(v):.1f}" fill="#{BLUE}"/>' for i, v in enumerate(vals)) if ch.get("bar") or n == 1 \
             else f'<polyline fill="none" stroke="#{BLUE}" stroke-width="2.5" points="{" ".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(vals))}"/>'
-        labels = "".join(f'<text x="{X(i):.1f}" y="208" text-anchor="middle" font-size="11" fill="#5F6368">{e(l)}</text>' for i, l in enumerate(ch["labels"]))
+        if v2 and n > 1:
+            marks = f'<polyline fill="none" stroke="#8A9099" stroke-width="2" stroke-dasharray="6 4" points="{" ".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(v2))}"/>' + marks
+        labels = "".join(f'<text x="{X(i):.1f}" y="208" text-anchor="middle" font-size="11" fill="#5F6368">{e(l)}</text>' for i, l in enumerate(ch["labels"]) if i % -(-n // 12) == 0)
         chart = (f'<h2>{e(ch["title"])}</h2><svg viewBox="0 0 720 216" role="img" aria-label="{e(ch["title"])}" style="width:100%;max-width:720px">'
                  f'<line x1="50" y1="190" x2="700" y2="190" stroke="#{LINE}"/><text x="46" y="34" text-anchor="end" font-size="11" fill="#5F6368">{e(fmt(mx, "int"))}</text>'
                  f'<text x="46" y="194" text-anchor="end" font-size="11" fill="#5F6368">0</text>{marks}{labels}</svg>')
+        if v2:
+            chart += f'<p class="m" style="font-size:13px">{e(T(lang, "Συνεχής γραμμή: ", "Solid line: ") + ch["name"] + T(lang, ". Διακεκομμένη: ", ". Dashed: ") + ch["name2"] + ".")}</p>'
     tables = ""
     for tbl in m["tables"]:
         if not tbl["rows"]:
