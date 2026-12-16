@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.6.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.7.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.6", "16/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.7", "16/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -292,8 +292,11 @@ def greek():
          "«Ίδια περίοδο πέρσι»: οι ίδιες ημερομηνίες έναν χρόνο πριν.",
          "«Ημερομηνίες που επιλέγω»: γράφετε εσείς από πότε έως πότε.",
          "«Χωρίς σύγκριση»: η οθόνη δείχνει μόνο την περίοδο."])
-    P("Οι κάρτες στο πάνω μέρος δείχνουν τη μεταβολή και, σε παρένθεση, τον αριθμό της περιόδου σύγκρισης. Στο γράφημα η συνεχής γραμμή είναι η περίοδος και η διακεκομμένη η περίοδος σύγκρισης. Ο πίνακας «Σύγκριση περιόδων» δίνει αναρτήσεις, απήχηση, εμφανίσεις, αλληλεπιδράσεις και κλικ για τις δύο περιόδους, με τη μεταβολή σε αριθμό και σε ποσοστό, στο σύνολο και ανά λογαριασμό. Το κουμπί «Φέτος» ορίζει την περίοδο από την 1η Ιανουαρίου έως σήμερα.")
-    NOTE("Η σύγκριση στέκει μόνο όταν οι δύο περίοδοι έχουν τα ίδια στοιχεία. Κάτω από τον πίνακα το eSocial γράφει ποιοι λογαριασμοί δεν έχουν στοιχεία σε μία από τις δύο περιόδους και πού τα στοιχεία δεν είναι του ίδιου είδους (ανά ανάρτηση στη μία, ανά ημέρα στην άλλη). Όταν ο αριθμός της περιόδου είναι πάνω από έντεκα φορές ο αριθμός της περιόδου σύγκρισης, δεν εμφανίζεται ποσοστό. Συνήθως αυτό σημαίνει ότι για την περίοδο σύγκρισης έχει φορτωθεί μόνο μέρος των αρχείων.")
+    P("Οι κάρτες στο πάνω μέρος δείχνουν τη μεταβολή και, σε παρένθεση, τον αριθμό της περιόδου σύγκρισης. Το κουμπί «Φέτος» ορίζει την περίοδο από την 1η Ιανουαρίου έως σήμερα.")
+    P("Ο πίνακας «Σύγκριση ανά δείκτη» έχει μία γραμμή για κάθε δείκτη: αναρτήσεις, απήχηση, εμφανίσεις, αλληλεπιδράσεις και κλικ. Δίπλα δίπλα βλέπετε την περίοδο, την περίοδο σύγκρισης, τη μεταβολή σε αριθμό και τη μεταβολή σε ποσοστό. Όταν συγκρίνετε δύο διαφορετικά έτη, οι στήλες γράφουν τα έτη, για παράδειγμα «2026» και «2025». Η αύξηση φαίνεται με πράσινο και η μείωση με κόκκινο.")
+    P("Στο «Ανά λογαριασμό» διαλέγετε έναν δείκτη και βλέπετε τις ίδιες στήλες για κάθε λογαριασμό, με γραμμή συνόλου. Η στήλη «Μερίδιο στη μεταβολή» δείχνει πόσο από τη συνολική μεταβολή οφείλεται σε κάθε λογαριασμό.")
+    P("Το γράφημα δείχνει την απήχηση ανά εβδομάδα: η συνεχής γραμμή είναι η περίοδος και η διακεκομμένη η περίοδος σύγκρισης. Όταν η περίοδος ξεπερνά τις 16 εβδομάδες, το γράφημα γίνεται ανά μήνα, με δύο ράβδους για κάθε μήνα, μία για κάθε περίοδο.")
+    NOTE("Η σύγκριση στέκει μόνο όταν οι δύο περίοδοι έχουν τα ίδια στοιχεία. Κάτω από τον πίνακα το eSocial γράφει ποιοι λογαριασμοί δεν έχουν στοιχεία σε μία από τις δύο περιόδους. Η μεταβολή % δείχνει «–» όταν η περίοδος σύγκρισης είναι μηδέν ή όταν ο αριθμός της περιόδου είναι πάνω από έντεκα φορές μεγαλύτερος. Συνήθως αυτό σημαίνει ότι για την περίοδο σύγκρισης έχει φορτωθεί μόνο μέρος των αρχείων. Το μερίδιο στη μεταβολή δείχνει «–» όταν οι μεταβολές των λογαριασμών αλληλοεξουδετερώνονται.")
     H2("Εισαγωγή αρχείου στατιστικών")
     STEPS(["Στο δίκτυο, εξαγάγετε τα στατιστικά σε CSV. Στο Meta Business Suite, για παράδειγμα: Insights, Περιεχόμενο, Εξαγωγή δεδομένων.",
            "Στο eSocial πατήστε «+ Εισαγωγή στατιστικών», επιλέξτε τον λογαριασμό και το αρχείο.",
@@ -302,7 +305,7 @@ def greek():
     P("Αν το eSocial δεν μπορεί να καταλάβει αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα, σας ζητά να το ορίσετε. Τα αρχεία της Meta γράφουν πρώτα τον μήνα. Αν ανεβάσετε ξανά αρχείο για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, τα παλιά στοιχεία αντικαθίστανται και δεν μετριούνται δύο φορές.")
     SHOT("import_el.png", "Εικόνα 8. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
     H2("Αναφορές")
-    P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο. Η αναφορά περιέχει τη σύγκριση που έχετε επιλέξει στην οθόνη. Στο Excel τη βρίσκετε στο φύλλο «Σύγκριση»: τα στοιχεία της περιόδου σύγκρισης είναι γραμμένα με μπλε και οι μεταβολές υπολογίζονται με τύπους.")
+    P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο. Η αναφορά περιέχει τη σύγκριση που έχετε επιλέξει στην οθόνη, με τις ίδιες στήλες: περίοδος, περίοδος σύγκρισης, μεταβολή και μεταβολή %. Στο Excel τη βρίσκετε στο φύλλο «Σύγκριση»: τα στοιχεία της περιόδου σύγκρισης είναι γραμμένα με μπλε και οι μεταβολές υπολογίζονται με τύπους. Για μεγάλες περιόδους υπάρχει και το φύλλο «Μήνες». Στο φύλλο «Σύνοψη» τα κελιά ελέγχου πρέπει να δείχνουν 0.")
     NOTE("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.")
     SHOT("stats_el.png", "Εικόνα 9. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
     H2("Αποστολή αναφορών με email")
@@ -459,8 +462,11 @@ def english():
          "“Same period last year”: the same dates one year earlier.",
          "“Dates I choose”: you type the start and the end yourself.",
          "“No comparison”: the screen shows the period only."])
-    P("The cards at the top show the change and, in brackets, the figure for the comparison period. On the chart the solid line is the period and the dashed line is the comparison period. The “Period comparison” table gives posts, reach, impressions, engagements and clicks for both periods, with the change as a number and as a percentage, in total and by account. The “This year” button sets the period from 1 January to today.")
-    NOTE("A comparison only holds when both periods have the same kind of figures. Under the table eSocial lists the accounts that have no figures in one of the two periods, and the accounts where the figures differ in kind (per post in one period, per day in the other). When the period's figure is more than eleven times the comparison figure, no percentage is shown. That usually means only some of the files for the comparison period have been loaded.")
+    P("The cards at the top show the change and, in brackets, the figure for the comparison period. The “This year” button sets the period from 1 January to today.")
+    P("The “Variance by measure” table has one row per measure: posts, reach, impressions, engagements and clicks. Side by side you see the period, the comparison period, the variance as a number and the variance as a percentage. When you compare two different years, the columns carry the years, for example “2026” and “2025”. A rise is green and a fall is red.")
+    P("Under “By account” you pick a measure and see the same columns for each account, with a total row. The “Share of variance” column shows how much of the total variance comes from each account.")
+    P("The chart shows reach by week: the solid line is the period and the dashed line is the comparison period. When the period is longer than 16 weeks the chart goes by month, with two bars for each month, one per period.")
+    NOTE("A comparison only holds when both periods have the same kind of figures. Under the table eSocial lists the accounts that have no figures in one of the two periods. Variance % shows “–” when the comparison period is zero or when the period's figure is more than eleven times larger. That usually means only some of the files for the comparison period have been loaded. Share of variance shows “–” when the accounts' variances cancel each other out.")
     H2("Importing a statistics file")
     STEPS(["On the network, export the statistics as CSV. In Meta Business Suite, for example: Insights, Content, Export data.",
            "In eSocial click “+ Import statistics” and choose the account and the file.",
@@ -469,7 +475,7 @@ def english():
     P("If eSocial cannot tell whether dates are written day/month or month/day, it asks you to say. Meta files put the month first. If you load a file again for the same account and dates, the earlier figures are replaced and nothing is counted twice.")
     SHOT("import_en.png", "Figure 8. Checking a CSV file before saving")
     H2("Reports")
-    P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green. The report carries the comparison you chose on screen. In Excel it is on the “Comparison” sheet: the comparison period’s figures are typed in blue and the changes are formulas.")
+    P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green. The report carries the comparison you chose on screen, with the same columns: period, comparison period, variance and variance %. In Excel it is on the “Comparison” sheet: the comparison period’s figures are typed in blue and the variances are formulas. Long periods also get a “Months” sheet. On the “Summary” sheet the check cells must read 0.")
     NOTE("Reach is the sum of each post's reach. The same person can be counted in more than one post.")
     SHOT("stats_en.png", "Figure 9. Statistics with the period comparison and the report buttons")
     H2("Reports by e-mail")
