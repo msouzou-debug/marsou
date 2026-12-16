@@ -26,10 +26,11 @@ COLS = {
     "impressions": ["impressions", "views", "video views", "post views", "εμφανίσεις", "προβολές"],
     "eng": ["engagements", "engagement", "total engagements", "total engagement", "post engagements", "interactions", "content interactions",
             "reactions, comments and shares", "αλληλεπιδράσεις"],
-    "clicks": ["link clicks", "clicks", "total clicks", "url clicks", "κλικ σε συνδέσμους", "κλικ"],
+    "clicks": ["link clicks", "clicks", "total clicks", "url clicks", "post clicks (all)", "post clicks", "κλικ σε συνδέσμους", "κλικ"],
     "followers": ["followers", "total followers", "page followers", "total page follows", "ακόλουθοι"],
 }
 ENG_PARTS = ["reactions", "likes", "likes and reactions", "comments", "shares", "saves", "reposts", "replies", "story replies", "social actions",
+             "support", "celebrate", "love", "funny", "insightful",  # LinkedIn's other reactions, beside "likes"
              "post reactions", "post comments", "post shares", "αντιδράσεις", "σχόλια", "κοινοποιήσεις"]
 # columns that together make one figure, when the single column is not in the table
 SUMS = {"impressions": [["organic views", "paid views"]]}

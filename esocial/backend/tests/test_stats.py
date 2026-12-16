@@ -287,3 +287,22 @@ def test_a_figure_that_is_zero_every_day_is_not_stored():
     day, post = res["parts"]
     assert day["totals"] == {"reach": 240.0} and all(set(x["metrics"]) == {"reach"} for x in day["rows"]) and "followers" not in day["used"]
     assert post["totals"] == {"reach": 240.0, "impressions": 300.0, "eng": 8.0}
+
+
+def test_linkedin_report_workbook_counts_every_reaction_and_the_clicks():
+    from datetime import datetime
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.title = "Impressions"
+    wb.active.append(["Date", "Impressions", "Unique Impressions"]), wb.active.append([datetime(2026, 1, 1), 900, 300])
+    e = wb.create_sheet("Engagements")
+    e.append(["Date", "Likes", "Comments", "Reposts", "Post Clicks (All)"]), e.append([datetime(2026, 1, 1), 9, 1, 2, 61])
+    tp = wb.create_sheet("Top Posts")
+    tp.append(["Date", "Message", "Link", "Likes", "Support", "Celebrate", "Love", "Funny", "Insightful", "Comments", "Reposts", "Clicks"])
+    tp.append([datetime(2026, 1, 1, 9, 0), "Ανάρτηση", "https://www.linkedin.com/feed/update/urn:li:ugcPost:1", 5, 1, 2, 3, 0, 1, 1, 2, 40])
+    out = io.BytesIO()
+    wb.save(out)
+    day, post = csvimport.parse_file(out.getvalue(), "LinkedIn.xlsx")["parts"]
+    assert day["totals"] == {"reach": 300.0, "impressions": 900.0, "eng": 12.0, "clicks": 61.0} and day["ignored"] == []
+    assert post["totals"] == {"eng": 15.0, "clicks": 40.0} and post["ignored"] == []
