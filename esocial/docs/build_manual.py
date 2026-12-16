@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.5.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.6.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.5", "02/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.6", "16/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -285,7 +285,15 @@ def greek():
     SHOT("campaign_el.png", "Εικόνα 7. Οθόνη εκστρατείας με αποτελέσματα ανά δίκτυο")
 
     H1("9. Στατιστικά και αναφορές")
-    P("Τα στατιστικά έρχονται από τα αρχεία που εξάγει κάθε δίκτυο (CSV, Excel ή zip). Τα ανεβάζετε όπως είναι, χωρίς αλλαγές. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε, σε σύγκριση με την προηγούμενη περίοδο ίδιας διάρκειας.")
+    P("Τα στατιστικά έρχονται από τα αρχεία που εξάγει κάθε δίκτυο (CSV, Excel ή zip). Τα ανεβάζετε όπως είναι, χωρίς αλλαγές. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε και τα συγκρίνει με άλλη περίοδο.")
+    H2("Σύγκριση περιόδων")
+    P("Στο πεδίο «Σύγκριση με» ορίζετε με ποια περίοδο συγκρίνονται τα στοιχεία. Αν δεν αλλάξετε κάτι, η σύγκριση γίνεται με την προηγούμενη περίοδο ίδιας διάρκειας.")
+    BL(["«Προηγούμενη περίοδο»: οι ίδιες σε αριθμό ημέρες ακριβώς πριν. Για τον Νοέμβριο, οι 30 ημέρες πριν από την 1η Νοεμβρίου.",
+         "«Ίδια περίοδο πέρσι»: οι ίδιες ημερομηνίες έναν χρόνο πριν.",
+         "«Ημερομηνίες που επιλέγω»: γράφετε εσείς από πότε έως πότε.",
+         "«Χωρίς σύγκριση»: η οθόνη δείχνει μόνο την περίοδο."])
+    P("Οι κάρτες στο πάνω μέρος δείχνουν τη μεταβολή και, σε παρένθεση, τον αριθμό της περιόδου σύγκρισης. Στο γράφημα η συνεχής γραμμή είναι η περίοδος και η διακεκομμένη η περίοδος σύγκρισης. Ο πίνακας «Σύγκριση περιόδων» δίνει αναρτήσεις, απήχηση, εμφανίσεις, αλληλεπιδράσεις και κλικ για τις δύο περιόδους, με τη μεταβολή σε αριθμό και σε ποσοστό, στο σύνολο και ανά λογαριασμό. Το κουμπί «Φέτος» ορίζει την περίοδο από την 1η Ιανουαρίου έως σήμερα.")
+    NOTE("Η σύγκριση στέκει μόνο όταν οι δύο περίοδοι έχουν τα ίδια στοιχεία. Κάτω από τον πίνακα το eSocial γράφει ποιοι λογαριασμοί δεν έχουν στοιχεία σε μία από τις δύο περιόδους και πού τα στοιχεία δεν είναι του ίδιου είδους (ανά ανάρτηση στη μία, ανά ημέρα στην άλλη). Όταν ο αριθμός της περιόδου είναι πάνω από έντεκα φορές ο αριθμός της περιόδου σύγκρισης, δεν εμφανίζεται ποσοστό. Συνήθως αυτό σημαίνει ότι για την περίοδο σύγκρισης έχει φορτωθεί μόνο μέρος των αρχείων.")
     H2("Εισαγωγή αρχείου στατιστικών")
     STEPS(["Στο δίκτυο, εξαγάγετε τα στατιστικά σε CSV. Στο Meta Business Suite, για παράδειγμα: Insights, Περιεχόμενο, Εξαγωγή δεδομένων.",
            "Στο eSocial πατήστε «+ Εισαγωγή στατιστικών», επιλέξτε τον λογαριασμό και το αρχείο.",
@@ -294,13 +302,13 @@ def greek():
     P("Αν το eSocial δεν μπορεί να καταλάβει αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα, σας ζητά να το ορίσετε. Τα αρχεία της Meta γράφουν πρώτα τον μήνα. Αν ανεβάσετε ξανά αρχείο για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, τα παλιά στοιχεία αντικαθίστανται και δεν μετριούνται δύο φορές.")
     SHOT("import_el.png", "Εικόνα 8. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
     H2("Αναφορές")
-    P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο.")
+    P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο. Η αναφορά περιέχει τη σύγκριση που έχετε επιλέξει στην οθόνη. Στο Excel τη βρίσκετε στο φύλλο «Σύγκριση»: τα στοιχεία της περιόδου σύγκρισης είναι γραμμένα με μπλε και οι μεταβολές υπολογίζονται με τύπους.")
     NOTE("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.")
-    SHOT("stats_el.png", "Εικόνα 9. Στατιστικά με τα κουμπιά για την αναφορά")
+    SHOT("stats_el.png", "Εικόνα 9. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
     H2("Αποστολή αναφορών με email")
-    P("Στο κάτω μέρος της οθόνης ορίζετε αναφορές που φεύγουν μόνες τους: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα. Επιλέγετε μορφές αρχείων και παραλήπτες. Η επιλογή «Στην ομάδα Μάρκετινγκ» στέλνει σε όλους τους ενεργούς συντάκτες, υπεύθυνους έγκρισης και διαχειριστές. Άλλες διευθύνσεις τις γράφετε μία σε κάθε γραμμή. Με το «Αποστολή τώρα» δοκιμάζετε ότι οι παραλήπτες λαμβάνουν την αναφορά.")
+    P("Στο κάτω μέρος της οθόνης ορίζετε αναφορές που φεύγουν μόνες τους: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα. Επιλέγετε μορφές αρχείων, παραλήπτες και σύγκριση: με την προηγούμενη περίοδο, με την ίδια περίοδο πέρσι ή χωρίς σύγκριση. Η επιλογή «Στην ομάδα Μάρκετινγκ» στέλνει σε όλους τους ενεργούς συντάκτες, υπεύθυνους έγκρισης και διαχειριστές. Άλλες διευθύνσεις τις γράφετε μία σε κάθε γραμμή. Με το «Αποστολή τώρα» δοκιμάζετε ότι οι παραλήπτες λαμβάνουν την αναφορά.")
     H2("Σύνδεσμος κοινοποίησης")
-    P("Με το «Δημιουργία συνδέσμου» παίρνετε μια διεύθυνση που ανοίγει την αναφορά της περιόδου χωρίς σύνδεση στο eSocial. Ορίζετε αν λήγει σε 7, 30 ή 90 ημέρες. Η διεύθυνση εμφανίζεται μία φορά: αντιγράψτε τη αμέσως. Με το «Ακύρωση» ο σύνδεσμος παύει να ανοίγει. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.")
+    P("Με το «Δημιουργία συνδέσμου» παίρνετε μια διεύθυνση που ανοίγει την αναφορά της περιόδου χωρίς σύνδεση στο eSocial. Η αναφορά ανοίγει με τη σύγκριση που είχατε επιλέξει όταν δημιουργήσατε τον σύνδεσμο. Ορίζετε αν λήγει σε 7, 30 ή 90 ημέρες. Η διεύθυνση εμφανίζεται μία φορά: αντιγράψτε τη αμέσως. Με το «Ακύρωση» ο σύνδεσμος παύει να ανοίγει. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.")
 
     H1("10. Ιδέες")
     P("Στις «Ιδέες» η ομάδα κρατά ιδέες και συνδέσμους σε παραδείγματα άλλων οργανισμών και ψηφίζει όσες αξίζουν. Το «Μετατροπή σε πρόχειρο» ανοίγει πρόχειρη ανάρτηση με το κείμενο της ιδέας.")
@@ -444,7 +452,15 @@ def english():
     SHOT("campaign_en.png", "Figure 7. A campaign with results by network")
 
     H1("9. Statistics and reports")
-    P("Statistics come from the files each network exports (CSV, Excel or zip). You upload them as they are, unchanged. The screen shows reach, engagements and link clicks for the period you choose, compared with the previous period of the same length.")
+    P("Statistics come from the files each network exports (CSV, Excel or zip). You upload them as they are, unchanged. The screen shows reach, engagements and link clicks for the period you choose and compares them with another period.")
+    H2("Comparing periods")
+    P("The “Compare with” field sets the period the figures are compared with. If you leave it alone, that is the previous period of the same length.")
+    BL(["“Previous period”: the same number of days just before. For November, the 30 days before 1 November.",
+         "“Same period last year”: the same dates one year earlier.",
+         "“Dates I choose”: you type the start and the end yourself.",
+         "“No comparison”: the screen shows the period only."])
+    P("The cards at the top show the change and, in brackets, the figure for the comparison period. On the chart the solid line is the period and the dashed line is the comparison period. The “Period comparison” table gives posts, reach, impressions, engagements and clicks for both periods, with the change as a number and as a percentage, in total and by account. The “This year” button sets the period from 1 January to today.")
+    NOTE("A comparison only holds when both periods have the same kind of figures. Under the table eSocial lists the accounts that have no figures in one of the two periods, and the accounts where the figures differ in kind (per post in one period, per day in the other). When the period's figure is more than eleven times the comparison figure, no percentage is shown. That usually means only some of the files for the comparison period have been loaded.")
     H2("Importing a statistics file")
     STEPS(["On the network, export the statistics as CSV. In Meta Business Suite, for example: Insights, Content, Export data.",
            "In eSocial click “+ Import statistics” and choose the account and the file.",
@@ -453,13 +469,13 @@ def english():
     P("If eSocial cannot tell whether dates are written day/month or month/day, it asks you to say. Meta files put the month first. If you load a file again for the same account and dates, the earlier figures are replaced and nothing is counted twice.")
     SHOT("import_en.png", "Figure 8. Checking a CSV file before saving")
     H2("Reports")
-    P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green.")
+    P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green. The report carries the comparison you chose on screen. In Excel it is on the “Comparison” sheet: the comparison period’s figures are typed in blue and the changes are formulas.")
     NOTE("Reach is the sum of each post's reach. The same person can be counted in more than one post.")
-    SHOT("stats_en.png", "Figure 9. Statistics with the report buttons")
+    SHOT("stats_en.png", "Figure 9. Statistics with the period comparison and the report buttons")
     H2("Reports by e-mail")
-    P("At the bottom of the screen you set up reports that go out by themselves: the weekly one every Monday for the week before, the monthly one on the 1st for the month before. You choose the file formats and the recipients. “To the Marketing team” sends to every active editor, approver and administrator. Other addresses go one per line. “Send now” lets you check that the recipients receive the report.")
+    P("At the bottom of the screen you set up reports that go out by themselves: the weekly one every Monday for the week before, the monthly one on the 1st for the month before. You choose the file formats, the recipients and the comparison: with the previous period, with the same period last year, or none. “To the Marketing team” sends to every active editor, approver and administrator. Other addresses go one per line. “Send now” lets you check that the recipients receive the report.")
     H2("Share link")
-    P("“Create a link” gives you an address that opens the report for the period without signing in to eSocial. You choose whether it expires in 7, 30 or 90 days. The address is shown once: copy it straight away. “Revoke” stops the link from opening. Give it only to people who should see the figures.")
+    P("“Create a link” gives you an address that opens the report for the period without signing in to eSocial. The report opens with the comparison you had chosen when you created the link. You choose whether it expires in 7, 30 or 90 days. The address is shown once: copy it straight away. “Revoke” stops the link from opening. Give it only to people who should see the figures.")
 
     H1("10. Ideas")
     P("In “Ideas” the team keeps ideas and links to examples from other organisations and votes for the ones worth doing. “Turn into a draft” opens a draft post with the idea's text.")
