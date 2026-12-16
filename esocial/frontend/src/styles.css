@@ -217,3 +217,11 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
   .savebar{bottom:calc(56px + env(safe-area-inset-bottom));z-index:5}
 }
 .adm-body:has(.setg){overflow:visible}
+
+/* variance tables: the two periods side by side */
+table.var .up{color:#1E7B34} table.var .down{color:var(--neg)}
+table.var tfoot th,table.var tfoot td{background:none;color:var(--text);font-weight:bold;border-top:2px solid var(--blue-deep);text-align:left} table.var tfoot td.num{text-align:right}
+.pair-c{width:22%;min-width:120px} .pair-h{font-weight:normal;white-space:nowrap}
+.pair{display:grid;gap:3px} .pair i{display:block;height:7px;min-width:1px;border-radius:2px;background:var(--blue-deep)} .pair i.was{background:#B8C2CC}
+.pair-key{display:inline-flex;align-items:center;gap:6px;font-size:12px} .pair-key i{width:12px;height:8px;border-radius:2px;background:var(--blue-deep)} .pair-key i.was{background:#B8C2CC;margin-left:8px}
+@media (max-width:720px){.pair-h{display:none} .pair-c{width:auto}}

@@ -331,13 +331,12 @@ def test_comparison_with_last_year_and_chosen_dates(login, tmp_path):
 
     x = ed.get(f"/api/stats/export?format=xlsx&{q}&compare=year&lang=en")
     wb = load_workbook(io.BytesIO(x.content))
-    assert wb.sheetnames == ["Summary", "Accounts", "Comparison", "Weeks", "Posts"]
+    assert wb.sheetnames == ["Summary", "Accounts", "Comparison", "Weeks", "Posts"]   # four weeks: no Months sheet
     cmp = wb["Comparison"]
-    cells = {c.coordinate: c for row in cmp.iter_rows() for c in row if c.value is not None}
-    assert cells["D6"].value == 2000 and cells["D6"].font.color.rgb.endswith("0000FF")                  # typed figure, blue
-    link = next(c for c in cells.values() if str(c.value).startswith("='Accounts'!D"))
-    assert link.font.color.rgb.endswith("008000")                                                        # cross-sheet link, green
-    assert any(str(c.value).startswith("=IF(C") for c in cells.values())                                 # change % is a formula
+    assert [cmp[f"{c}5"].value for c in "GHIJ"] == ["2026", "2025", "Variance", "Variance %"]            # reach: the two years side by side
+    assert cmp["H6"].value == 2000 and cmp["H6"].font.color.rgb.endswith("0000FF")                       # last year's figure is typed, blue
+    assert cmp["G6"].value.startswith("='Accounts'!D") and cmp["G6"].font.color.rgb.endswith("008000")   # this year's is a green link
+    assert cmp["I6"].value == "=G6-H6" and cmp["J6"].value.startswith("=IF(OR(H6=0")                     # variance and variance % are formulas
     if shutil.which("soffice"):
         calc = _recalc(x.content, tmp_path)
         vals = [c.value for ws in calc for row in ws.iter_rows() for c in row]
@@ -352,3 +351,32 @@ def test_comparison_with_last_year_and_chosen_dates(login, tmp_path):
     assert "01/03/2025 – 28/03/2025" in html and "stroke-dasharray" in html and "την ίδια περίοδο πέρσι" in html
     assert "stroke-dasharray" not in ed.get(f"/api/stats/export?format=html&{q}&compare=none&lang=el").text
     assert ed.get(f"/api/stats/export?format=xlsx&{q}&compare=none").status_code == 200
+
+
+def test_year_against_last_year_by_month(login, tmp_path):
+    """A long period is laid out by month, each month next to the same month a year earlier."""
+    ed = login(EDITOR)
+    rows = lambda y, k: "Date,Reach,Reactions\n" + "".join(f"{y}-{m:02d}-15,{k * m * 100},{k * m}\n" for m in range(1, 7))  # noqa: E731
+    assert load(ed, data=rows(2026, 2).encode(), fmt="auto").status_code == 200
+    assert load(ed, data=rows(2025, 1).encode(), fmt="auto").status_code == 200
+    q = "start=2026-01-01&end=2026-06-30&account_id=10&compare=year"
+    s = ed.get(f"/api/stats?{q}").json()
+    assert [m["month"] for m in s["months"]] == [f"2026-{m:02d}" for m in range(1, 7)]
+    assert [(m["reach"], m["prev"]["reach"]) for m in s["months"]] == [(200 * m, 100 * m) for m in range(1, 7)]
+    assert s["totals"]["reach"] == 4200 and s["prev"]["reach"] == 2100
+
+    x = ed.get(f"/api/stats/export?format=xlsx&{q}&lang=en")
+    wb = load_workbook(io.BytesIO(x.content))
+    assert "Months" in wb.sheetnames and "Comparison" in wb.sheetnames
+    if shutil.which("soffice"):
+        calc = _recalc(x.content, tmp_path)
+        vals = [c.value for ws in calc for row in ws.iter_rows() for c in row]
+        assert not [v for v in vals if isinstance(v, str) and v.startswith(("#", "Err:"))]
+        checks = [r[1] for r in calc["Summary"].iter_rows(values_only=True) if r[0] and "must be 0" in str(r[0])]
+        assert len(checks) == 2 and all(v == 0 for v in checks)                      # account and monthly totals both tie back
+        jan = next(r for r in calc["Months"].iter_rows(values_only=True) if r[1] == 200 and r[2] == 100)
+        assert jan[3:5] == (100, 1.0)
+    html = ed.get(f"/api/stats/export?format=html&{q}&lang=en").text
+    assert "Reach by month" in html and ">2026<" in html and ">2025<" in html and "+100,0%" in html
+    for f in ("pdf", "pptx"):
+        assert ed.get(f"/api/stats/export?format={f}&{q}&lang=el").status_code == 200

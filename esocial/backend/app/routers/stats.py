@@ -96,6 +96,17 @@ def stats_data(db: Session, user: Optional[User], start: date, end: date, accoun
                         out[w][m] += r.value
         return out
 
+    def monthly(lo: date, hi: date, fwd):
+        """Sums per calendar month of the current period; a comparison date is first moved forward with `fwd`."""
+        out = {k: {m: 0.0 for m in SUMS} for k in mkeys}
+        for i in ids:
+            for m in SUMS:
+                for r in used(i, m, lo, hi)[0]:
+                    d = fwd(r.date)
+                    if (d.year, d.month) in out:
+                        out[(d.year, d.month)][m] += r.value
+        return out
+
     add = lambda per: {m: sum(v[m] for v in per.values()) for m in SUMS} | {  # noqa: E731
         "posts": sum(v["posts"] for v in per.values()), "followers": sum(v["followers"] or 0 for v in per.values())}
     # weekly series, weeks start on Monday
@@ -104,6 +115,12 @@ def stats_data(db: Session, user: Optional[User], start: date, end: date, accoun
     cur, series = totals(start, end), weekly(start, end, timedelta(0))
     prev = totals(*cmp) if cmp else None
     c_series = weekly(*cmp, start - cmp[0]) if cmp else None
+    mkeys = [(y, mo) for y in range(start.year, end.year + 1) for mo in range(1, 13) if (start.year, start.month) <= (y, mo) <= (end.year, end.month)]
+    m_cur = monthly(start, end, lambda d: d)
+    if compare == "year":   # the same month a year earlier, whatever the leap day does
+        m_prev = monthly(*cmp, lambda d: date(d.year + 1, d.month, min(d.day, 28)))
+    else:
+        m_prev = monthly(*cmp, lambda d: d + (start - cmp[0])) if cmp else None
     posts: dict = {}
     for r in rows:
         if r.level == "post" and start <= r.date <= end:
@@ -120,6 +137,7 @@ def stats_data(db: Session, user: Optional[User], start: date, end: date, accoun
         "totals": add(cur), "prev": add(prev) if cmp else None,
         "weeks": [{"week": w.isoformat(), **series[w], "prev_reach": c_series[w]["reach"] if cmp else None,
                    "prev_eng": c_series[w]["eng"] if cmp else None} for w in weeks], "top": top,
+        "months": [{"month": f"{y}-{mo:02d}", **m_cur[(y, mo)], "prev": m_prev[(y, mo)] if cmp else None} for y, mo in mkeys],
         "has_data": any(start <= r.date <= end for r in rows),
     }
 
