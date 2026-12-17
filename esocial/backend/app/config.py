@@ -67,6 +67,9 @@ class Settings:
         self.meta_token = os.getenv("META_TOKEN", "")
         self.meta_api_version = os.getenv("META_API_VERSION", "")
         self.net_proxy = os.getenv("NET_PROXY", "")  # proxy for calls to the networks; empty = the assistant's proxy
+        # Spend straight from the Meta ad account. Off until the key carries the ads permission and a first read has been checked.
+        self.meta_ads = _bool("META_ADS", "0")
+        self.meta_ad_account = os.getenv("META_AD_ACCOUNT", "")  # the ad account's number, with or without "act_"
         # Phase 2b inbox (public comments only) and phase 3 listening (mentions and news). Nothing is written to a network.
         self.meta_collect = _bool("META_COLLECT", "0")  # bring comments and mentions from Meta; off until the link check passes
         self.patient_rights_email = os.getenv("PATIENT_RIGHTS_EMAIL", "")  # where a referral is sent; empty = recorded only

@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import archive, audit, convert, inbox, mailer, runtime
+from . import adspend, archive, audit, convert, inbox, mailer, runtime
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
@@ -61,7 +61,20 @@ def send_reports(db: Session, on=None) -> int:
     return sent
 
 
-_ticks = {"n": 0, "purged": None}
+_ticks = {"n": 0, "purged": None, "ads": None}
+
+
+def collect_ads(db: Session) -> None:
+    """Spend from the Meta ad account once a day, when switched on."""
+    if not settings.meta_ads or _ticks["ads"] == today():
+        return
+    _ticks["ads"] = today()
+    try:
+        adspend.collect_meta(db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("ad spend collection failed")
 
 
 def collect_inbox(db: Session) -> None:
@@ -86,6 +99,7 @@ def tick() -> None:
     with SessionLocal() as db:
         runtime.refresh(db, force=True)  # settings saved on the Settings screen
         collect_inbox(db)
+        collect_ads(db)
         n = convert.run_pending(db)
         r = send_reminders(db)
         e = send_reports(db)

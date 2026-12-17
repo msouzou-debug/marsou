@@ -162,6 +162,8 @@ table.t .num{text-align:right;font-variant-numeric:tabular-nums}
   .kpi .v{font-size:24px}
   .cal{display:none} .agenda{display:block}
   table.t.resp thead{display:none}
+  table.t.resp,table.t.resp tbody{display:block;width:100%}
+  table.t.resp td>*{min-width:0}
   table.t.resp tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}
   table.t.resp td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;background:none!important;text-align:right}
   table.t.resp td::before{content:attr(data-l);font-weight:bold;text-align:left;color:var(--muted)}

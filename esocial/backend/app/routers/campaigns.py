@@ -2,15 +2,18 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+import json
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, rules
-from ..common import post_out, today
+from .. import adspend, audit, auth, rules
+from ..common import iso, post_out, today
+from ..config import settings
 from ..db import get_db
-from ..models import Account, Campaign, CampaignBudget, Idea, IdeaVote, Metric, Post, User
+from ..models import Account, AdCampaign, Campaign, CampaignBudget, Idea, IdeaVote, Metric, Post, User
 
 router = APIRouter(prefix="/api", tags=["campaigns"])
 
@@ -41,6 +44,7 @@ def camp_out(db: Session, c: Campaign) -> dict:
         "start": c.start.isoformat(), "end": c.end.isoformat(), "owner": {"id": c.owner.id, "name": c.owner.name},
         "status": c.status, "kpi": c.kpi, "target": c.target, "hashtags": c.hashtags, "utm": c.utm,
         "accounts": [a.id for a in c.accounts], "paid": paid, "stats": stats,
+        "imported": {b.network: iso(b.imported_at) for b in c.budgets if b.source == "import"},  # spend that comes from the ad accounts
         "calc": rules.camp_calc(c.kpi, c.target, c.start, c.end, stats, paid, planned, [a.network for a in c.accounts], today()),
     }
 
@@ -85,13 +89,16 @@ def _fill(db: Session, c: Campaign, body: CampaignIn):
     if any(b.network not in rules.NETS for b in body.budgets) or len({b.network for b in body.budgets}) != len(body.budgets):
         raise HTTPException(422, "One budget line per network")
     old = {b.network: b for b in c.budgets}
-    c.budgets = [b for b in c.budgets if b.network in {x.network for x in body.budgets}]
+    # a line whose spend comes from the ad accounts stays, and its spend and clicks cannot be typed over
+    c.budgets = [b for b in c.budgets if b.network in {x.network for x in body.budgets} or b.source == "import"]
     for b in body.budgets:
         row = old.get(b.network)
         if not row:
             row = CampaignBudget(network=b.network)
             c.budgets.append(row)
-        row.budget, row.spent, row.paid_clicks = b.budget, b.spent, b.paid_clicks
+        row.budget = b.budget
+        if row.source != "import":
+            row.spent, row.paid_clicks = b.spent, b.paid_clicks
 
 
 @router.get("/campaigns")
@@ -133,6 +140,113 @@ def update_campaign(cid: int, body: CampaignIn, user: User = Depends(auth.requir
     audit.log(db, user, "campaign.update", "campaign", c.id,
               {k: before[k] for k in ("name_el", "start", "end", "status", "kpi", "target", "paid", "accounts")}, body.model_dump(mode="json"))
     return camp_out(db, c)
+
+
+# ---------------- spend from the ad accounts ----------------
+def _ad_out(a: AdCampaign) -> dict:
+    dated = [r for r in a.rows if r.start]
+    last = max(a.rows, key=lambda r: r.created_at) if a.rows else None
+    return {"id": a.id, "network": a.network, "name": a.name, "campaign_id": a.campaign_id, "skip": a.skip,
+            "spent": round(sum(r.spent for r in a.rows), 2), "clicks": sum(r.clicks for r in a.rows), "impressions": sum(r.impressions for r in a.rows),
+            "start": min(r.start for r in dated).isoformat() if dated else None, "end": max(r.end for r in dated).isoformat() if dated else None,
+            "source": last.source if last else "", "filename": last.filename if last else "", "at": iso(last.created_at) if last else None,
+            "by": last.created_by if last else ""}
+
+
+@router.get("/adspend")
+def ad_list(user: User = Depends(auth.require("camp.edit")), db: Session = Depends(get_db)):
+    rows = db.scalars(select(AdCampaign).order_by(AdCampaign.network, AdCampaign.name)).unique().all()
+    return {"items": [_ad_out(a) for a in rows], "platforms": {k: {"name": v[0], "network": v[1]} for k, v in adspend.PLATFORMS.items()},
+            "campaigns": [{"id": c.id, "name_el": c.name_el, "name_en": c.name_en} for c in db.scalars(select(Campaign).order_by(Campaign.start.desc())).unique()],
+            "meta": {"on": settings.meta_ads, "run": adspend.last_run(db)}}
+
+
+@router.post("/adspend/import")
+def ad_import(file: UploadFile = File(...), platform: str = Form(...), commit: bool = Form(False), links: str = Form("{}"),
+              user: User = Depends(auth.require("camp.edit")), db: Session = Depends(get_db)):
+    """Takes the export file of an ad platform. commit=false shows each ad campaign with its spend and the eSocial campaign
+    it is paired with (remembered, or suggested when the names are the same). commit=true stores the figures; `links` is
+    {"network|name key": campaign id, or 0 for "not an eSocial campaign"}. A line left without a pairing is kept and can be paired later."""
+    raw = file.file.read(20_000_001)
+    if len(raw) > 20_000_000:
+        raise HTTPException(413, "The file is over 20 MB")
+    name = (file.filename or "file.csv")[:300]
+    try:
+        parsed = adspend.parse(raw, name, platform)
+        pick = {str(k): int(v) for k, v in json.loads(links or "{}").items()}
+    except adspend.AdError as e:
+        raise HTTPException(422, str(e))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(422, "Bad pairing list")
+    known = {(a.network, a.key): a for a in db.scalars(select(AdCampaign)).unique()}
+    if not commit:
+        for it in parsed["items"]:
+            a = known.get((it["network"], it["key"]))
+            it.update(ref=it["network"] + "|" + it["key"], known=bool(a and (a.campaign_id or a.skip)), campaign_id=a.campaign_id if a else None,
+                      skip=bool(a and a.skip), suggest=None if a and (a.campaign_id or a.skip) else adspend.suggest(db, it["name"]),
+                      held=round(sum(r.spent for r in a.rows), 2) if a else None,
+                      start=it["start"].isoformat() if it["start"] else None, end=it["end"].isoformat() if it["end"] else None)
+        return {"filename": name, "platform": platform, **parsed}
+    ids = {c.id for c in db.scalars(select(Campaign)).unique()}
+    if any(v and v not in ids for v in pick.values()):
+        raise HTTPException(422, "Unknown campaign")
+    touched, total = set(), 0.0
+    for it in parsed["items"]:
+        ad = adspend.store(db, it, "file", name, user.email)
+        ref = it["network"] + "|" + it["key"]
+        if ref in pick:
+            touched.add((ad.campaign_id, ad.network))  # the campaign it leaves
+            ad.campaign_id, ad.skip = (pick[ref] or None), pick[ref] == 0
+        touched.add((ad.campaign_id, ad.network))
+        total += it["spent"]
+    for cid, net in touched:
+        adspend.apply(db, cid, net)
+    audit.log(db, user, "adspend.import", "adspend", None, None,
+              {"file": name, "platform": platform, "lines": len(parsed["items"]), "spent": round(total, 2), "paired": {k: v for k, v in pick.items()}})
+    return {"stored": len(parsed["items"]), "spent": round(total, 2)}
+
+
+class AdLinkIn(BaseModel):
+    campaign_id: Optional[int] = None
+    skip: bool = False
+
+
+@router.put("/adspend/{aid}")
+def ad_link(aid: int, body: AdLinkIn, user: User = Depends(auth.require("camp.edit")), db: Session = Depends(get_db)):
+    a = db.get(AdCampaign, aid)
+    if not a:
+        raise HTTPException(404, "Not found")
+    if body.campaign_id and not db.get(Campaign, body.campaign_id):
+        raise HTTPException(422, "Unknown campaign")
+    before = {"campaign_id": a.campaign_id, "skip": a.skip}
+    old = a.campaign_id
+    a.campaign_id, a.skip = (None if body.skip else body.campaign_id), body.skip
+    adspend.apply(db, old, a.network)
+    adspend.apply(db, a.campaign_id, a.network)
+    audit.log(db, user, "adspend.pair", "adspend", a.id, before, {"name": a.name, "campaign_id": a.campaign_id, "skip": a.skip})
+    return _ad_out(a)
+
+
+@router.delete("/adspend/{aid}")
+def ad_delete(aid: int, user: User = Depends(auth.require("camp.edit")), db: Session = Depends(get_db)):
+    """Takes out an ad campaign that was loaded by mistake, with its figures. The eSocial campaign goes back to what remains."""
+    a = db.get(AdCampaign, aid)
+    if not a:
+        raise HTTPException(404, "Not found")
+    before, cid, net = _ad_out(a), a.campaign_id, a.network
+    db.delete(a)
+    adspend.apply(db, cid, net)
+    audit.log(db, user, "adspend.delete", "adspend", aid, before, None)
+    return {"ok": True}
+
+
+@router.post("/adspend/collect")
+def ad_collect(user: User = Depends(auth.require("camp.edit")), db: Session = Depends(get_db)):
+    if not settings.meta_ads:
+        raise HTTPException(409, "Reading spend from Meta is switched off in the settings")
+    out = adspend.collect_meta(db)
+    audit.log(db, user, "adspend.collect", "adspend", None, None, {k: out.get(k) for k in ("ok", "campaigns", "error")})
+    return out
 
 
 # ---------------- ideas ----------------

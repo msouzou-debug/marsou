@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.10.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.11.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.10", "17/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.11", "17/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -284,10 +284,20 @@ def greek():
     STEPS(["Πατήστε «+ Νέα εκστρατεία».",
            "Συμπληρώστε όνομα, σκοπό, ημερομηνίες και κατάσταση. Ορίστε τι μετράτε (χρήστες που είδαν, αλληλεπιδράσεις ή κλικ σε συνδέσμους) και τον αριθμό του στόχου.",
            "Επιλέξτε λογαριασμούς, hashtags και utm_campaign.",
-           "Για κάθε δίκτυο με πληρωμένη προώθηση γράψτε προϋπολογισμό, δαπάνη και κλικ από διαφήμιση. Τα ποσά καταχωρίζονται με το χέρι.",
+           "Για κάθε δίκτυο με πληρωμένη προώθηση γράψτε τον προϋπολογισμό. Η δαπάνη και τα κλικ από διαφήμιση γράφονται με το χέρι ή έρχονται από αρχείο του διαφημιστικού λογαριασμού, όπως περιγράφεται πιο κάτω.",
            "Πατήστε «Αποθήκευση». Από την οθόνη της εκστρατείας, το «+ Νέα ανάρτηση» ανοίγει πρόχειρο με τους λογαριασμούς της."])
     P("Η οθόνη της εκστρατείας υπολογίζει το υπόλοιπο του προϋπολογισμού και το κόστος ανά κλικ, και δείχνει αν η εκστρατεία προχωρά πιο γρήγορα ή πιο αργά από το χρονοδιάγραμμα. Η αναφορά της κατεβαίνει σε Excel, PDF, PowerPoint και HTML.")
     SHOT("campaign_el.png", "Εικόνα 7. Οθόνη εκστρατείας με αποτελέσματα ανά δίκτυο")
+    H2("Δαπάνη από τους διαφημιστικούς λογαριασμούς")
+    P("Η δαπάνη και τα κλικ από διαφήμιση μπορούν να έρχονται από την αναφορά της διαφημιστικής πλατφόρμας, αντί να γράφονται με το χέρι. Το eSocial διαβάζει αναφορές από Meta Ads Manager, LinkedIn Campaign Manager, Google Ads, TikTok Ads Manager και X Ads.")
+    STEPS(["Στη διαφημιστική πλατφόρμα κατεβάστε την αναφορά ανά καμπάνια σε CSV ή Excel, με ποσά σε ευρώ. Χρειάζονται τουλάχιστον το όνομα της καμπάνιας και το ποσό που δαπανήθηκε.",
+           "Στις «Εκστρατείες» πατήστε «Δαπάνη διαφημίσεων». Επιλέξτε πλατφόρμα και αρχείο και πατήστε «Ανάγνωση αρχείου».",
+           "Για κάθε διαφημιστική καμπάνια επιλέξτε την εκστρατεία του eSocial στην οποία ανήκει, ή «Δεν ανήκει σε εκστρατεία του eSocial». Όταν το όνομα είναι ίδιο, το eSocial προτείνει την εκστρατεία.",
+           "Πατήστε «Αποθήκευση»."])
+    P("Η αντιστοίχιση γίνεται μία φορά και το eSocial τη θυμάται στα επόμενα αρχεία. Για τις ίδιες ημέρες τα νέα ποσά αντικαθιστούν τα παλιά, άρα το ίδιο αρχείο δεν μετρά δύο φορές. Αρχείο χωρίς ημερομηνίες αντικαθιστά όλα όσα υπάρχουν για την καμπάνια. Μια καμπάνια που μένει χωρίς αντιστοίχιση αποθηκεύεται, αλλά δεν μετρά σε καμία εκστρατεία μέχρι να την αντιστοιχίσετε.")
+    P("Μόλις μια εκστρατεία πάρει δαπάνη από αρχείο, το ποσό αντικαθιστά ό,τι είχε γραφτεί με το χέρι για το ίδιο δίκτυο, και τα πεδία «Δαπάνη» και «Κλικ από διαφήμιση» κλειδώνουν. Ο προϋπολογισμός γράφεται πάντα με το χέρι. Στον πίνακα «Ανά δίκτυο» η δαπάνη αυτή έχει αστερίσκο. Κάθε εισαγωγή, αντιστοίχιση και αφαίρεση γράφεται στο ημερολόγιο ελέγχου.")
+    P("Η δαπάνη της Meta γράφεται στο Facebook. Αν η αναφορά έχει ανάλυση ανά πλατφόρμα, μοιράζεται σε Facebook και Instagram. Η δαπάνη του Google Ads γράφεται στο YouTube. Το eSocial μπορεί επίσης να διαβάζει τη δαπάνη απευθείας από τη Meta μία φορά την ημέρα. Η ρύθμιση αυτή μένει κλειστή μέχρι το κλειδί της Meta να πάρει το δικαίωμα ανάγνωσης διαφημίσεων και να ελεγχθεί η πρώτη ανάγνωση.")
+    SHOT("adspend_el.png", "Εικόνα 8. Αρχείο δαπάνης: τι διαβάστηκε και αντιστοίχιση με εκστρατείες")
 
     H1("9. Στατιστικά και αναφορές")
     P("Τα στατιστικά έρχονται από τα αρχεία που εξάγει κάθε δίκτυο (CSV, Excel ή zip). Τα ανεβάζετε όπως είναι, χωρίς αλλαγές. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε και τα συγκρίνει με άλλη περίοδο.")
@@ -308,11 +318,11 @@ def greek():
            "Πατήστε «Έλεγχος αρχείου». Βλέπετε πόσες γραμμές διαβάστηκαν, την περίοδο, τα σύνολα και ποιες στήλες χρησιμοποιήθηκαν. Συγκρίνετε τα σύνολα με το αρχείο.",
            "Πατήστε «Αποθήκευση στοιχείων»."])
     P("Αν το eSocial δεν μπορεί να καταλάβει αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα, σας ζητά να το ορίσετε. Τα αρχεία της Meta γράφουν πρώτα τον μήνα. Αν ανεβάσετε ξανά αρχείο για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, τα παλιά στοιχεία αντικαθίστανται και δεν μετριούνται δύο φορές.")
-    SHOT("import_el.png", "Εικόνα 8. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
+    SHOT("import_el.png", "Εικόνα 9. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
     H2("Αναφορές")
     P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο. Η αναφορά περιέχει τη σύγκριση που έχετε επιλέξει στην οθόνη, με τις ίδιες στήλες: περίοδος, περίοδος σύγκρισης, μεταβολή και μεταβολή %. Στο Excel τη βρίσκετε στο φύλλο «Σύγκριση»: τα στοιχεία της περιόδου σύγκρισης είναι γραμμένα με μπλε και οι μεταβολές υπολογίζονται με τύπους. Για μεγάλες περιόδους υπάρχει και το φύλλο «Μήνες». Στο φύλλο «Σύνοψη» τα κελιά ελέγχου πρέπει να δείχνουν 0.")
     NOTE("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.")
-    SHOT("stats_el.png", "Εικόνα 9. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
+    SHOT("stats_el.png", "Εικόνα 10. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
     H2("Αποστολή αναφορών με email")
     P("Στο κάτω μέρος της οθόνης ορίζετε αναφορές που φεύγουν μόνες τους: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα. Επιλέγετε μορφές αρχείων, παραλήπτες και σύγκριση: με την προηγούμενη περίοδο, με την ίδια περίοδο πέρσι ή χωρίς σύγκριση. Η επιλογή «Στην ομάδα Μάρκετινγκ» στέλνει σε όλους τους ενεργούς συντάκτες, υπεύθυνους έγκρισης και διαχειριστές. Άλλες διευθύνσεις τις γράφετε μία σε κάθε γραμμή. Με το «Αποστολή τώρα» δοκιμάζετε ότι οι παραλήπτες λαμβάνουν την αναφορά.")
     H2("Σύνδεσμος κοινοποίησης")
@@ -328,17 +338,17 @@ def greek():
     P("Στην ιατρική ερώτηση εμφανίζεται υπενθύμιση ότι δεν δίνουμε ιατρικές οδηγίες δημόσια, μαζί με έτοιμη απάντηση που αντιγράφετε. Στο παράπονο υπάρχει επίσης έτοιμη απάντηση. Με το «Πρόταση από τον βοηθό» παίρνετε ένα πρόχειρο απάντησης, το διαβάζετε, το διορθώνετε και το γράφετε εσείς στο δίκτυο. Στον βοηθό πηγαίνει μόνο το κείμενο του σχολίου, χωρίς το όνομα όποιου το έγραψε.")
     P("Παράπονο για συγκεκριμένο περιστατικό το παραπέμπετε στο Γραφείο Δικαιωμάτων Ασθενών με το «Παραπομπή» και μια σύντομη σημείωση. Το Γραφείο λαμβάνει email με τη σημείωσή σας και τον σύνδεσμο προς το σχόλιο. Το κείμενο του σχολίου και το όνομα δεν μπαίνουν στο email. Αν ο διαχειριστής δεν έχει ορίσει τη διεύθυνση του Γραφείου στις Ρυθμίσεις, η παραπομπή μόνο καταγράφεται.")
     P("Οι «Εσωτερικές σημειώσεις» είναι για την ομάδα και δεν φαίνονται στο δίκτυο. Με το «Καταχώριση σχολίου» γράφετε με το χέρι ένα σχόλιο από δίκτυο που δεν έχει συνδεθεί ακόμη, με τον σύνδεσμό του. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά από 12 μήνες, εκτός αν ο διαχειριστής ορίσει άλλο διάστημα.")
-    SHOT("inbox_el.png", "Εικόνα 10. Εισερχόμενα με κατηγορία, ανάθεση και έτοιμη απάντηση")
+    SHOT("inbox_el.png", "Εικόνα 11. Εισερχόμενα με κατηγορία, ανάθεση και έτοιμη απάντηση")
     NOTE("Τα Εισερχόμενα τα βλέπουν ο υπεύθυνος έγκρισης, ο συντάκτης και ο χειριστής εισερχομένων. Ο διαχειριστής και ο χρήστης μόνο για ανάγνωση δεν τα βλέπουν.")
 
     H1("11. Παρακολούθηση αναφορών")
     P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
-    SHOT("listen_el.png", "Εικόνα 11. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
+    SHOT("listen_el.png", "Εικόνα 12. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
     H2("Τόνος και τάσεις")
     P("Ο βοηθός εκτιμά τον τόνο κάθε νέου σχολίου, αναφοράς και είδησης απέναντι στον ΟΚΥπΥ: θετικός, ουδέτερος ή αρνητικός. Η εκτίμηση γίνεται μόνη της μέσα σε λίγα λεπτά και σημειώνεται με αστερίσκο. Στον βοηθό πηγαίνει μόνο το κείμενο, ποτέ το όνομα όποιου το έγραψε. Αν διαφωνείτε, αλλάξτε τον τόνο από το πεδίο «Τόνος»· η δική σας επιλογή δεν αλλάζει ξανά από τον βοηθό. Με το φίλτρο «Τόνος» βλέπετε, για παράδειγμα, μόνο τα αρνητικά.")
     P("Το κουμπί «Τάσεις», στα Εισερχόμενα και στην Παρακολούθηση αναφορών, ανοίγει ένα γράφημα με τον αριθμό ανά εβδομάδα και τόνο για 12, 26 ή 52 εβδομάδες. Από κάτω φαίνονται τα σύνολα ανά δίκτυο ή πηγή και ανά κατηγορία. Στα Εισερχόμενα γράφει και πόσα σχόλια απαντήθηκαν, τον διάμεσο χρόνο απάντησης και πόσα απαντήθηκαν μέσα σε 24 ώρες. Ο χρόνος μετριέται από την ώρα του σχολίου έως τη στιγμή που πατήθηκε το «Απαντήθηκε στο δίκτυο».")
-    SHOT("trends_el.png", "Εικόνα 12. Τάσεις: σχόλια ανά εβδομάδα και τόνο")
+    SHOT("trends_el.png", "Εικόνα 13. Τάσεις: σχόλια ανά εβδομάδα και τόνο")
     NOTE("Ο τόνος είναι εκτίμηση και δείχνει τάση, δεν είναι μέτρηση. Η ειρωνεία και τα μικτά σχόλια συχνά εκτιμώνται λάθος. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά τους μήνες διατήρησης, άρα και οι τάσεις δεν πάνε πιο πίσω.")
     NOTE("Η παρακολούθηση δεν βλέπει ιδιωτικά προφίλ, κλειστές ομάδες ή αναρτήσεις που δεν αναφέρουν λογαριασμό του ΟΚΥπΥ. Δεν αντικαθιστά εμπορική υπηρεσία παρακολούθησης.")
 
@@ -357,8 +367,8 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 13. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 14. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 14. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 15. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
     H1("14. Τι δεν έχει κατασκευαστεί ακόμη")
@@ -366,7 +376,7 @@ def greek():
         ["Καταχώριση των δημοσιευμένων αναρτήσεων στο eArchive", "Έτοιμη· ενεργοποιείται όταν γίνουν οι ρυθμίσεις"],
         ["Αρχεία από OneDrive και SharePoint", "Έτοιμα, αλλά λειτουργούν μόνο με σύνδεση μέσω Entra ID. Δεν χρησιμοποιούνται προς το παρόν"],
         ["Αρχεία από Canva, Google Drive και Dropbox", "Δεν έχουν κατασκευαστεί"],
-        ["Απευθείας δημοσίευση στα δίκτυα, απάντηση σε σχόλια μέσα από το eSocial, προσωπικά μηνύματα, αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, δαπάνη από τους διαφημιστικούς λογαριασμούς, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
+        ["Απευθείας δημοσίευση στα δίκτυα, απάντηση σε σχόλια μέσα από το eSocial, προσωπικά μηνύματα, αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
         ["Αυτόματη συλλογή σχολίων και αναφορών από Facebook και Instagram", "Έτοιμη, αλλά δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό. Ενεργοποιείται όταν οριστεί το κλειδί της Meta και περάσει η δοκιμή σύνδεσης"],
         ["Σχόλια και αναφορές από LinkedIn, TikTok, X και YouTube", "Προς το παρόν καταχωρίζονται με το χέρι"]], [12.0, 4.5])
 
@@ -484,10 +494,20 @@ def english():
     STEPS(["Click “+ New campaign”.",
            "Fill in the name, goal, dates and status. Choose what you measure (people reached, engagements or link clicks) and the target number.",
            "Choose accounts, hashtags and utm_campaign.",
-           "For each network with paid promotion, enter the budget, the spend and the paid clicks. These amounts are entered by hand.",
+           "For each network with paid promotion, enter the budget. Spend and paid clicks are typed by hand or come from an ad account file, as described below.",
            "Click “Save”. From the campaign's screen, “+ New post” opens a draft with its accounts."])
     P("The campaign screen works out the remaining budget and the cost per click, and shows whether the campaign is ahead of or behind schedule. Its report downloads as Excel, PDF, PowerPoint and HTML.")
     SHOT("campaign_en.png", "Figure 7. A campaign with results by network")
+    H2("Spend from the ad accounts")
+    P("Spend and paid clicks can come from the ad platform's report instead of being typed by hand. eSocial reads reports from Meta Ads Manager, LinkedIn Campaign Manager, Google Ads, TikTok Ads Manager and X Ads.")
+    STEPS(["On the ad platform, download the report per campaign as CSV or Excel, with amounts in euro. It needs at least the campaign name and the amount spent.",
+           "On “Campaigns” click “Ad spend”. Choose the platform and the file and click “Read the file”.",
+           "For each ad campaign choose the eSocial campaign it belongs to, or “Not an eSocial campaign”. When the names are the same, eSocial suggests the campaign.",
+           "Click “Save”."])
+    P("You pair once and eSocial remembers it for later files. For the same days the new amounts replace the old ones, so the same file never counts twice. A file without dates replaces everything held for the ad campaign. An ad campaign left unpaired is stored but counts towards no campaign until you pair it.")
+    P("Once a campaign takes spend from a file, that amount replaces whatever was typed by hand for the same network, and the “Spent” and “Paid clicks” fields are locked. The budget is always typed by hand. In the “By network” table this spend carries an asterisk. Every import, pairing and removal is written to the audit log.")
+    P("Meta spend is recorded under Facebook. If the report is broken down by platform, it is split between Facebook and Instagram. Google Ads spend is recorded under YouTube. eSocial can also read spend straight from Meta once a day. That setting stays off until the Meta key carries the permission to read ads and a first read has been checked.")
+    SHOT("adspend_en.png", "Figure 8. Spend file: what was read, and pairing with campaigns")
 
     H1("9. Statistics and reports")
     P("Statistics come from the files each network exports (CSV, Excel or zip). You upload them as they are, unchanged. The screen shows reach, engagements and link clicks for the period you choose and compares them with another period.")
@@ -508,11 +528,11 @@ def english():
            "Click “Check the file”. You see how many rows were read, the period, the totals and which columns were used. Compare the totals with the file.",
            "Click “Save the figures”."])
     P("If eSocial cannot tell whether dates are written day/month or month/day, it asks you to say. Meta files put the month first. If you load a file again for the same account and dates, the earlier figures are replaced and nothing is counted twice.")
-    SHOT("import_en.png", "Figure 8. Checking a CSV file before saving")
+    SHOT("import_en.png", "Figure 9. Checking a CSV file before saving")
     H2("Reports")
     P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green. The report carries the comparison you chose on screen, with the same columns: period, comparison period, variance and variance %. In Excel it is on the “Comparison” sheet: the comparison period’s figures are typed in blue and the variances are formulas. Long periods also get a “Months” sheet. On the “Summary” sheet the check cells must read 0.")
     NOTE("Reach is the sum of each post's reach. The same person can be counted in more than one post.")
-    SHOT("stats_en.png", "Figure 9. Statistics with the period comparison and the report buttons")
+    SHOT("stats_en.png", "Figure 10. Statistics with the period comparison and the report buttons")
     H2("Reports by e-mail")
     P("At the bottom of the screen you set up reports that go out by themselves: the weekly one every Monday for the week before, the monthly one on the 1st for the month before. You choose the file formats, the recipients and the comparison: with the previous period, with the same period last year, or none. “To the Marketing team” sends to every active editor, approver and administrator. Other addresses go one per line. “Send now” lets you check that the recipients receive the report.")
     H2("Share link")
@@ -528,17 +548,17 @@ def english():
     P("For a clinical question a reminder says that we do not give medical advice in public, with a ready reply to copy. A complaint has a ready reply too. “Suggestion from the assistant” gives you a draft reply; you read it, correct it and post it on the network yourself. Only the text of the comment goes to the assistant, without the name of whoever wrote it.")
     P("A complaint about a specific case is referred to the Patient Rights Office with “Refer” and a short note. The Office gets an e-mail with your note and the link to the comment. The text of the comment and the name are left out of the e-mail. If the administrator has not set the Office's address in Settings, the referral is only recorded.")
     P("“Internal notes” are for the team and are not shown on the network. “Record a comment” lets you enter by hand a comment from a network that is not connected yet, with its link. Answered and closed items are deleted after 12 months, unless the administrator sets a different period.")
-    SHOT("inbox_en.png", "Figure 10. The Inbox with category, assignment and a ready reply")
+    SHOT("inbox_en.png", "Figure 11. The Inbox with category, assignment and a ready reply")
     NOTE("The Inbox is open to approvers, editors and inbox agents. Administrators and read-only users do not see it.")
 
     H1("11. Listening")
     P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
-    SHOT("listen_en.png", "Figure 11. Listening with news items and mentions on networks")
+    SHOT("listen_en.png", "Figure 12. Listening with news items and mentions on networks")
     H2("Tone and trends")
     P("The assistant rates the tone of each new comment, mention and news item towards SHSO: positive, neutral or negative. It happens by itself within a few minutes and is marked with an asterisk. Only the text goes to the assistant, never the name of whoever wrote it. If you disagree, change it in the “Tone” field; the assistant does not change your choice again. The “Tone” filter shows, for example, only the negative ones.")
     P("The “Trends” button, on the Inbox and on Listening, opens a chart of the number per week by tone for 12, 26 or 52 weeks. Below it are the totals by network or source and by category. On the Inbox it also says how many comments were answered, the median time to answer and how many were answered within 24 hours. The time runs from the comment's time to the moment “Answered on the network” was clicked.")
-    SHOT("trends_en.png", "Figure 12. Trends: comments per week by tone")
+    SHOT("trends_en.png", "Figure 13. Trends: comments per week by tone")
     NOTE("The tone is an estimate and shows a trend; it is not a measurement. Irony and mixed comments are often rated wrongly. Answered and closed items are deleted after the retention period, so the trends go back no further than that.")
     NOTE("Listening does not see private profiles, closed groups or posts that do not mention an SHSO account. It does not replace a commercial listening service.")
 
@@ -557,8 +577,8 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 13. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 14. Post templates")
+    SHOT("users_en.png", "Figure 14. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 15. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
     H1("14. What has not been built yet")
@@ -566,7 +586,7 @@ def english():
         ["Filing published posts in eArchive", "Ready; switched on once the settings are made"],
         ["Files from OneDrive and SharePoint", "Ready, but they work only with Entra ID sign-in. Not in use for now"],
         ["Files from Canva, Google Drive and Dropbox", "Not built"],
-        ["Publishing straight to the networks, replying to comments from inside eSocial, private messages, automatic statistics, pausing all posts in a crisis, spend from the ad accounts, the link page, phone notifications", "Phase 2"],
+        ["Publishing straight to the networks, replying to comments from inside eSocial, private messages, automatic statistics, pausing all posts in a crisis, the link page, phone notifications", "Phase 2"],
         ["Automatic collection of comments and mentions from Facebook and Instagram", "Ready, but not tested on a real account. Switched on once the Meta key is set and the link test passes"],
         ["Comments and mentions from LinkedIn, TikTok, X and YouTube", "Recorded by hand for now"]], [12.0, 4.5])
 

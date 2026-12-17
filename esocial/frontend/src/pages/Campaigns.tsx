@@ -3,6 +3,7 @@ import { api } from "../api";
 import { go } from "../app";
 import { eur, fmtDay, fmtDT, num, pct, useApp } from "../ctx";
 import { Empty, Field, Nets, Pill } from "../ui";
+import { AdSpend } from "./AdSpend";
 import { ExportButtons } from "./Stats";
 
 const CST: Record<string, [string, string]> = { planned: ["Σχεδιάζεται", "Planned"], active: ["Σε εξέλιξη", "Active"], done: ["Ολοκληρώθηκε", "Completed"] };
@@ -11,14 +12,14 @@ const Bar = ({ v, cls, label }: { v: number; cls?: string; label: string }) => <
 
 function Edit({ c, onDone }: { c: any; onDone: (id: number) => void }) {
   const { L, B, meta, err } = useApp();
-  const [f, setF] = useState<any>(c ? { ...c, budgets: Object.entries(c.paid).map(([network, v]: any) => ({ network, budget: v[0], spent: v[1], paid_clicks: v[2] })) }
+  const [f, setF] = useState<any>(c ? { ...c, budgets: Object.entries(c.paid).map(([network, v]: any) => ({ network, budget: v[0], spent: v[1], paid_clicks: v[2], imported: c.imported?.[network] })) }
     : { name_el: "", name_en: "", goal_el: "", goal_en: "", start: meta.today, end: meta.today, status: "planned", kpi: "reach", target: 0, hashtags: "", utm: "", accounts: [], budgets: [] });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
   const setB = (i: number, k: string, v: any) => setF({ ...f, budgets: f.budgets.map((b: any, j: number) => j === i ? { ...b, [k]: v } : b) });
   const free = Object.keys(meta.nets).filter(n => !f.budgets.some((b: any) => b.network === n));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const body = { name_el: f.name_el, name_en: f.name_en, goal_el: f.goal_el, goal_en: f.goal_en, start: f.start, end: f.end, status: f.status, kpi: f.kpi, target: f.target, hashtags: f.hashtags, utm: f.utm, accounts: f.accounts, budgets: f.budgets };
+    const body = { name_el: f.name_el, name_en: f.name_en, goal_el: f.goal_el, goal_en: f.goal_en, start: f.start, end: f.end, status: f.status, kpi: f.kpi, target: f.target, hashtags: f.hashtags, utm: f.utm, accounts: f.accounts, budgets: f.budgets.map((b: any) => ({ network: b.network, budget: b.budget, spent: b.spent, paid_clicks: b.paid_clicks })) };
     try { const r = c ? await api.put(`/campaigns/${c.id}`, body) : await api.post("/campaigns", body); onDone(r.id); } catch (x) { err(x); }
   };
   return <form className="card" onSubmit={save}>
@@ -39,13 +40,15 @@ function Edit({ c, onDone }: { c: any; onDone: (id: number) => void }) {
     <div className="f" style={{ fontWeight: "bold", margin: "12px 0 6px" }}>{L("Λογαριασμοί", "Accounts")}</div>
     <div className="chips">{meta.accounts.filter((a: any) => a.active || f.accounts.includes(a.id)).map((a: any) => <label key={a.id} className="chip"><input type="checkbox" checked={f.accounts.includes(a.id)}
       onChange={e => setF({ ...f, accounts: e.target.checked ? [...f.accounts, a.id] : f.accounts.filter((x: number) => x !== a.id) })} /><span className="net" aria-hidden="true">{meta.nets[a.network].s}</span>{meta.nets[a.network].n}: {B(a)}</label>)}</div>
-    <div className="f" style={{ fontWeight: "bold", margin: "16px 0 6px" }}>{L("Προϋπολογισμός προώθησης ανά δίκτυο (η δαπάνη καταχωρίζεται με το χέρι)", "Paid promotion budget per network (spend is entered by hand)")}</div>
+    <div className="f" style={{ fontWeight: "bold", margin: "16px 0 6px" }}>{L("Προϋπολογισμός προώθησης ανά δίκτυο", "Paid promotion budget per network")}</div>
     {f.budgets.map((b: any, i: number) => <div key={b.network} className="row" style={{ marginBottom: 8, alignItems: "flex-end" }}>
       <b style={{ width: 110 }}>{meta.nets[b.network].n}</b>
       <label className="small">{L("Προϋπολογισμός €", "Budget €")}<br /><input type="number" min={0} step="0.01" value={b.budget} onChange={e => setB(i, "budget", Number(e.target.value))} style={{ width: 120 }} /></label>
-      <label className="small">{L("Δαπάνη €", "Spent €")}<br /><input type="number" min={0} step="0.01" value={b.spent} onChange={e => setB(i, "spent", Number(e.target.value))} style={{ width: 120 }} /></label>
-      <label className="small">{L("Κλικ από διαφήμιση", "Paid clicks")}<br /><input type="number" min={0} value={b.paid_clicks} onChange={e => setB(i, "paid_clicks", Number(e.target.value))} style={{ width: 120 }} /></label>
-      <button type="button" className="btn sm" onClick={() => setF({ ...f, budgets: f.budgets.filter((_: any, j: number) => j !== i) })}>{L("Αφαίρεση", "Remove")}</button></div>)}
+      <label className="small">{L("Δαπάνη €", "Spent €")}<br /><input type="number" min={0} step="0.01" value={b.spent} disabled={!!b.imported} onChange={e => setB(i, "spent", Number(e.target.value))} style={{ width: 120 }} /></label>
+      <label className="small">{L("Κλικ από διαφήμιση", "Paid clicks")}<br /><input type="number" min={0} value={b.paid_clicks} disabled={!!b.imported} onChange={e => setB(i, "paid_clicks", Number(e.target.value))} style={{ width: 120 }} /></label>
+      {b.imported ? <span className="small muted" style={{ flex: "1 1 180px" }}>{L("Από τον διαφημιστικό λογαριασμό, ", "From the ad account, ")}{fmtDT(b.imported)}</span>
+        : <button type="button" className="btn sm" onClick={() => setF({ ...f, budgets: f.budgets.filter((_: any, j: number) => j !== i) })}>{L("Αφαίρεση", "Remove")}</button>}</div>)}
+    <p className="small muted" style={{ margin: "0 0 8px" }}>{L("Η δαπάνη και τα κλικ γράφονται με το χέρι, εκτός αν έρχονται από αρχείο του διαφημιστικού λογαριασμού («Δαπάνη διαφημίσεων» στις εκστρατείες). Τότε κλειδώνουν.", "Spend and clicks are typed by hand, unless they come from an ad account file (“Ad spend” on the campaigns screen). Then they are locked.")}</p>
     {free.length > 0 && <select value="" aria-label={L("Προσθήκη δικτύου", "Add a network")} onChange={e => e.target.value && setF({ ...f, budgets: [...f.budgets, { network: e.target.value, budget: 0, spent: 0, paid_clicks: 0 }] })}>
       <option value="">+ {L("Προσθήκη δικτύου", "Add a network")}</option>{free.map(n => <option key={n} value={n}>{meta.nets[n].n}</option>)}</select>}
     <div className="row" style={{ marginTop: 16 }}><span className="sp" /><a className="btn" href={c ? `#/campaigns/${c.id}` : "#/campaigns"}>{L("Ακύρωση", "Cancel")}</a><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
@@ -73,7 +76,8 @@ function Detail({ id, edit }: { id: string; edit: boolean }) {
     <section className="card"><h2>{L("Ανά δίκτυο", "By network")}</h2>
       <table className="t resp" style={{ marginTop: 10 }}><thead><tr><th>{L("Δίκτυο", "Network")}</th><th className="num">{L("Αναρτήσεις", "Posts")}</th><th className="num">{L("Απήχηση", "Reach")}</th><th className="num">{L("Αλληλεπιδράσεις", "Engagements")}</th><th className="num">{L("Κλικ", "Clicks")}</th><th className="num">{L("Προϋπολογισμός", "Budget")}</th><th className="num">{L("Δαπάνη", "Spent")}</th></tr></thead>
         <tbody>{r.nets.map((n: string) => { const s = c.stats[n] || [0, 0, 0, 0], p = c.paid[n] || [0, 0, 0]; return <tr key={n}><td data-l={L("Δίκτυο", "Network")}>{meta.nets[n].n}</td><td className="num" data-l={L("Αναρτήσεις", "Posts")}>{num(s[0])}</td><td className="num" data-l={L("Απήχηση", "Reach")}>{num(s[1])}</td>
-          <td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(s[2])}</td><td className="num" data-l={L("Κλικ", "Clicks")}>{num(s[3])}</td><td className="num" data-l={L("Προϋπολογισμός", "Budget")}>{eur(p[0])}</td><td className="num" data-l={L("Δαπάνη", "Spent")}>{eur(p[1])}</td></tr>; })}</tbody></table>
+          <td className="num" data-l={L("Αλληλεπιδράσεις", "Engagements")}>{num(s[2])}</td><td className="num" data-l={L("Κλικ", "Clicks")}>{num(s[3])}</td><td className="num" data-l={L("Προϋπολογισμός", "Budget")}>{eur(p[0])}</td><td className="num" data-l={L("Δαπάνη", "Spent")}>{eur(p[1])}{c.imported[n] ? " *" : ""}</td></tr>; })}</tbody></table>
+      {Object.keys(c.imported).length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>* {L("Δαπάνη από τον διαφημιστικό λογαριασμό, τελευταία ενημέρωση ", "Spend from the ad account, last updated ")}{fmtDT(Object.values<string>(c.imported).sort().slice(-1)[0])}.</p>}
       <p className="small muted" style={{ marginBottom: 0 }}>{L("Τα αποτελέσματα ανά ανάρτηση έρχονται από τα αρχεία CSV των δικτύων, στην οθόνη «Στατιστικά και αναφορές».", "Results per post come from the networks' CSV files, loaded on the Statistics and reports screen.")}</p></section>
     <section className="card"><h2>{L("Αναρτήσεις", "Posts")} ({r.planned})</h2><div className="list">
       {c.posts.length === 0 && <Empty>{L("Η εκστρατεία δεν έχει αναρτήσεις ακόμη.", "This campaign has no posts yet.")}</Empty>}
@@ -86,13 +90,14 @@ export function Campaigns({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const { L, B, meta, err, can } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
   useEffect(() => { if (!arg) api.get("/campaigns").then(setRows).catch(err); }, [arg]);
+  if (arg === "ads") return <AdSpend />;
   if (arg === "new") return <Edit c={null} onDone={i => go(`campaigns/${i}`)} />;
   if (arg) return <Detail id={arg} edit={arg2 === "edit"} />;
   if (!rows) return <p role="status">…</p>;
   const t0 = Math.min(...rows.map(c => +new Date(c.start))), t1 = Math.max(...rows.map(c => +new Date(c.end))), span = Math.max(1, t1 - t0);
   const pos = (d: string | number) => ((+new Date(d) - t0) / span) * 100;
   return <div className="stack">
-    <div className="row"><span className="sp" />{can("camp.edit") && <a className="btn p" href="#/campaigns/new">+ {L("Νέα εκστρατεία", "New campaign")}</a>}</div>
+    <div className="row"><span className="sp" />{can("camp.edit") && <a className="btn" href="#/campaigns/ads">{L("Δαπάνη διαφημίσεων", "Ad spend")}</a>}{can("camp.edit") && <a className="btn p" href="#/campaigns/new">+ {L("Νέα εκστρατεία", "New campaign")}</a>}</div>
     {rows.length === 0 && <div className="card"><Empty>{L("Δεν υπάρχουν εκστρατείες.", "No campaigns yet.")}</Empty></div>}
     {rows.length > 0 && <section className="card"><h2>{L("Χρονοδιάγραμμα", "Timeline")}</h2>
       <div style={{ position: "relative", marginTop: 12, paddingBottom: 4 }}>

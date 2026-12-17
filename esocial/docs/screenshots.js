@@ -27,6 +27,9 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await ed.evaluate(() => localStorage.setItem('esocial.calview', 'week'));
     await shot(ed, 'calendar', `calendar_${lang}`, '.cal');
     await shot(ed, 'campaigns/1', `campaign_${lang}`, '.kpi');
+    await ed.goto(`${BASE}/#/campaigns/ads`); await ed.waitForSelector('input[type=file]');  // ad spend: the preview only, nothing is saved
+    await ed.setInputFiles('input[type=file]', __dirname + '/sample_meta_ads.csv'); await ed.getByRole('button', { name: /Ανάγνωση αρχείου|Read the file/ }).click();
+    await ed.waitForSelector('form table'); await ed.waitForTimeout(400); await ed.screenshot({ path: `${OUT}/adspend_${lang}.png` });
     await shot(ed, 'stats', `stats_${lang}`, 'svg[role=img]');
     await shot(ed, 'inbox', `inbox_${lang}`, 'article');
     await shot(ed, 'listen', `listen_${lang}`, 'article');

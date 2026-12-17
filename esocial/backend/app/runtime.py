@@ -33,6 +33,8 @@ FIELDS: dict[str, tuple] = {
     "meta_token": ("meta_token", "secret", "networks"),
     "meta_api_version": ("meta_api_version", "str", "networks"),
     "net_proxy": ("net_proxy", "str", "networks"),
+    "meta_ads": ("meta_ads", "bool", "networks"),
+    "meta_ad_account": ("meta_ad_account", "str", "networks"),
     "meta_collect": ("meta_collect", "bool", "inbox"),
     "patient_rights_email": ("patient_rights_email", "str", "inbox"),
     "tone_auto": ("tone_auto", "bool", "inbox"),
@@ -95,6 +97,8 @@ def check(key: str, value) -> str:
         raise ValueError(f"{key}: one of {kind[7:]}")
     if key == "meta_api_version" and text and not re.fullmatch(r"v\d{1,3}\.\d", text):
         raise ValueError("meta_api_version: like v25.0, or empty")
+    if key == "meta_ad_account" and text and not re.fullmatch(r"(act_)?\d{5,20}", text):
+        raise ValueError("meta_ad_account: the ad account's number, digits only")
     if key == "patient_rights_email" and text and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", text):
         raise ValueError("patient_rights_email: one e-mail address, or empty")
     if key == "listen_feeds" and any(not u.startswith("https://") for u in text.split()):

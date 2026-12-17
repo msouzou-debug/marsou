@@ -230,7 +230,37 @@ class CampaignBudget(Base):
     budget: Mapped[float] = mapped_column(Float, default=0)
     spent: Mapped[float] = mapped_column(Float, default=0)
     paid_clicks: Mapped[int] = mapped_column(Integer, default=0)
-    source: Mapped[str] = mapped_column(String(20), default="manual")
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | import (figures come from the ad accounts)
+    imported_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+
+
+class AdCampaign(Base):
+    """A campaign as the ad platform names it, paired once with an eSocial campaign and remembered."""
+    __tablename__ = "ad_campaigns"
+    __table_args__ = (UniqueConstraint("network", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    network: Mapped[str] = mapped_column(String(10))
+    key: Mapped[str] = mapped_column(String(300))  # the name, folded: no accents, lower case
+    name: Mapped[str] = mapped_column(String(300))
+    campaign_id: Mapped[Optional[int]] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
+    skip: Mapped[bool] = mapped_column(Boolean, default=False)  # not an eSocial campaign: kept, never asked again
+    rows: Mapped[list["AdSpend"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class AdSpend(Base):
+    """What one file (or one read from Meta) says an ad campaign cost over a period. No dates = its whole life."""
+    __tablename__ = "ad_spend"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ad_campaign_id: Mapped[int] = mapped_column(ForeignKey("ad_campaigns.id", ondelete="CASCADE"), index=True)
+    start: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    end: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    spent: Mapped[float] = mapped_column(Float, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    source: Mapped[str] = mapped_column(String(10), default="file")  # file | meta
+    filename: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    created_by: Mapped[str] = mapped_column(String(200), default="")
 
 
 class Metric(Base):

@@ -95,7 +95,28 @@ so it has to be checked on the QA server with real devices.
 
 Canva, Google Drive and Dropbox as file sources (each needs its own vendor registration), and PDF/A-2b output for
 eArchive. Still to come in phase 2: publishing straight to the networks, replying from inside eSocial, the crisis
-pause, ad spend, the link page and phone notifications.
+pause, the link page and phone notifications.
+
+## Spend from the ad accounts, built 17/12/2026
+
+Owner's decisions (17/12/2026): SHSO pays for ads on Meta, LinkedIn, Google/YouTube, TikTok and X; spend comes in by
+file upload now and by a direct Meta read later; each ad campaign is paired once with an eSocial campaign and the
+pairing is remembered; imported spend replaces the hand-typed figure.
+
+- `backend/app/adspend.py` reads the export file (CSV, Excel, zip) of the five platforms and adds up spend, clicks and
+  impressions per ad campaign. **The column names were written from memory, not checked against real SHSO exports.**
+  The preview lists the columns used and ignored, so the first real file shows what is missing. Files not in euro are refused.
+- Tables `ad_campaigns` (the platform's campaign, its pairing, or "not ours") and `ad_spend` (one figure per file and
+  period). Loading the same days again replaces the earlier figure; a file without dates replaces everything held.
+- `adspend.apply()` writes the total onto `campaign_budgets` (`source = import`, `imported_at`). Such a line cannot be
+  typed over or dropped from the campaign form; the budget stays hand-typed. Unpaired or removed, the line goes back to
+  hand entry with the figures left as they were.
+- Meta spend goes under Facebook unless the file has a `Platform` column; Google Ads goes under YouTube. This is a
+  shortcut: `campaign_budgets` is per network and an ad platform is not always one network.
+- Screen: Campaigns > "Ad spend" (`frontend/src/pages/AdSpend.tsx`), right `camp.edit`. Every import, pairing and
+  removal is in the audit log.
+- Direct Meta read (`collect_meta`, settings `meta_ads` and `meta_ad_account`, once a day in the worker): **not tested
+  against Meta**. It needs the `ads_read` permission on the key (name from memory) and the ad account number. Off by default.
 
 ## Inbox (phase 2b) and listening (phase 3), built 17/12/2026
 
@@ -241,8 +262,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.10.docx` / `.pdf` | User manual, Greek then English, 15 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.10.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.10.xlsx` | 96 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.10.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.11.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.11.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.11.xlsx` | 102 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.11.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
