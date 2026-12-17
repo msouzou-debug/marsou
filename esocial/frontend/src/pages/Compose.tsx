@@ -236,6 +236,6 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         <button className="btn sm" disabled={bad} title={bad ? L("Δεν μπορεί να χρησιμοποιηθεί χωρίς ισχύουσα συγκατάθεση", "Can't be used without valid consent") : undefined} onClick={() => { set({ asset_ids: [...d.asset_ids, a.id] }); setModal(""); }}>{L("Προσθήκη", "Add")}</button></div>; })}</div>
     </Modal>}
     {modal === "upload" && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal("")}>
-      <UploadForm onCancel={() => setModal("")} onDone={a => { setAssets(x => [a, ...x]); set({ asset_ids: [...d.asset_ids, a.id] }); setModal(""); }} /></Modal>}
+      <UploadForm onCancel={() => setModal("")} onDone={list => { setAssets(x => [...list, ...x]); set({ asset_ids: [...d.asset_ids, ...list.map((a: any) => a.id)] }); setModal(""); }} /></Modal>}
   </div>;
 }
