@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.7.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.8.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.7", "16/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.8", "17/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -241,16 +241,21 @@ def greek():
     P("Στο «Ξεκινήστε από πρότυπο» υπάρχουν έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται: θέσεις εργασίας, ανακοίνωση για υπηρεσία, αλλαγή ωραρίου Εξωτερικών Ιατρείων, εκδήλωση, αιμοδοσία και άλλα. Ό,τι βρίσκεται σε αγκύλες, π.χ. [ημερομηνία], το συμπληρώνετε εσείς. Η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες στο κείμενο.")
     H2("Ο βοηθός σύνταξης")
     P("Ο βοηθός γράφει πρόχειρο από μια σύντομη περιγραφή, μεταφράζει στα αγγλικά, συντομεύει το κείμενο, προτείνει hashtags και ελέγχει το κείμενο για ιατρικούς ισχυρισμούς και προσωπικά δεδομένα. Ο βοηθός μόνο προτείνει. Τίποτα δεν μπαίνει στην ανάρτηση αν δεν πατήσετε «Χρήση», και ό,τι γράφει το διαβάζετε πριν από την υποβολή.")
+    P("Τα κουμπιά «Μετάφραση στα αγγλικά», «Πιο σύντομο», «Hashtags» και «Έλεγχος κειμένου» δουλεύουν πάνω σε ό,τι έχετε γράψει στο πεδίο «Κείμενο στα ελληνικά». Αν το πεδίο είναι κενό, ο βοηθός σάς ζητά να γράψετε πρώτα το κείμενο.")
+    P("Όταν η ανάρτηση έχει εικόνες, εμφανίζονται δύο ακόμη κουμπιά. Το «Κείμενο από τις εικόνες» διαβάζει τις εικόνες και προτείνει κείμενο στα ελληνικά. Το «Έλεγχος κειμένου και εικόνων» ελέγχει μαζί το κείμενο και ό,τι γράφουν ή δείχνουν οι εικόνες. Κάτω από την απάντηση φαίνεται πόσες εικόνες διάβασε ο βοηθός.")
+    P("Οι εικόνες στέλνονται στον βοηθό μόνο όταν πατήσετε ένα από αυτά τα δύο κουμπιά, και έως έξι κάθε φορά. Όσες έχουν δηλωθεί στη βιβλιοθήκη ότι δείχνουν αναγνωρίσιμα πρόσωπα δεν στέλνονται ποτέ. Αν μια εικόνα γράφει ονόματα ή άλλα προσωπικά δεδομένα, όπως μια ευχαριστήρια επιστολή, μην τη στείλετε στον βοηθό χωρίς να το έχετε συμφωνήσει με τον Υπεύθυνο Προστασίας Δεδομένων.")
     NOTE("Όσο ο βοηθός δεν έχει συνδεθεί, η οθόνη γράφει «Δοκιμαστική λειτουργία» και οι απαντήσεις του είναι έτοιμα δείγματα.")
 
     H1("5. Πώς ανεβάζετε αρχεία και καταγράφετε τη συγκατάθεση")
     P("Κάθε αρχείο μπαίνει πρώτα στη βιβλιοθήκη, ώστε η περιγραφή και η συγκατάθεση να το ακολουθούν σε κάθε ανάρτηση. Το όριο είναι 4 GB ανά αρχείο.")
     STEPS(["Στη σύνταξη πατήστε «Ανέβασμα από τη συσκευή», ή στη βιβλιοθήκη «Ανέβασμα αρχείου».",
+           "Πατήστε «Επιλογή αρχείων» και διαλέξτε ένα ή περισσότερα αρχεία. Με το «Προσθήκη κι άλλων αρχείων» προσθέτετε και άλλα χωρίς να χαθούν τα προηγούμενα. Τα αρχεία εμφανίζονται σε αριθμημένη λίστα, και με το «Αφαίρεση» βγάζετε όποιο δεν θέλετε.",
            "Γράψτε τίτλο και περιγραφή στα ελληνικά. Η περιγραφή είναι υποχρεωτική, γιατί τη διαβάζουν όσοι δεν βλέπουν την εικόνα. Η αγγλική περιγραφή είναι προαιρετική.",
            "Επιλέξτε νοσοκομείο και, αν θέλετε, ετικέτες για την αναζήτηση.",
            "Δηλώστε αν εικονίζονται πρόσωπα που αναγνωρίζονται. Αν ναι, ανεβάστε το υπογεγραμμένο έντυπο συγκατάθεσης και ορίστε έως πότε ισχύει.",
            "Στα βίντεο σημειώστε ότι οι υπότιτλοι είναι ενσωματωμένοι ή ανεβάστε αρχείο .srt ή .vtt.",
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη»."])
+    P("Όταν ανεβάζετε πολλά αρχεία μαζί, για παράδειγμα τις εικόνες μιας ανάρτησης με περισσότερες από μία εικόνες, όλα παίρνουν την ίδια περιγραφή, το ίδιο νοσοκομείο και την ίδια δήλωση για πρόσωπα. Ο τίτλος αριθμείται μόνος του (1/3, 2/3, 3/3) και τα αρχεία μπαίνουν στην ανάρτηση με τη σειρά της λίστας. Αν κάποιο αρχείο χρειάζεται δική του περιγραφή ή συγκατάθεση, ανεβάστε το χωριστά. Αν ένα αρχείο δεν ανέβει, τα υπόλοιπα μένουν και το μήνυμα γράφει ποιο απέτυχε.")
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
     P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
@@ -411,16 +416,21 @@ def english():
     P("“Start from a template” offers ready texts for recurring posts: vacancies, a service notice, a change in outpatient clinic hours, an event, blood donation and others. You fill in whatever is in square brackets, for example [date]. A post cannot be submitted while brackets remain in the text.")
     H2("The writing assistant")
     P("The assistant writes a draft from a short description, translates into English, shortens the text, suggests hashtags and checks the text for medical claims and personal data. It only suggests. Nothing goes into the post unless you click “Use this”, and you read whatever it writes before you submit.")
+    P("The buttons “Translate to English”, “Shorten”, “Hashtags” and “Check text” work on whatever you have written in the “Greek text” field. If the field is empty, the assistant asks you to write the text first.")
+    P("When the post has images, two more buttons appear. “Text from the images” reads the images and suggests a Greek text. “Check text and images” checks the text together with what the images say or show. Under the answer you see how many images the assistant read.")
+    P("Images go to the assistant only when you click one of those two buttons, and no more than six at a time. Images marked in the library as showing identifiable people are never sent. If an image carries names or other personal data, a thank-you letter for example, do not send it to the assistant unless this has been agreed with the Data Protection Officer.")
     NOTE("Until the assistant is connected, the screen says “Test mode” and its answers are canned samples.")
 
     H1("5. How to upload files and record consent")
     P("Every file goes into the library first, so that its description and consent follow it into every post. The limit is 4 GB per file.")
     STEPS(["In the editor click “Upload from this device”, or in the library “Upload file”.",
+           "Click “Choose files” and pick one or more files. “Add more files” adds others without losing the earlier ones. The files appear in a numbered list, and “Remove” takes out any you do not want.",
            "Give a title and a Greek description. The description is required, because people who cannot see the image rely on it. An English description is optional.",
            "Choose the hospital and, if you like, tags for searching.",
            "Say whether identifiable people appear. If they do, upload the signed consent form and set the date it is valid until.",
            "For videos, tick that captions are built in, or upload a .srt or .vtt file.",
            "Click “Save to library”."])
+    P("When you upload several files together, the images of a multi-image post for example, they all get the same description, the same hospital and the same statement about people. The title is numbered for you (1/3, 2/3, 3/3) and the files go into the post in the order of the list. If a file needs its own description or consent, upload it separately. If one file fails, the others stay and the message names the one that failed.")
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
     P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
