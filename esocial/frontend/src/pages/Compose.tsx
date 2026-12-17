@@ -75,7 +75,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const addNote = async () => { try { await api.post(`/posts/${d.id}/comments`, { text: note }); setNote(""); reload(); } catch (e) { err(e); } };
 
   const assist = async (action: string, text: string, extra: any = {}) => {
-    if (!text.trim()) { toast(action === "draft" ? L("Γράψτε πρώτα το θέμα στο πεδίο δίπλα στο κουμπί.", "Type the topic in the box next to the button first.") : L("Γράψτε πρώτα το κείμενο της ανάρτησης στο πεδίο «Κείμενο στα ελληνικά». Ο βοηθός δουλεύει πάνω σε αυτό.", "Write the post in the “Text in Greek” box first. The assistant works on that text.")); return; }
+    if (!text.trim()) { toast(action === "draft" ? L("Γράψτε πρώτα το θέμα στο πεδίο δίπλα στο κουμπί.", "Type the topic in the box next to the button first.") : L("Γράψτε πρώτα το κείμενο της ανάρτησης στο πεδίο «Κείμενο στα ελληνικά». Ο βοηθός δουλεύει πάνω σε αυτό.", "Write the post in the “Greek text” box first. The assistant works on that text.")); return; }
     setAi({ action, loading: true });
     try { const r = await api.post("/ai", { action, text, lang: L("Greek", "English"), ...extra }); setAi({ action, ...r }); }
     catch (e) { setAi(null); err(e); }
@@ -189,7 +189,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         <p className="small muted" style={{ margin: "4px 0 8px" }}>{meta.ai_stub ? L("Δοκιμαστική λειτουργία: ο βοηθός δεν έχει συνδεθεί ακόμη και δίνει έτοιμες απαντήσεις.", "Test mode: the assistant is not connected yet and gives canned answers.") : L("Ο βοηθός προτείνει, εσείς αποφασίζετε. Τίποτα δεν αποθηκεύεται ούτε στέλνεται χωρίς εσάς.", "The assistant suggests, you decide. Nothing is saved or sent without you.")}</p>
         <div className="row"><input type="text" style={{ flex: "1 1 180px" }} value={topic} onChange={e => setTopic(e.target.value)} aria-label={L("Θέμα", "Topic")} placeholder={L("Θέμα, π.χ. «αντιγριπικό εμβόλιο για άνω των 65»", "Topic, e.g. “flu vaccine for people over 65”")} />
           <button className="btn p" onClick={() => assist("draft", topic)}>{L("Πρόχειρο από τον βοηθό", "Draft from the assistant")}</button></div>
-        <p className="small muted" style={{ margin: "10px 0 0" }}>{L("Τα παρακάτω δουλεύουν πάνω στο «Κείμενο στα ελληνικά»:", "These work on the “Text in Greek” box:")}</p>
+        <p className="small muted" style={{ margin: "10px 0 0" }}>{L("Τα παρακάτω δουλεύουν πάνω στο «Κείμενο στα ελληνικά»:", "These work on the “Greek text” box:")}</p>
         <div className="row" style={{ marginTop: 4 }}>
           <button className="btn sm" onClick={() => assist("translate", d.text_el, { target: "English" })}>{L("Μετάφραση στα αγγλικά", "Translate to English")}</button>
           <button className="btn sm" onClick={() => assist("shorten", d.text_el, { limit: minLim || 280 })}>{L("Πιο σύντομο", "Shorten")}</button>
