@@ -208,7 +208,7 @@ def rate(db: Session, batch: int = 20) -> int:
     rows = db.scalars(select(InboxItem).where(InboxItem.tone == "", InboxItem.tone_by == "").order_by(InboxItem.id.desc()).limit(batch)).unique().all()
     if not rows:
         return 0
-    text = "\n".join(f"{i}. {re.sub(r'\s+', ' ', r.text)[:600]}" for i, r in enumerate(rows, 1))
+    text = "\n".join(str(i) + ". " + re.sub(r"\s+", " ", r.text)[:600] for i, r in enumerate(rows, 1))
     try:
         answer = ai.run("tone", text)["text"]
     except Exception as e:  # the assistant is down: try again on a later tick
