@@ -70,6 +70,11 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     } catch (e) { err(e); } finally { setBusy(false); }
   };
   const reload = () => api.get(`/posts/${d.id}`).then(fromServer).catch(err);
+  const clear = () => {
+    const used = d.text_el || d.text_en || d.asset_ids.length || d.accounts.length || d.scheduled_at;
+    if (used && !confirm(L("Να καθαριστεί η ανάρτηση; Ό,τι γράψατε θα χαθεί.", "Clear this post? What you wrote will be lost."))) return;
+    setD(blank()); setAi(null); setTopic(""); setNote(""); setBlockers([]); dirty.current = false;
+  };
   const del = async () => { if (!confirm(L("Διαγραφή της ανάρτησης;", "Delete this post?"))) return; try { await api.del(`/posts/${d.id}`); toast(L("Διαγράφηκε.", "Deleted.")); go("calendar"); } catch (e) { err(e); } };
   const published = async () => { if (!confirm(L("Η ανάρτηση δημοσιεύτηκε στα δίκτυα; Μετά δεν αλλάζει.", "Has this post gone out on the networks? It can't be changed afterwards."))) return; try { await api.post(`/posts/${d.id}/published`); reload(); } catch (e) { err(e); } };
   const addNote = async () => { try { await api.post(`/posts/${d.id}/comments`, { text: note }); setNote(""); reload(); } catch (e) { err(e); } };
@@ -179,8 +184,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         {["draft", "changes"].includes(d.status) && (allBlockers.length ? <div className="box warn" role="status"><b>{L("Πριν από την υποβολή:", "Before you submit:")}</b><ul>{allBlockers.map((b, i) => <li key={i}>{L(b.el, b.en)}</li>)}</ul></div>
           : <div className="box ok" role="status">{L("Όλα έτοιμα για υποβολή.", "Ready to submit.")}</div>)}
         <div className="row">
-          {post?.can.delete && <button className="btn d" onClick={del}>{L("Διαγραφή", "Delete")}</button>}
           <span className="sp" />
+          {!d.id && <button className="btn d" disabled={busy} onClick={clear}>{L("Καθαρισμός", "Clear")}</button>}
+          {post?.can.delete && <button className="btn d" disabled={busy} onClick={del}>{L("Διαγραφή", "Delete")}</button>}
           <button className="btn" disabled={busy} onClick={() => save(false)}>{["draft", "changes"].includes(d.status) ? L("Αποθήκευση ως πρόχειρο", "Save draft") : L("Αποθήκευση αλλαγών", "Save changes")}</button>
           {["draft", "changes"].includes(d.status) && <button className="btn p" disabled={busy || allBlockers.length > 0} onClick={() => save(true)}>{L("Υποβολή για έγκριση", "Submit for approval")}</button>}
           {post?.can.publish && <button className="btn g" onClick={published}>{L("Σήμανση ως δημοσιευμένη", "Mark as published")}</button>}
