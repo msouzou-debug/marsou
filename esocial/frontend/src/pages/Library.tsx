@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
@@ -15,7 +15,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
   const up = meta.me.perms["lib.upload"];
   const units = meta.units.filter((u: any) => up.full || up.units.includes(u.key));
   const [files, setFiles] = useState<File[]>([]);   // several images for one post can be picked together
-  const file = files[0] || null;
+  const pick = useRef<HTMLInputElement>(null);
   const [people, setPeople] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -39,6 +39,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setMsg("");
     const fd = new FormData(e.currentTarget);
+    if (from === "device" && !files.length) { setMsg(L("Επιλέξτε τουλάχιστον ένα αρχείο.", "Choose at least one file.")); return; }
     if (from === "cloud") { if (!cloud) { setMsg(L("Επιλέξτε αρχείο από το OneDrive.", "Choose a file from OneDrive.")); return; } fd.delete("file"); fd.set("cloud_item", cloud.id); fd.set("cloud_drive", cloud.drive); }
     fd.set("has_people", String(people));
     if (!people) { fd.delete("consent_form"); fd.delete("consent_valid_to"); }
@@ -49,7 +50,7 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
     // Several files: one upload each, in the order chosen, with the same details and a numbered title.
     const many = from === "device" && files.length > 1, name = String(fd.get("name_el") || ""), done: any[] = [];
     try {
-      if (!many) done.push(await api.post("/assets", fd));
+      if (!many) { if (from === "device") fd.set("file", files[0]); done.push(await api.post("/assets", fd)); }
       else for (let i = 0; i < files.length; i++) {
         const one = new FormData(); fd.forEach((v, k) => { if (k !== "file") one.append(k, v); });
         one.set("file", files[i]); one.set("name_el", `${name} (${i + 1}/${files.length})`);
@@ -67,7 +68,9 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
     {meta.cloud_files && <div className="seg" role="group" aria-label={L("Από πού είναι το αρχείο", "Where the file comes from")} style={{ marginBottom: 6 }}>
       <button type="button" aria-pressed={from === "device"} onClick={() => { setFrom("device"); setCloud(null); setMsg(""); }}>{L("Από τη συσκευή", "From this device")}</button>
       <button type="button" aria-pressed={from === "cloud"} onClick={() => { setFrom("cloud"); setFiles([]); setMsg(""); }}>OneDrive / SharePoint</button></div>}
-    {from === "device" && <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB το καθένα· μπορείτε να επιλέξετε πολλά μαζί", "up to 4 GB each; you can choose several at once")}><input type="file" name="file" multiple required onChange={e => setFiles(Array.from(e.target.files || []))} /></Field>}
+    {from === "device" && <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB το καθένα· μπορείτε να επιλέξετε πολλά μαζί", "up to 4 GB each; you can choose several at once")}>{/* each choice is added to the list: on its own the browser would replace the earlier choice */}
+      <input type="file" multiple hidden ref={pick} onChange={e => { const add = Array.from(e.target.files || []); e.target.value = ""; setMsg(""); setFiles(x => [...x, ...add.filter(f => !x.some(y => y.name === f.name && y.size === f.size))]); }} />
+      <button type="button" className="btn" onClick={() => pick.current?.click()}>{files.length ? L("Προσθήκη κι άλλων αρχείων", "Add more files") : L("Επιλογή αρχείων", "Choose files")}</button></Field>}
     {from === "cloud" && (cloud ? <div className="box info"><b>{cloud.name}</b>, {fsz(cloud.size)} <button type="button" className="btn sm" onClick={() => setCloud(null)}>{L("Άλλο αρχείο", "Another file")}</button></div> : <div className="card" style={{ padding: 10 }}>
       <div className="row" style={{ marginBottom: 6 }}>
         <div className="seg" role="group" aria-label={L("Φάκελος", "Location")}><button type="button" aria-pressed={where.tab === "mine"} onClick={() => setWhere({ tab: "mine", folder: "", drive: "", q: "" })}>{L("Τα αρχεία μου", "My files")}</button>
@@ -79,9 +82,11 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
         {(rows || []).map(r => <button type="button" key={r.drive + r.id} className="item" style={{ border: 0, background: "none", textAlign: "left", cursor: "pointer", width: "100%", font: "inherit" }}
           onClick={() => r.folder ? setWhere({ ...where, folder: r.id, drive: r.drive, q: "" }) : setCloud(r)}>
           <span className="body">{r.folder ? "▸ " : ""}{r.name}</span>{!r.folder && <span className="small muted">{fsz(r.size)}</span>}</button>)}</div></div>)}
-    {files.length === 1 && file && <p className="small muted" style={{ margin: "4px 0 0" }}>{file.name}, {fsz(file.size)}</p>}
-    {files.length > 1 && <div className="box info" style={{ marginTop: 6 }}>{L(`${files.length} αρχεία: `, `${files.length} files: `)}{files.map(f => f.name).join(", ")}.
-      {" "}{L("Ο τίτλος, η περιγραφή και τα υπόλοιπα στοιχεία ισχύουν για όλα. Ο τίτλος παίρνει αρίθμηση (1/3, 2/3…).", "The title, the description and the other details apply to all of them. The title is numbered (1/3, 2/3…).")}</div>}
+    {from === "device" && files.length > 0 && <div className="list" style={{ marginTop: 6 }}>{files.map((f, i) => <div key={f.name + f.size} className="row small" style={{ gap: 8 }}>
+      <span style={{ flex: 1 }}>{i + 1}. {f.name}, {fsz(f.size)}</span>
+      <button type="button" className="btn sm" onClick={() => setFiles(x => x.filter(y => y !== f))} aria-label={L("Αφαίρεση του ", "Remove ") + f.name}>{L("Αφαίρεση", "Remove")}</button></div>)}
+</div>}
+    {files.length > 1 && <div className="box info" style={{ marginTop: 6 }}>{L("Ο τίτλος, η περιγραφή και τα υπόλοιπα στοιχεία ισχύουν για όλα. Ο τίτλος παίρνει αρίθμηση (1/3, 2/3…).", "The title, the description and the other details apply to all of them. The title is numbered (1/3, 2/3…).")}</div>}
     {tooBig && <div className="box err" role="alert">{L("Ένα αρχείο ξεπερνά τα 4 GB.", "A file is over the 4 GB limit.")}</div>}
     <Field label={L("Τίτλος", "Title")}><input className="w" type="text" name="name_el" required maxLength={300} /></Field>
     <Field label={L("Περιγραφή για όσους δεν βλέπουν την εικόνα (ελληνικά)", "Description for people who can't see it (Greek)")}><textarea name="alt_el" required style={{ minHeight: 70 }} /></Field>
