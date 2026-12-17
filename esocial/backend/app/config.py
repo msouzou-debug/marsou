@@ -70,6 +70,7 @@ class Settings:
         # Phase 2b inbox (public comments only) and phase 3 listening (mentions and news). Nothing is written to a network.
         self.meta_collect = _bool("META_COLLECT", "0")  # bring comments and mentions from Meta; off until the link check passes
         self.patient_rights_email = os.getenv("PATIENT_RIGHTS_EMAIL", "")  # where a referral is sent; empty = recorded only
+        self.tone_auto = _bool("TONE_AUTO", "1")  # the assistant rates the tone of new items; only the text is sent
         self.inbox_keep_months = int(os.getenv("INBOX_KEEP_MONTHS", "12"))  # answered and closed items are deleted after this
         self.listen_keywords = os.getenv("LISTEN_KEYWORDS", "ΟΚΥπΥ, OKYPY, SHSO, Οργανισμός Κρατικών Υπηρεσιών Υγείας")
         self.listen_feeds = os.getenv("LISTEN_FEEDS", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el&gl=CY&ceid=CY:el")

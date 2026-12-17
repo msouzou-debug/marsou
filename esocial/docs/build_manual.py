@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.9.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.10.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.9", "17/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.10", "17/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -335,6 +335,11 @@ def greek():
     P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
     SHOT("listen_el.png", "Εικόνα 11. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
+    H2("Τόνος και τάσεις")
+    P("Ο βοηθός εκτιμά τον τόνο κάθε νέου σχολίου, αναφοράς και είδησης απέναντι στον ΟΚΥπΥ: θετικός, ουδέτερος ή αρνητικός. Η εκτίμηση γίνεται μόνη της μέσα σε λίγα λεπτά και σημειώνεται με αστερίσκο. Στον βοηθό πηγαίνει μόνο το κείμενο, ποτέ το όνομα όποιου το έγραψε. Αν διαφωνείτε, αλλάξτε τον τόνο από το πεδίο «Τόνος»· η δική σας επιλογή δεν αλλάζει ξανά από τον βοηθό. Με το φίλτρο «Τόνος» βλέπετε, για παράδειγμα, μόνο τα αρνητικά.")
+    P("Το κουμπί «Τάσεις», στα Εισερχόμενα και στην Παρακολούθηση αναφορών, ανοίγει ένα γράφημα με τον αριθμό ανά εβδομάδα και τόνο για 12, 26 ή 52 εβδομάδες. Από κάτω φαίνονται τα σύνολα ανά δίκτυο ή πηγή και ανά κατηγορία. Στα Εισερχόμενα γράφει και πόσα σχόλια απαντήθηκαν, τον διάμεσο χρόνο απάντησης και πόσα απαντήθηκαν μέσα σε 24 ώρες. Ο χρόνος μετριέται από την ώρα του σχολίου έως τη στιγμή που πατήθηκε το «Απαντήθηκε στο δίκτυο».")
+    SHOT("trends_el.png", "Εικόνα 12. Τάσεις: σχόλια ανά εβδομάδα και τόνο")
+    NOTE("Ο τόνος είναι εκτίμηση και δείχνει τάση, δεν είναι μέτρηση. Η ειρωνεία και τα μικτά σχόλια συχνά εκτιμώνται λάθος. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά τους μήνες διατήρησης, άρα και οι τάσεις δεν πάνε πιο πίσω.")
     NOTE("Η παρακολούθηση δεν βλέπει ιδιωτικά προφίλ, κλειστές ομάδες ή αναρτήσεις που δεν αναφέρουν λογαριασμό του ΟΚΥπΥ. Δεν αντικαθιστά εμπορική υπηρεσία παρακολούθησης.")
 
     H1("12. Ιδέες")
@@ -352,8 +357,8 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 12. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 13. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 13. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 14. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
     H1("14. Τι δεν έχει κατασκευαστεί ακόμη")
@@ -530,6 +535,11 @@ def english():
     P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
     SHOT("listen_en.png", "Figure 11. Listening with news items and mentions on networks")
+    H2("Tone and trends")
+    P("The assistant rates the tone of each new comment, mention and news item towards SHSO: positive, neutral or negative. It happens by itself within a few minutes and is marked with an asterisk. Only the text goes to the assistant, never the name of whoever wrote it. If you disagree, change it in the “Tone” field; the assistant does not change your choice again. The “Tone” filter shows, for example, only the negative ones.")
+    P("The “Trends” button, on the Inbox and on Listening, opens a chart of the number per week by tone for 12, 26 or 52 weeks. Below it are the totals by network or source and by category. On the Inbox it also says how many comments were answered, the median time to answer and how many were answered within 24 hours. The time runs from the comment's time to the moment “Answered on the network” was clicked.")
+    SHOT("trends_en.png", "Figure 12. Trends: comments per week by tone")
+    NOTE("The tone is an estimate and shows a trend; it is not a measurement. Irony and mixed comments are often rated wrongly. Answered and closed items are deleted after the retention period, so the trends go back no further than that.")
     NOTE("Listening does not see private profiles, closed groups or posts that do not mention an SHSO account. It does not replace a commercial listening service.")
 
     H1("12. Ideas")
@@ -547,8 +557,8 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 12. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 13. Post templates")
+    SHOT("users_en.png", "Figure 13. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 14. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
     H1("14. What has not been built yet")

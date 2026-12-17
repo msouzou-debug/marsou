@@ -460,4 +460,6 @@ class InboxItem(Base):
     referral_note: Mapped[str] = mapped_column(Text, default="")
     answered_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
     answered_by: Mapped[Optional[str]] = mapped_column(String(200))
+    tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, towards SHSO
+    tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried (asked, no usable answer)
     assignee: Mapped[Optional[User]] = relationship(lazy="joined")

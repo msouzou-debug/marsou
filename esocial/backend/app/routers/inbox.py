@@ -3,7 +3,7 @@
 The reply is written on the network. eSocial keeps who handles each item, its status, the referral to the Patient
 Rights Office and internal notes. The assistant only suggests a reply; nothing is ever sent from here.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai, audit, auth, inbox, mailer, rules, runtime
-from ..common import iso
+from ..common import TZ, iso, today
 from ..config import settings
 from ..db import get_db, now
 from ..models import Account, InboxItem, User, UserRole
@@ -36,6 +36,7 @@ def out(it: InboxItem, user: User) -> dict:
             "author": it.author, "text": it.text, "received_at": iso(it.received_at), "status": it.status, "category": it.category,
             "assignee": {"id": it.assignee.id, "name": it.assignee.name} if it.assignee else None, "notes": it.notes or [],
             "referred_at": iso(it.referred_at), "referral_note": it.referral_note, "answered_at": iso(it.answered_at), "answered_by": it.answered_by,
+            "tone": it.tone, "tone_by": it.tone_by,
             "can": {"act": _can(user, "inbox.reply", it), "assign": _can(user, "inbox.assign", it)}}
 
 
@@ -58,7 +59,7 @@ def _get(db: Session, user: User, iid: int, perm: str | None = None) -> InboxIte
 
 
 @router.get("/inbox")
-def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", tone: str = "", user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
     listen = view == "listen"
     base = _visible(db, user, listen)
     if base is None:
@@ -73,6 +74,8 @@ def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q:
         sel = sel.where(InboxItem.status == status)
     if mine:
         sel = sel.where(InboxItem.assignee_id == user.id)
+    if tone in ("pos", "neu", "neg", "none"):
+        sel = sel.where(InboxItem.tone == ("" if tone == "none" else tone))
     rows = db.scalars(sel.order_by(InboxItem.received_at.desc()).limit(300)).unique().all()
     if q.strip():
         needle = inbox.fold(q.strip())
@@ -91,6 +94,42 @@ def count(user: User = Depends(auth.current_user), db: Session = Depends(get_db)
         base = _visible(db, user, listen)
         res[name] = 0 if base is None else db.scalar(select(func.count()).select_from(base.where(InboxItem.status == "new").subquery()))
     return res
+
+
+@router.get("/inbox/trends")
+def trends(view: str = "inbox", weeks: int = 12, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """Counts per week (Monday to Sunday, Cyprus time) for the items this user may see: by tone and by network or source,
+    totals by category, and how fast comments were answered."""
+    listen = view == "listen"
+    base = _visible(db, user, listen)
+    if base is None:
+        raise HTTPException(403, "Missing permission")
+    weeks = min(max(weeks, 4), 52)
+    this_monday = today() - timedelta(days=today().weekday())
+    starts = [this_monday - timedelta(weeks=weeks - 1 - i) for i in range(weeks)]
+    first = datetime.combine(starts[0], datetime.min.time(), TZ)
+    rows = db.scalars(base.where(InboxItem.received_at >= first)).unique().all()
+    idx = {d: i for i, d in enumerate(starts)}
+    zero = lambda: [0] * weeks  # noqa: E731
+    by_tone = {k: zero() for k in ("pos", "neu", "neg", "")}
+    by_src: dict[str, list[int]] = {}
+    cats: dict[str, int] = {}
+    hours: list[list[float]] = [[] for _ in starts]
+    for r in rows:
+        day = r.received_at.astimezone(TZ).date()
+        i = idx.get(day - timedelta(days=day.weekday()))
+        if i is None:
+            continue
+        by_tone[r.tone if r.tone in by_tone else ""][i] += 1
+        by_src.setdefault("news" if r.kind == "news" else (r.network or "other"), zero())[i] += 1
+        cats[r.category] = cats.get(r.category, 0) + 1
+        if r.answered_at:
+            hours[i].append((r.answered_at - r.received_at).total_seconds() / 3600)
+    answered = [h for w in hours for h in w]
+    med = lambda xs: round(sorted(xs)[len(xs) // 2] if len(xs) % 2 else sum(sorted(xs)[len(xs) // 2 - 1:len(xs) // 2 + 1]) / 2, 1) if xs else None  # noqa: E731
+    return {"weeks": [d.isoformat() for d in starts], "total": len(rows), "tone": by_tone, "source": by_src, "category": cats,
+            "response": {"median_hours": [med(w) for w in hours], "answered": len(answered), "median_all": med(answered),
+                         "within_24h": sum(1 for h in answered if h <= 24)}}
 
 
 @router.get("/inbox/agents")
@@ -131,16 +170,19 @@ class ItemEdit(BaseModel):
     category: Optional[str] = None
     assignee_id: Optional[int] = None  # 0 = nobody
     note: Optional[str] = Field(None, max_length=2000)
+    tone: Optional[str] = Field(None, pattern="^(pos|neu|neg|)$")
 
 
 @router.put("/inbox/{iid}")
 def edit_item(iid: int, body: ItemEdit, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
     it = _get(db, user, iid, "inbox.reply")
-    before = {"status": it.status, "category": it.category, "assignee": it.assignee_id}
+    before = {"status": it.status, "category": it.category, "assignee": it.assignee_id, "tone": it.tone}
     if body.category is not None:
         if body.category not in CATEGORIES:
             raise HTTPException(422, "Unknown category")
         it.category = body.category
+    if body.tone is not None:
+        it.tone, it.tone_by = body.tone, "user" if body.tone else ""
     if body.assignee_id is not None:
         if not _can(user, "inbox.assign", it):
             raise HTTPException(403, "Missing permission: inbox.assign")
@@ -159,7 +201,7 @@ def edit_item(iid: int, body: ItemEdit, user: User = Depends(auth.current_user),
     if body.note and body.note.strip():
         it.notes = [*(it.notes or []), {"at": iso(now()), "by": user.name, "text": body.note.strip()}]
     db.flush()
-    audit.log(db, user, "inbox.update", "inbox", it.id, before, {"status": it.status, "category": it.category, "assignee": it.assignee_id, "note": bool(body.note)})
+    audit.log(db, user, "inbox.update", "inbox", it.id, before, {"status": it.status, "category": it.category, "assignee": it.assignee_id, "tone": it.tone, "note": bool(body.note)})
     db.refresh(it)
     return out(it, user)
 

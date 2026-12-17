@@ -30,6 +30,7 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await shot(ed, 'stats', `stats_${lang}`, 'svg[role=img]');
     await shot(ed, 'inbox', `inbox_${lang}`, 'article');
     await shot(ed, 'listen', `listen_${lang}`, 'article');
+    await ed.goto(`${BASE}/#/inbox`); await ed.getByRole('button', { name: /^Τάσεις$|^Trends$/ }).click(); await ed.waitForSelector('svg[role=img]'); await ed.waitForTimeout(500); await ed.screenshot({ path: `${OUT}/trends_${lang}.png` });
     await ed.getByRole('button', { name: /Εισαγωγή CSV|Import CSV/ }).click();
     await ed.getByRole('dialog').locator('input[type=file]').setInputFiles(CSV);
     await ed.getByRole('dialog').locator('select').nth(1).selectOption('mdy');

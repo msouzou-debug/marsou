@@ -72,6 +72,7 @@ def collect_inbox(db: Session) -> None:
     try:
         if feeds or meta:
             inbox.collect(db, feeds=feeds, meta=meta)
+        inbox.rate(db)
         if _ticks["purged"] != today():
             inbox.purge(db)
             _ticks["purged"] = today()

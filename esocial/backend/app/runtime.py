@@ -35,6 +35,7 @@ FIELDS: dict[str, tuple] = {
     "net_proxy": ("net_proxy", "str", "networks"),
     "meta_collect": ("meta_collect", "bool", "inbox"),
     "patient_rights_email": ("patient_rights_email", "str", "inbox"),
+    "tone_auto": ("tone_auto", "bool", "inbox"),
     "inbox_keep_months": ("inbox_keep_months", "int", "inbox", 1, 120),
     "listen_keywords": ("listen_keywords", "str", "inbox"),
     "listen_feeds": ("listen_feeds", "str", "inbox"),

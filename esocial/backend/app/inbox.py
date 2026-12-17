@@ -194,6 +194,33 @@ def collect_meta(db: Session) -> dict:
     return {"added": added, "errors": [e[:200] for e in errors]}
 
 
+# ---------------- tone ----------------
+TONES = {"positive": "pos", "neutral": "neu", "negative": "neg"}
+
+
+def rate(db: Session, batch: int = 20) -> int:
+    """The assistant rates the tone of up to `batch` unrated items in one call. Only the text is sent, never the author.
+    An item the assistant gives no usable answer for is marked as tried, so it is not sent again; an agent can still set it."""
+    from . import ai
+
+    if not (settings.tone_auto and settings.gateway_url):
+        return 0
+    rows = db.scalars(select(InboxItem).where(InboxItem.tone == "", InboxItem.tone_by == "").order_by(InboxItem.id.desc()).limit(batch)).unique().all()
+    if not rows:
+        return 0
+    text = "\n".join(f"{i}. {re.sub(r'\s+', ' ', r.text)[:600]}" for i, r in enumerate(rows, 1))
+    try:
+        answer = ai.run("tone", text)["text"]
+    except Exception as e:  # the assistant is down: try again on a later tick
+        log.warning("tone rating failed: %s", type(e).__name__)
+        return 0
+    found = {int(n): TONES[w.lower()] for n, w in re.findall(r"(?m)^\s*(\d+)\s*[:.)-]\s*(positive|neutral|negative)\b", answer, re.I)}
+    for i, r in enumerate(rows, 1):
+        r.tone, r.tone_by = found.get(i, ""), "ai" if i in found else "tried"
+    db.flush()
+    return len(found)
+
+
 # ---------------- run and retention ----------------
 def last_run(db: Session) -> dict | None:
     row = db.get(AppSetting, RUN_KEY)

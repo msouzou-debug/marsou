@@ -161,3 +161,48 @@ def test_retention(db):
     assert inbox.purge(db) == 1
     db.commit()
     assert db.get(InboxItem, b.id) and not db.scalar(select(InboxItem).where(InboxItem.external_id == "old:1"))
+
+
+def test_tone_and_trends(login, db, monkeypatch):
+    from app import ai
+
+    ed = login(EDITOR)
+    assert inbox.rate(db) == 0  # no assistant: nothing is rated and nothing is guessed
+    sent = []
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"content": [{"text": "1: negative\n2. Positive\n3: neutral\nrest unclear"}]}
+
+    monkeypatch.setattr(settings, "gateway_url", "https://assistant.example")
+    monkeypatch.setattr(ai.httpx, "post", lambda url, **kw: sent.append(kw["json"]) or R())
+    total = len(db.scalars(select(InboxItem)).all())
+    assert inbox.rate(db, batch=5) == 3
+    db.commit()
+    prompt = sent[0]["messages"][0]["content"]
+    assert "1. " in prompt and "Δείγμα χρήστη" not in prompt and "deigma_xristi" not in prompt  # the author never goes out
+    rated = db.scalars(select(InboxItem).where(InboxItem.tone_by == "ai")).all()
+    assert sorted(r.tone for r in rated) == ["neg", "neu", "pos"]
+    assert len(db.scalars(select(InboxItem).where(InboxItem.tone_by == "tried")).all()) == 2  # asked once, not asked again
+    monkeypatch.setattr(settings, "tone_auto", False)
+    assert inbox.rate(db) == 0 and len(sent) == 1  # switched off: nothing is sent
+    monkeypatch.setattr(settings, "tone_auto", True)
+    while inbox.rate(db, batch=50):
+        pass
+    db.commit()
+    assert not db.scalars(select(InboxItem).where(InboxItem.tone == "", InboxItem.tone_by == "")).all() and total
+    it = ed.get("/api/inbox?status=all").json()["items"][0]
+    r = ed.put(f"/api/inbox/{it['id']}", json={"tone": "neg"}).json()
+    assert r["tone"] == "neg" and r["tone_by"] == "user"
+    assert ed.put(f"/api/inbox/{it['id']}", json={"tone": "angry"}).status_code == 422
+    assert it["id"] in [i["id"] for i in ed.get("/api/inbox?status=all&tone=neg").json()["items"]]
+    assert it["id"] not in [i["id"] for i in ed.get("/api/inbox?status=all&tone=pos").json()["items"]]
+    t = ed.get("/api/inbox/trends?weeks=8").json()
+    assert len(t["weeks"]) == 8 and all(len(v) == 8 for v in t["tone"].values()) and t["total"] >= 4
+    assert sum(sum(v) for v in t["tone"].values()) == t["total"] == sum(sum(v) for v in t["source"].values()) == sum(t["category"].values())
+    assert t["tone"]["neg"][-1] + t["tone"]["neg"][-2] >= 1 and t["response"]["answered"] >= 1 and t["response"]["median_all"] is not None
+    assert set(ed.get("/api/inbox/trends?view=listen").json()["source"]) <= {"news", "fb", "ig", "other"}
+    assert login(VIEWER).get("/api/inbox/trends").status_code == 403 and login(VIEWER).get("/api/inbox/trends?view=listen").status_code == 200

@@ -117,6 +117,11 @@ is written on the network and eSocial only tracks it; listening is in-house and 
   `pages_read_user_content` and `instagram_manage_comments`; both names are from memory, not from Meta's documentation,
   and the steps documents now list them. eSocial still only reads.
 - Answered and closed items are deleted after `inbox_keep_months` (12 by default). Open ones stay.
+- Tone (added 17/12/2026): the worker asks the assistant to rate unrated items, twenty per call, text only, never the
+  author (`inbox.rate`). No key or `tone_auto` off means no rating; nothing is guessed. A user's choice is never
+  overwritten. The real call was not tested from the build session; the answer format is checked against a mock.
+- Trends: `/api/inbox/trends` counts per week by tone and by network or source, totals by category, and the median time
+  to answer. On screen only; the exported reports are unchanged (owner's choice).
 - The two ready replies (clinical question, complaint) in `frontend/src/pages/Inbox.tsx` were drafted in the build and
   are not yet approved by Marketing.
 
@@ -236,8 +241,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.9.docx` / `.pdf` | User manual, Greek then English, 14 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.9.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.9.xlsx` | 94 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.9.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.10.docx` / `.pdf` | User manual, Greek then English, 15 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.10.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.10.xlsx` | 96 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.10.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

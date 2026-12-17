@@ -34,6 +34,10 @@ PROMPTS = {
               "advice, never confirm that anyone is or was a patient, never ask for personal details in public; for a "
               "complaint or a personal case, invite them to contact the hospital's Patient Rights Office. A person will "
               "review and post the reply.\n\n{text}"),
+    "tone": ("Each numbered text below is a public comment, post or news item about a public healthcare provider. "
+             "Rate the tone of each one towards the provider. Answer one line per text and nothing else, in the form "
+             "'number: positive', 'number: neutral' or 'number: negative'. A plain question or factual news is neutral. "
+             "A complaint or criticism is negative. Thanks or praise is positive.\n\n{text}"),
     # the two below are sent together with the post's images, and only when the user asks for it
     "caption": ("The attached images belong to one social media post. Read the text in them and write a short "
                 "Greek caption (two or three sentences) that introduces the post. Do not copy the text out in full. "
@@ -62,6 +66,8 @@ def _stub(action: str, text: str, **kw) -> str:
         return "#ΟΚΥπΥ #Υγεία #SHSO"
     if action == "reply":
         return "[Δοκιμαστική απάντηση] Σας ευχαριστούμε για το σχόλιό σας. Για προσωπικά θέματα επικοινωνήστε με το Γραφείο Δικαιωμάτων Ασθενών του νοσοκομείου."
+    if action == "tone":
+        return ""  # no rating without the assistant: a keyword guess would mislead
     if action == "caption":
         return f"[Δοκιμαστική απάντηση] Ο βοηθός θα διάβαζε {kw.get('n_images', 0)} εικόνες και θα πρότεινε κείμενο."
     if action in ("check", "check_images"):

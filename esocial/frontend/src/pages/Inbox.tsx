@@ -11,6 +11,7 @@ const CAT: Record<string, [string, string]> = {
   "": ["Χωρίς κατηγορία", "No category"], question: ["Ερώτηση", "Question"], complaint: ["Παράπονο", "Complaint"], clinical: ["Ιατρική ερώτηση", "Clinical question"],
   praise: ["Ευχαριστίες", "Thanks"], spam: ["Ανεπιθύμητο", "Spam"], other: ["Άλλο", "Other"],
 };
+const TONE: Record<string, [string, string, string]> = { pos: ["Θετικός", "Positive", "#3F6B0F"], neu: ["Ουδέτερος", "Neutral", "#9AA7B4"], neg: ["Αρνητικός", "Negative", "#B3261E"], "": ["Χωρίς εκτίμηση", "Not rated", "#E3E8ED"] };
 const KIND: Record<string, [string, string]> = { comment: ["Σχόλιο", "Comment"], mention: ["Αναφορά σε δίκτυο", "Mention on a network"], news: ["Είδηση", "News item"] };
 // Ready replies. The agent copies one to the network and adapts it; nothing is sent from eSocial.
 const READY: Record<string, [string, string]> = {
@@ -39,6 +40,7 @@ function Item({ it, agents, onChange, open }: { it: any; agents: any[]; onChange
       {it.network && <span className="net" title={meta.nets[it.network].n}>{meta.nets[it.network].s}<span className="sr"> {meta.nets[it.network].n}</span></span>}
       <b>{L(...KIND[it.kind])}</b><span className={"pill " + ST[it.status][2]}>{L(ST[it.status][0], ST[it.status][1])}</span>
       {it.category && <span className="pill draft">{L(...CAT[it.category])}</span>}
+      {it.tone && <span className="pill" style={{ borderColor: TONE[it.tone][2], color: it.tone === "neu" ? "var(--text)" : TONE[it.tone][2], background: "var(--white)" }} title={it.tone_by === "ai" ? L("Εκτίμηση του βοηθού", "Rated by the assistant") : L("Ορίστηκε από χρήστη", "Set by a user")}>{L("Τόνος", "Tone")}: {L(TONE[it.tone][0], TONE[it.tone][1])}{it.tone_by === "ai" && <span aria-hidden="true"> *</span>}</span>}
       <span className="sp" /><span className="muted small">{it.author}{it.author && ", "}{fmtDT(it.received_at)}{acc && <> · {B(acc)}</>}</span></div>
     <div className="prev"><div className="txt" style={{ margin: 0 }}>{it.text}</div></div>
     <div className="row">
@@ -54,6 +56,7 @@ function Item({ it, agents, onChange, open }: { it: any; agents: any[]; onChange
       <div style={{ whiteSpace: "pre-wrap" }}>{sug.text}</div><div className="row" style={{ marginTop: 6 }}><Copy text={sug.text} /><button type="button" className="btn sm" onClick={() => setSug(null)}>{L("Κλείσιμο", "Dismiss")}</button></div></div>}
     {it.can.act && <div className="row">
       <label className="small">{L("Κατηγορία", "Category")} <select value={it.category} onChange={e => put({ category: e.target.value })}>{Object.keys(CAT).map(k => <option key={k} value={k}>{L(...CAT[k])}</option>)}</select></label>
+      <label className="small">{L("Τόνος", "Tone")} <select value={it.tone} onChange={e => put({ tone: e.target.value })}>{["", "pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}</select></label>
       {it.can.assign && <label className="small">{L("Ανάθεση σε", "Assign to")} <select value={it.assignee?.id || 0} onChange={e => put({ assignee_id: +e.target.value })}><option value={0}>{L("Κανέναν", "Nobody")}</option>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
     </div>}
     {it.can.act && <div className="row">
@@ -95,6 +98,45 @@ function AddForm({ listen, onDone, onClose }: { listen: boolean; onDone: () => v
     </form></Modal>;
 }
 
+function Trends({ listen }: { listen: boolean }) {
+  const { L, meta, err } = useApp();
+  const [weeks, setWeeks] = useState(12);
+  const [d, setD] = useState<any>(null);
+  useEffect(() => { api.get(`/inbox/trends?view=${listen ? "listen" : "inbox"}&weeks=${weeks}`).then(setD).catch(err); }, [weeks]);
+  if (!d) return <p role="status">…</p>;
+  const n = d.weeks.length, keys = ["neg", "neu", "pos", ""], lab = (w: string) => `${w.slice(8, 10)}/${w.slice(5, 7)}`;
+  const tot = d.weeks.map((_: string, i: number) => keys.reduce((a, k) => a + d.tone[k][i], 0)), max = Math.max(...tot, 1);
+  const W = 720, slot = 640 / n, bw = Math.min(34, slot * 0.62), y = (v: number) => 170 - (v / max) * 140, x = (i: number) => 56 + slot * (i + 0.5), every = Math.ceil(n / 13);
+  const sum = (k: string) => d.tone[k].reduce((a: number, b: number) => a + b, 0), share = (v: number) => d.total ? Math.round(100 * v / d.total) + "%" : "–";
+  const srcName = (k: string) => k === "news" ? L("Ειδήσεις", "News") : k === "other" ? L("Άλλο", "Other") : meta.nets[k]?.n || k;
+  const bars = (rows: [string, number][]) => { const m = Math.max(...rows.map(r => r[1]), 1); return <table className="small" style={{ borderCollapse: "collapse", width: "100%" }}><tbody>{rows.map(([name, v]) => <tr key={name}>
+    <td style={{ padding: "3px 8px 3px 0", whiteSpace: "nowrap" }}>{name}</td><td style={{ width: "100%" }}><div style={{ background: "var(--blue-deep)", height: 12, borderRadius: 3, width: `${Math.max(1, 100 * v / m)}%` }} /></td>
+    <td className="num" style={{ padding: "3px 0 3px 8px", whiteSpace: "nowrap" }}>{v} ({share(v)})</td></tr>)}</tbody></table>; };
+  const title = L(`${listen ? "Αναφορές" : "Σχόλια"} ανά εβδομάδα και τόνο`, `${listen ? "Mentions" : "Comments"} per week by tone`), r = d.response;
+  const hrs = (h: number) => h < 48 ? L(`${String(h).replace(".", ",")} ώρες`, `${h} hours`) : L(`${String(Math.round(h / 2.4) / 10).replace(".", ",")} ημέρες`, `${Math.round(h / 2.4) / 10} days`);
+  return <div className="stack">
+    <div className="row"><b>{title}</b><span className="sp" /><div className="seg" role="group" aria-label={L("Περίοδος", "Period")} style={{ flexWrap: "wrap", maxWidth: "100%" }}>{[12, 26, 52].map(w => <button key={w} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{L(`${w} εβδομάδες`, `${w} weeks`)}</button>)}</div></div>
+    {d.total === 0 ? <Empty>{L("Δεν υπάρχουν στοιχεία για αυτή την περίοδο.", "No data for this period.")}</Empty> : <>
+      <svg viewBox={`0 0 ${W} 210`} role="img" aria-label={title} style={{ width: "100%", maxHeight: 280 }}>
+        {[0, 0.5, 1].map(f => <g key={f}><line x1={56} x2={700} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={50} y={y(max * f) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">{Math.round(max * f)}</text></g>)}
+        {d.weeks.map((w: string, i: number) => { let base = 0; return <g key={w}>{keys.map(k => { const v = d.tone[k][i]; if (!v) return null; const top = y(base + v), h = y(base) - top; base += v;
+          return <rect key={k} x={x(i) - bw / 2} y={top} width={bw} height={Math.max(h - 1, 1)} fill={TONE[k][2]} stroke={k === "" ? "#9AA7B4" : "none"}><title>{L(`Εβδομάδα από ${lab(w)}`, `Week of ${lab(w)}`)}, {L(TONE[k][0], TONE[k][1])}: {v}</title></rect>; })}
+          {i % every === 0 && <text x={x(i)} y={190} textAnchor="middle" fontSize={12} fill="var(--muted)">{lab(w)}</text>}</g>; })}
+      </svg>
+      <div className="row small" style={{ gap: 16 }}>{["pos", "neu", "neg", ""].map(k => <span key={k}><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" fill={TONE[k][2]} stroke={k === "" ? "#9AA7B4" : "none"} /></svg> {L(TONE[k][0], TONE[k][1])}: {sum(k)} ({share(sum(k))})</span>)}</div>
+      <p className="small muted" style={{ margin: 0 }}>{L("Οι εβδομάδες αρχίζουν Δευτέρα. Ο τόνος είναι εκτίμηση του βοηθού, εκτός αν τον άλλαξε χρήστης, και δείχνει τάση· δεν είναι μέτρηση.", "Weeks start on Monday. The tone is the assistant's estimate unless a user changed it, and it shows a trend; it is not a measurement.")}</p>
+      <div className="row" style={{ alignItems: "flex-start", gap: 24 }}>
+        <div style={{ flex: "1 1 220px", minWidth: 0 }}><b className="small">{listen ? L("Ανά πηγή", "By source") : L("Ανά δίκτυο", "By network")}</b>{bars(Object.entries(d.source).map(([k, v]: any) => [srcName(k), v.reduce((a: number, b: number) => a + b, 0)] as [string, number]).sort((a, b) => b[1] - a[1]))}</div>
+        <div style={{ flex: "1 1 220px", minWidth: 0 }}><b className="small">{L("Ανά κατηγορία", "By category")}</b>{bars(Object.entries(d.category).map(([k, v]: any) => [L(...(CAT[k] || CAT.other)), v] as [string, number]).sort((a, b) => b[1] - a[1]))}</div>
+      </div>
+      {!listen && <p style={{ margin: 0 }}>{r.answered ? L(`Απαντήθηκαν ${r.answered} από τα ${d.total} σχόλια. Διάμεσος χρόνος απάντησης: ${hrs(r.median_all)}. Μέσα σε 24 ώρες απαντήθηκαν ${r.within_24h} (${Math.round(100 * r.within_24h / r.answered)}% όσων απαντήθηκαν).`, `${r.answered} of ${d.total} comments were answered. Median time to answer: ${hrs(r.median_all)}. ${r.within_24h} were answered within 24 hours (${Math.round(100 * r.within_24h / r.answered)}% of those answered).`) : L("Κανένα σχόλιο της περιόδου δεν έχει σημειωθεί ως απαντημένο.", "No comment in this period is marked as answered.")}</p>}
+      <details className="small"><summary>{L("Οι αριθμοί σε πίνακα", "The figures as a table")}</summary><div style={{ overflowX: "auto" }}><table className="small" style={{ borderCollapse: "collapse", marginTop: 6 }}>
+        <thead><tr><th style={{ textAlign: "left", padding: "2px 10px 2px 0" }}>{L("Εβδομάδα από", "Week of")}</th>{["pos", "neu", "neg", ""].map(k => <th key={k} style={{ padding: "2px 10px", textAlign: "right" }}>{L(TONE[k][0], TONE[k][1])}</th>)}<th style={{ padding: "2px 10px", textAlign: "right" }}>{L("Σύνολο", "Total")}</th></tr></thead>
+        <tbody>{d.weeks.map((w: string, i: number) => <tr key={w}><td style={{ padding: "2px 10px 2px 0" }}>{lab(w)}/{w.slice(0, 4)}</td>{["pos", "neu", "neg", ""].map(k => <td key={k} className="num" style={{ padding: "2px 10px", textAlign: "right" }}>{d.tone[k][i]}</td>)}<td className="num" style={{ padding: "2px 10px", textAlign: "right" }}><b>{tot[i]}</b></td></tr>)}</tbody></table></div></details>
+    </>}
+  </div>;
+}
+
 function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const { L, can, err, toast } = useApp();
   const [data, setData] = useState<any>(null);
@@ -104,8 +146,10 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const [q, setQ] = useState("");
   const [add, setAdd] = useState(false);
   const [busy, setBusy] = useState(false);
-  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&q=${encodeURIComponent(q)}`).then(setData).catch(err);
-  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q]);
+  const [tone, setTone] = useState("");
+  const [showTrends, setShowTrends] = useState(false);
+  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&tone=${tone}&q=${encodeURIComponent(q)}`).then(setData).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q, tone]);
   useEffect(() => { if (can("inbox.assign")) api.get("/inbox/agents").then(setAgents).catch(() => { }); }, []);
   useEffect(() => { if (arg && data) document.getElementById("item-" + arg)?.scrollIntoView({ block: "center" }); }, [arg, !!data]);
   if (!data) return <p role="status">…</p>;
@@ -124,11 +168,14 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
       <div className="row">
         <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")} style={{ flexWrap: "wrap", maxWidth: "100%" }}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
         <label className="check" style={{ padding: 0 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
+        <label className="small">{L("Τόνος", "Tone")} <select value={tone} onChange={e => setTone(e.target.value)}><option value="">{L("Όλοι", "All")}</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}<option value="none">{L(TONE[""][0], TONE[""][1])}</option></select></label>
         <span className="sp" />
+        <button className="btn" aria-expanded={showTrends} onClick={() => setShowTrends(!showTrends)}>{showTrends ? L("Απόκρυψη τάσεων", "Hide trends") : L("Τάσεις", "Trends")}</button>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στο κείμενο", "Search the text")} />
         {data.can_add && <button className="btn" onClick={() => setAdd(true)}>{listen ? L("Καταχώριση αναφοράς", "Record a mention") : L("Καταχώριση σχολίου", "Record a comment")}</button>}
       </div>
     </div>
+    {showTrends && <div className="card"><Trends listen={listen} /></div>}
     {data.items.length === 0 && <div className="card"><Empty>{listen ? L("Καμία αναφορά με αυτά τα φίλτρα.", "No mentions with these filters.") : L("Κανένα σχόλιο με αυτά τα φίλτρα.", "No comments with these filters.")}</Empty></div>}
     {data.items.map((it: any) => <Item key={it.id} it={it} agents={agents} open={String(it.id) === arg} onChange={() => load()} />)}
     {add && <AddForm listen={listen} onClose={() => setAdd(false)} onDone={() => { setAdd(false); setStatus("open"); load(); }} />}
