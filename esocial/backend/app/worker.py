@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import archive, audit, convert, mailer, runtime
+from . import archive, audit, convert, inbox, mailer, runtime
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
@@ -61,9 +61,30 @@ def send_reports(db: Session, on=None) -> int:
     return sent
 
 
+_ticks = {"n": 0, "purged": None}
+
+
+def collect_inbox(db: Session) -> None:
+    """Comments and mentions from Meta every 5 minutes (when switched on), news feeds every hour, clean-up once a day."""
+    n = _ticks["n"]
+    _ticks["n"] = n + 1
+    feeds, meta = n % 60 == 0, n % 5 == 0 and settings.meta_collect
+    try:
+        if feeds or meta:
+            inbox.collect(db, feeds=feeds, meta=meta)
+        if _ticks["purged"] != today():
+            inbox.purge(db)
+            _ticks["purged"] = today()
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("inbox collection failed")
+
+
 def tick() -> None:
     with SessionLocal() as db:
         runtime.refresh(db, force=True)  # settings saved on the Settings screen
+        collect_inbox(db)
         n = convert.run_pending(db)
         r = send_reminders(db)
         e = send_reports(db)

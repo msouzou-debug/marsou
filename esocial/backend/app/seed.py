@@ -217,6 +217,21 @@ def sample(db):
             for m, v in (("reach", reach), ("eng", eng), ("clicks", clicks)):
                 db.add(Metric(post_id=p.id, account_id=next(a.id for a in p.accounts if a.network == net), level="post", label=p.text_el[:300], network=net, date=p.scheduled_at.date(), metric=m, value=v, source="sample"))
 
+    from . import inbox as _inbox
+    from .db import now as _now
+    from datetime import timedelta as _td
+    fb = db.scalar(select(Account).where(Account.network == "fb", Account.unit_key == "central"))
+    ig = db.scalar(select(Account).where(Account.network == "ig", Account.unit_key == "central"))
+    for i, (kind, acc, author, text, url) in enumerate([
+            ("comment", fb, "Δείγμα χρήστη Α", "Πότε ανοίγουν τα ραντεβού για τον αντιγριπικό εμβολιασμό στη Λεμεσό;", "https://www.facebook.com/okypy.cy/posts/1?comment_id=1"),
+            ("comment", fb, "Δείγμα χρήστη Β", "Περίμενα τέσσερις ώρες στο ΤΑΕΠ χθες. Απαράδεκτο.", "https://www.facebook.com/okypy.cy/posts/1?comment_id=2"),
+            ("comment", ig, "deigma_xristi_c", "Παίρνω αντιπηκτικά, μπορώ να κάνω το εμβόλιο;", "https://www.instagram.com/p/sample/c/3"),
+            ("comment", ig, "deigma_xristi_d", "Συγχαρητήρια στο προσωπικό της Παιδιατρικής!", "https://www.instagram.com/p/sample/c/4"),
+            ("mention", fb, "Δείγμα σελίδας", "Ευχαριστούμε τον ΟΚΥπΥ για τη συνεργασία στην ημερίδα.", "https://www.facebook.com/sample/posts/5"),
+            ("news", None, "news.example.cy", "ΟΚΥπΥ: νέο ωράριο στα Εξωτερικά Ιατρεία. Δείγμα είδησης για τις δοκιμές.", "https://news.example.cy/okypy-orario")]):
+        _inbox.add(db, kind=kind, source="sample", external_id=f"sample:{i}", text=text, url=url, author=author,
+                   network=acc.network if acc else None, account=acc, received_at=_now() - _td(hours=3 * i + 1))
+
     ideas = [("Σειρά «Γνωρίστε την ομάδα» για κάθε νοσοκομείο", "Σύντομα βίντεο 30 δευτερολέπτων με προσωπικό (χρειάζεται συγκατάθεση).", "", ["ig", "tt", "fb"], ed, [ed, ap, lca]),
              ("Ερωτήσεις και απαντήσεις για το ΓεΣΥ", "Οι πιο συχνές ερωτήσεις από τα εισερχόμενα, μία την εβδομάδα.", "", ["fb", "x", "th"], ed, [ap, lca]),
              ("Ωράρια γιορτών στο Google", "Ενημέρωση ωραρίων Χριστουγέννων σε όλα τα προφίλ Google των νοσοκομείων.", "", ["gbp"], lca, [ed])]

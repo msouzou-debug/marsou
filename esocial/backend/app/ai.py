@@ -29,6 +29,11 @@ PROMPTS = {
     "check": ("Check this post before approval. List, one per line and in {lang}, any medical claim, personal "
               "or health data, tone problem, or wording that does not fit a public health provider. "
               "If there is nothing, answer exactly OK.\n\n{text}"),
+    "reply": ("A member of the public wrote this comment under a post of the organisation. Draft a short, polite public "
+              "reply in the language of the comment (two or three sentences). Thank them where it fits. Never give medical "
+              "advice, never confirm that anyone is or was a patient, never ask for personal details in public; for a "
+              "complaint or a personal case, invite them to contact the hospital's Patient Rights Office. A person will "
+              "review and post the reply.\n\n{text}"),
     # the two below are sent together with the post's images, and only when the user asks for it
     "caption": ("The attached images belong to one social media post. Read the text in them and write a short "
                 "Greek caption (two or three sentences) that introduces the post. Do not copy the text out in full. "
@@ -55,6 +60,8 @@ def _stub(action: str, text: str, **kw) -> str:
         return text
     if action == "hashtags":
         return "#ΟΚΥπΥ #Υγεία #SHSO"
+    if action == "reply":
+        return "[Δοκιμαστική απάντηση] Σας ευχαριστούμε για το σχόλιό σας. Για προσωπικά θέματα επικοινωνήστε με το Γραφείο Δικαιωμάτων Ασθενών του νοσοκομείου."
     if action == "caption":
         return f"[Δοκιμαστική απάντηση] Ο βοηθός θα διάβαζε {kw.get('n_images', 0)} εικόνες και θα πρότεινε κείμενο."
     if action in ("check", "check_images"):

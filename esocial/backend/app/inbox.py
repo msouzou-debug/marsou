@@ -1,0 +1,229 @@
+"""Inbox (phase 2b) and listening (phase 3).
+
+What comes in: public comments under SHSO posts, posts that tag or mention an SHSO account, and news items that
+contain one of the listening keywords. Private messages are never read. Nothing here writes to a network: every call
+is a GET, and a reply is written by a person on the network itself.
+
+The Meta part is NOT TESTED against Meta: its documentation could not be read when this was written (17/12/2026).
+The link check on the Settings screen says, for the real account, which of these reads Meta accepts. Collection from
+Meta stays off until the administrator switches it on.
+"""
+import hashlib
+import html
+import json
+import logging
+import re
+import unicodedata
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+
+import httpx
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from . import audit, netstats
+from .config import settings
+from .db import now
+from .models import Account, AppSetting, InboxItem
+
+log = logging.getLogger("esocial.inbox")
+RUN_KEY = "_inbox_run"  # last collection, shown on the listening screen
+MAX_FEED = 2_000_000
+OPEN = ("new", "progress", "referred")
+
+
+def fold(text: str) -> str:
+    """Lower case, no accents: «Οκυπυ», «ΟΚΥπΥ» and «οκυπυ» compare equal."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.casefold().replace("ς", "σ")) if unicodedata.category(c) != "Mn")
+
+
+def keywords() -> list[str]:
+    return [k for k in (fold(x.strip()) for x in settings.listen_keywords.split(",")) if len(k) >= 3]
+
+
+def matches(text: str, kws: list[str]) -> bool:
+    t = fold(text)
+    return any(re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", t) for k in kws)
+
+
+def plain(markup: str, limit: int = 1500) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))).strip()[:limit]
+
+
+def _when(value: str | None) -> datetime:
+    if value:
+        try:
+            d = datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", value.replace("Z", "+00:00")))
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
+        try:
+            d = parsedate_to_datetime(value)
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            pass
+    return now()
+
+
+def add(db: Session, *, kind: str, source: str, external_id: str | None, text: str, url: str = "", author: str = "",
+        network: str | None = None, account: Account | None = None, received_at: datetime | None = None) -> InboxItem | None:
+    """Stores one item, once. Returns None when it is already there or has no text."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    if external_id:
+        external_id = external_id[:200]
+        if db.scalar(select(InboxItem.id).where(InboxItem.source == source, InboxItem.external_id == external_id)):
+            return None
+    it = InboxItem(kind=kind, source=source, external_id=external_id, text=text[:4000], url=(url or "")[:800], author=(author or "")[:200],
+                   network=network, account_id=account.id if account else None, unit_key=account.unit_key if account else "central",
+                   received_at=received_at or now(), notes=[])
+    db.add(it)
+    db.flush()
+    return it
+
+
+# ---------------- news feeds (RSS and Atom) ----------------
+def parse_feed(data: bytes) -> list[dict]:
+    """[{id, title, text, url, at}] from RSS 2.0 or Atom. A feed that declares entities is refused."""
+    if len(data) > MAX_FEED or b"<!ENTITY" in data or b"<!DOCTYPE" in data:
+        raise ValueError("feed refused: too large, or it declares a document type")
+    root = ET.fromstring(data)
+    local = lambda e: e.tag.rsplit("}", 1)[-1]  # noqa: E731
+    out = []
+    for e in root.iter():
+        if local(e) not in ("item", "entry"):
+            continue
+        f: dict[str, str] = {}
+        for c in e:
+            name = local(c)
+            if name == "link" and c.get("href"):
+                f.setdefault("link", c.get("href"))
+            elif name not in f and (c.text or "").strip():
+                f[name] = c.text.strip()
+        url = f.get("link", "")
+        title = plain(f.get("title", ""), 300)
+        if not title or not url.startswith(("http://", "https://")):
+            continue
+        out.append({"id": f.get("guid") or f.get("id") or url, "title": title, "url": url,
+                    "text": plain(f.get("description") or f.get("summary") or f.get("content") or "", 800),
+                    "at": _when(f.get("pubDate") or f.get("published") or f.get("updated"))})
+    return out
+
+
+def collect_feeds(db: Session) -> dict:
+    kws, added, errors = keywords(), 0, []
+    proxy = settings.net_proxy or settings.ai_proxy or None
+    for feed in settings.listen_feeds.split():
+        host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
+        try:
+            r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": "eSocial"})
+            r.raise_for_status()
+            entries = parse_feed(r.content)
+        except Exception as e:  # one feed that is down must not stop the others
+            errors.append(f"{host}: {type(e).__name__}")
+            continue
+        for x in entries:
+            body = x["title"] + (". " + x["text"] if x["text"] and x["text"] != x["title"] else "")
+            if not matches(body, kws):
+                continue
+            key = "rss:" + hashlib.sha256(x["id"].encode()).hexdigest()[:40]
+            if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):
+                added += 1
+    return {"added": added, "errors": errors}
+
+
+# ---------------- Meta: comments under our posts, and posts that tag us (NOT TESTED) ----------------
+def _account(db: Session, network: str, *needles) -> Account | None:
+    rows = db.scalars(select(Account).where(Account.network == network, Account.active).order_by(Account.id)).all()
+    for a in rows:
+        if any(n and str(n).lower() in (a.url or "").lower() for n in needles):
+            return a
+    return rows[0] if rows else None
+
+
+def collect_meta(db: Session) -> dict:
+    token, added, errors = settings.meta_token, 0, []
+    if not token:
+        return {"added": 0, "errors": ["no Meta key"]}
+    ok, j = netstats._get("/me/accounts", token, fields="id,name,access_token,instagram_business_account{id,username}", limit=50)
+    if not ok:
+        return {"added": 0, "errors": [str(j)]}
+
+    def take(kind, ext, text, url, author, net, acc, at):
+        nonlocal added
+        if add(db, kind=kind, source="meta", external_id=ext, text=text, url=url or "", author=author or "", network=net, account=acc, received_at=_when(at)):
+            added += 1
+
+    for p in j.get("data", []):
+        ptok = p.get("access_token") or token
+        fb = _account(db, "fb", p.get("id"), p.get("name"))
+        good, res = netstats._get(f"/{p['id']}/posts", ptok, fields="id,permalink_url,comments.limit(50){id,message,from,created_time,permalink_url}", limit=10)
+        if good:
+            for post in res.get("data", []):
+                for c in (post.get("comments") or {}).get("data", []):
+                    if (c.get("from") or {}).get("id") != p.get("id"):  # not our own replies
+                        take("comment", "fbc:" + c["id"], c.get("message"), c.get("permalink_url") or post.get("permalink_url"), (c.get("from") or {}).get("name"), "fb", fb, c.get("created_time"))
+        else:
+            errors.append(f"Facebook comments: {res}")
+        good, res = netstats._get(f"/{p['id']}/tagged", ptok, fields="id,message,from,created_time,permalink_url", limit=25)
+        if good:
+            for t in res.get("data", []):
+                take("mention", "fbt:" + t["id"], t.get("message"), t.get("permalink_url"), (t.get("from") or {}).get("name"), "fb", fb, t.get("created_time"))
+        else:
+            errors.append(f"Facebook tags: {res}")
+        ig = p.get("instagram_business_account")
+        if not ig:
+            continue
+        iga = _account(db, "ig", ig.get("username"))
+        good, res = netstats._get(f"/{ig['id']}/media", ptok, fields="id,permalink,comments.limit(50){id,text,username,timestamp}", limit=10)
+        if good:
+            for m in res.get("data", []):
+                for c in (m.get("comments") or {}).get("data", []):
+                    if c.get("username") != ig.get("username"):
+                        take("comment", "igc:" + c["id"], c.get("text"), m.get("permalink"), c.get("username"), "ig", iga, c.get("timestamp"))
+        else:
+            errors.append(f"Instagram comments: {res}")
+        good, res = netstats._get(f"/{ig['id']}/tags", ptok, fields="id,caption,username,timestamp,permalink", limit=25)
+        if good:
+            for t in res.get("data", []):
+                take("mention", "igt:" + t["id"], t.get("caption"), t.get("permalink"), t.get("username"), "ig", iga, t.get("timestamp"))
+        else:
+            errors.append(f"Instagram tags: {res}")
+    return {"added": added, "errors": [e[:200] for e in errors]}
+
+
+# ---------------- run and retention ----------------
+def last_run(db: Session) -> dict | None:
+    row = db.get(AppSetting, RUN_KEY)
+    try:
+        return json.loads(row.value) if row else None
+    except ValueError:
+        return None
+
+
+def collect(db: Session, feeds: bool = True, meta: bool = True) -> dict:
+    """One collection. Returns and records {at, feeds: {...} | None, meta: {...} | None}."""
+    prev = last_run(db) or {}
+    out = {"at": now().isoformat(), "feeds": prev.get("feeds"), "meta": prev.get("meta")}
+    if feeds:
+        out["feeds"] = collect_feeds(db) if settings.listen_feeds.strip() else None
+    if meta:
+        out["meta"] = collect_meta(db) if settings.meta_collect else None
+    row = db.get(AppSetting, RUN_KEY)
+    if row:
+        row.value, row.updated_at = json.dumps(out), now()
+    else:
+        db.add(AppSetting(key=RUN_KEY, value=json.dumps(out), updated_by="eSocial"))
+    db.flush()
+    return out
+
+
+def purge(db: Session) -> int:
+    """Answered and closed items older than the retention period are deleted. Open ones stay."""
+    limit = now() - timedelta(days=30 * settings.inbox_keep_months)
+    n = db.execute(delete(InboxItem).where(InboxItem.status.in_(("answered", "closed")), InboxItem.received_at < limit)).rowcount
+    if n:
+        audit.log(db, None, "inbox.purge", "inbox", None, None, {"deleted": n, "months": settings.inbox_keep_months}, actor="eSocial")
+    return n

@@ -1,0 +1,163 @@
+"""Inbox (public comments) and listening (mentions, news)."""
+import httpx
+from sqlalchemy import select
+
+from app import inbox, runtime
+from app.config import settings
+from app.db import now
+from app.models import Account, AuditLog, EmailOutbox, InboxItem
+from .conftest import EDITOR, EDITOR2, INBOX, LCA, VIEWER
+
+RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>x</title>
+<item><title>Ο ΟΚΥπΥ ανακοίνωσε νέο ωράριο</title><link>https://news.example.cy/a1</link><guid>a1</guid>
+<description>&lt;p&gt;Τα Εξωτερικά Ιατρεία αλλάζουν ώρες.&lt;/p&gt;</description><pubDate>Tue, 15 Dec 2026 08:30:00 +0200</pubDate></item>
+<item><title>Άσχετη είδηση για τον καιρό</title><link>https://news.example.cy/a2</link><guid>a2</guid><description>Βροχές</description></item>
+<item><title>Δηλώσεις για τα νοσοκομεία</title><link>https://news.example.cy/a3</link><guid>a3</guid>
+<description>Ο Οργανισμός Κρατικών Υπηρεσιών Υγείας απάντησε.</description></item>
+</channel></rss>""".encode()
+
+
+def test_who_sees_what(login):
+    from app import rules
+
+    ed, vw = login(EDITOR), login(VIEWER)
+    assert not rules.grant("inbox.view", [("admin", None)]) and not rules.grant("inbox.reply", [("admin", None)])  # an administrator alone does not read the inbox
+    r = ed.get("/api/inbox").json()
+    assert {i["kind"] for i in r["items"]} == {"comment"} and len(r["items"]) >= 4 and r["can_add"]
+    assert vw.get("/api/inbox").status_code == 403
+    lst = vw.get("/api/inbox?view=listen").json()  # listening is open to whoever sees statistics
+    assert {i["kind"] for i in lst["items"]} == {"mention", "news"} and not lst["can_add"]
+    assert not any(i["can"]["act"] for i in lst["items"])
+    one = lst["items"][0]["id"]
+    assert vw.put(f"/api/inbox/{one}", json={"status": "closed"}).status_code == 403
+    comment = r["items"][0]["id"]
+    assert vw.put(f"/api/inbox/{comment}", json={"status": "closed"}).status_code == 404  # a comment does not exist for someone who cannot open the inbox
+    assert login(LCA).get("/api/inbox").json()["items"] == []  # a hospital contributor sees only the hospital's own
+    c = ed.get("/api/inbox/count").json()
+    assert c["inbox"] >= 4 and c["listen"] >= 2 and vw.get("/api/inbox/count").json()["inbox"] == 0
+
+
+def test_handle_a_comment(login, db):
+    ed, agent = login(EDITOR), login(INBOX)
+    items = ed.get("/api/inbox").json()["items"]
+    it = next(i for i in items if "εμβολιασμό" in i["text"])
+    agents = ed.get("/api/inbox/agents").json()
+    me = next(a for a in agents if a["name"].startswith("Λειτουργός"))
+    r = ed.put(f"/api/inbox/{it['id']}", json={"assignee_id": me["id"], "category": "question"}).json()
+    assert r["status"] == "progress" and r["assignee"]["id"] == me["id"] and r["category"] == "question"
+    assert ed.put(f"/api/inbox/{it['id']}", json={"category": "nonsense"}).status_code == 422
+    assert agent.get("/api/inbox?mine=1").json()["items"][0]["id"] == it["id"]
+    r = agent.put(f"/api/inbox/{it['id']}", json={"status": "answered", "note": "Απαντήθηκε στο Facebook."}).json()
+    assert r["status"] == "answered" and r["answered_by"] and r["notes"][-1]["text"] == "Απαντήθηκε στο Facebook."
+    assert it["id"] not in [i["id"] for i in ed.get("/api/inbox").json()["items"]]  # the default list shows open items
+    assert it["id"] in [i["id"] for i in ed.get("/api/inbox?status=answered").json()["items"]]
+    assert db.scalar(select(AuditLog).where(AuditLog.action == "inbox.update", AuditLog.entity_id == str(it["id"])))
+    assert ed.get("/api/inbox?q=ΤΑΕΠ").json()["items"][0]["text"].startswith("Περίμενα")
+
+
+def test_refer_and_suggest(login, db):
+    ed = login(EDITOR)
+    it = next(i for i in ed.get("/api/inbox").json()["items"] if "ΤΑΕΠ" in i["text"])
+    assert ed.post(f"/api/inbox/{it['id']}/refer", json={"note": ""}).status_code == 422
+    r = ed.post(f"/api/inbox/{it['id']}/refer", json={"note": "Παράπονο για αναμονή στο ΤΑΕΠ."}).json()
+    assert r["status"] == "referred" and r["mailed"] is False  # no address set: recorded only
+    old = settings.patient_rights_email
+    settings.patient_rights_email = "rights@example.org"
+    try:
+        r = ed.post(f"/api/inbox/{it['id']}/refer", json={"note": "Δεύτερη αποστολή με διεύθυνση."}).json()
+    finally:
+        settings.patient_rights_email = old
+    assert r["mailed"] is True
+    mail = db.scalars(select(EmailOutbox).where(EmailOutbox.to == "rights@example.org")).all()[-1]
+    assert f"/#/inbox/{it['id']}" in mail.body and it["url"] in mail.body
+    assert "Περίμενα" not in mail.body and it["author"] not in mail.body  # the comment and its author stay out of the e-mail
+    s = ed.post(f"/api/inbox/{it['id']}/suggest").json()
+    assert s["stub"] and "Γραφείο Δικαιωμάτων Ασθενών" in s["text"]
+    assert ed.get("/api/inbox").json()["items"]  # suggesting changed nothing
+    assert db.get(InboxItem, it["id"]).status == "referred"
+    news = next(i for i in ed.get("/api/inbox?view=listen").json()["items"] if i["kind"] == "news")
+    assert ed.post(f"/api/inbox/{news['id']}/suggest").status_code == 422
+
+
+def test_add_by_hand(login, db):
+    ed = login(EDITOR2)
+    li = db.scalar(select(Account).where(Account.network == "li"))
+    bad = {"kind": "comment", "account_id": li.id, "url": "http://insecure.example/x", "text": "Σχόλιο"}
+    assert ed.post("/api/inbox", json=bad).status_code == 422
+    assert ed.post("/api/inbox", json={"kind": "comment", "url": "https://www.linkedin.com/x", "text": "Χωρίς λογαριασμό"}).status_code == 422
+    r = ed.post("/api/inbox", json={**bad, "url": "https://www.linkedin.com/feed/update/1", "author": "Δείγμα", "text": "Υπάρχουν θέσεις για νοσηλευτές;"})
+    assert r.status_code == 201 and r.json()["network"] == "li" and r.json()["source"] == "manual" and r.json()["status"] == "new"
+    assert login(VIEWER).post("/api/inbox", json=bad).status_code == 403
+
+
+def test_keywords_and_feed(db, monkeypatch):
+    kws = inbox.keywords()
+    assert inbox.matches("Νέα από τον οκυπυ σήμερα", kws) and inbox.matches("Statement by SHSO.", kws)
+    assert not inbox.matches("A day at the fishsoup festival", kws)  # no match inside another word
+    entries = inbox.parse_feed(RSS)
+    assert len(entries) == 3 and entries[0]["text"] == "Τα Εξωτερικά Ιατρεία αλλάζουν ώρες." and entries[0]["at"].year == 2026
+    for evil in (b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><rss/>', b"x" * (inbox.MAX_FEED + 1)):
+        try:
+            inbox.parse_feed(evil)
+            assert False
+        except ValueError:
+            pass
+
+    class R:
+        content = RSS
+
+        def raise_for_status(self):
+            pass
+
+    calls = []
+    monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: calls.append(url) or R())
+    monkeypatch.setattr(settings, "listen_feeds", "https://news.example.cy/rss https://down.example.cy/rss")
+    first = inbox.collect(db, meta=False)
+    assert first["feeds"] == {"added": 2, "errors": []} and len(calls) == 2  # the weather item does not match; the second feed repeats the first
+    assert inbox.collect(db, meta=False)["feeds"]["added"] == 0  # nothing is stored twice
+    monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: (_ for _ in ()).throw(httpx.ConnectError("down")))
+    assert inbox.collect(db, meta=False)["feeds"]["errors"] == ["news.example.cy: ConnectError", "down.example.cy: ConnectError"]
+    assert inbox.last_run(db)["feeds"]["added"] == 0
+    db.commit()
+    runtime.refresh(db, force=True)  # the run record in app_settings does not disturb the settings
+
+
+def test_meta_collection_shape(db, monkeypatch):
+    """Meta itself is not reachable from the build: this only checks how an answer of the expected shape is stored."""
+    def fake(path, token, **params):
+        if path == "/me/accounts":
+            return True, {"data": [{"id": "P1", "name": "ΟΚΥπΥ", "access_token": "page", "instagram_business_account": {"id": "I1", "username": "okypy.cy"}}]}
+        if path == "/P1/posts":
+            return True, {"data": [{"id": "P1_9", "permalink_url": "https://www.facebook.com/p/9", "comments": {"data": [
+                {"id": "c1", "message": "Πού κλείνω ραντεβού;", "from": {"id": "U1", "name": "Δείγμα"}, "created_time": "2026-12-16T09:00:00+0000", "permalink_url": "https://www.facebook.com/p/9?c=1"},
+                {"id": "c2", "message": "Η απάντησή μας", "from": {"id": "P1", "name": "ΟΚΥπΥ"}, "created_time": "2026-12-16T09:05:00+0000"}]}}]}
+        if path == "/P1/tagged":
+            return False, "HTTP 400. (#10) permission"
+        if path == "/I1/media":
+            return True, {"data": [{"id": "m1", "permalink": "https://www.instagram.com/p/m1", "comments": {"data": [{"id": "ic1", "text": "Μπράβο", "username": "someone", "timestamp": "2026-12-16T10:00:00+0000"}]}}]}
+        return True, {"data": [{"id": "t1", "caption": "Με τον @okypy.cy", "username": "partner", "timestamp": "2026-12-16T11:00:00+0000", "permalink": "https://www.instagram.com/p/t1"}]}
+
+    monkeypatch.setattr(inbox.netstats, "_get", fake)
+    monkeypatch.setattr(settings, "meta_token", "k")
+    assert inbox.collect(db, feeds=False)["meta"] is None  # switched off: Meta is not asked
+    monkeypatch.setattr(settings, "meta_collect", True)
+    res = inbox.collect(db, feeds=False)["meta"]
+    assert res["added"] == 3 and res["errors"] == ["Facebook tags: HTTP 400. (#10) permission"]  # our own reply is left out
+    c = db.scalar(select(InboxItem).where(InboxItem.external_id == "fbc:c1"))
+    assert c.kind == "comment" and c.network == "fb" and c.account_id and c.received_at.hour == 9 and c.url.endswith("?c=1")
+    assert db.scalar(select(InboxItem).where(InboxItem.external_id == "igt:t1")).kind == "mention"
+    assert inbox.collect(db, feeds=False)["meta"]["added"] == 0
+    db.commit()
+
+
+def test_retention(db):
+    from datetime import timedelta
+
+    old = now() - timedelta(days=30 * settings.inbox_keep_months + 5)
+    a = inbox.add(db, kind="comment", source="sample", external_id="old:1", text="παλιό, απαντημένο", received_at=old)
+    b = inbox.add(db, kind="comment", source="sample", external_id="old:2", text="παλιό, ανοιχτό", received_at=old)
+    a.status = "answered"
+    db.flush()
+    assert inbox.purge(db) == 1
+    db.commit()
+    assert db.get(InboxItem, b.id) and not db.scalar(select(InboxItem).where(InboxItem.external_id == "old:1"))

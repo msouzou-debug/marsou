@@ -432,3 +432,32 @@ class AppSetting(Base):
     value: Mapped[str] = mapped_column(Text)
     updated_by: Mapped[Optional[str]] = mapped_column(String(200))
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class InboxItem(Base):
+    """A public comment under an SHSO post, or a mention of SHSO on a network or a news site (phase 2b and 3).
+    Private messages are not brought in. The reply itself is written on the network; here it is tracked."""
+
+    __tablename__ = "inbox_items"
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))  # comment | mention | news
+    source: Mapped[str] = mapped_column(String(10))  # manual | meta | rss | sample
+    external_id: Mapped[Optional[str]] = mapped_column(String(200))
+    network: Mapped[Optional[str]] = mapped_column(String(10))
+    account_id: Mapped[Optional[int]] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
+    unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"), default="central")
+    url: Mapped[str] = mapped_column(String(800), default="")
+    author: Mapped[str] = mapped_column(String(200), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    status: Mapped[str] = mapped_column(String(10), default="new", index=True)  # new | progress | answered | referred | closed
+    category: Mapped[str] = mapped_column(String(12), default="")  # question | complaint | clinical | praise | spam | other
+    assignee_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    notes: Mapped[list] = mapped_column(JSON, default=list)  # [{at, by, text}], internal
+    referred_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    referral_note: Mapped[str] = mapped_column(Text, default="")
+    answered_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    answered_by: Mapped[Optional[str]] = mapped_column(String(200))
+    assignee: Mapped[Optional[User]] = relationship(lazy="joined")

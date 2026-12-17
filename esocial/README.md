@@ -94,7 +94,30 @@ so it has to be checked on the QA server with real devices.
 ## Not built yet
 
 Canva, Google Drive and Dropbox as file sources (each needs its own vendor registration), and PDF/A-2b output for
-eArchive. Phase 2 and 3 are out of scope.
+eArchive. Still to come in phase 2: publishing straight to the networks, replying from inside eSocial, the crisis
+pause, ad spend, the link page and phone notifications.
+
+## Inbox (phase 2b) and listening (phase 3), built 17/12/2026
+
+Owner's decisions (17/12/2026): build now and connect Meta later; public comments only, no private messages; the reply
+is written on the network and eSocial only tracks it; listening is in-house and limited, with no bought tool.
+
+- One table, `inbox_items`, holds comments, mentions and news items (`backend/app/inbox.py`, `routers/inbox.py`,
+  migration 0012). Screens: Inbox (`inbox.view`) and Listening (`stats.view`); acting needs `inbox.reply`, assigning and
+  referring need `inbox.assign`. An administrator without another role does not see the inbox.
+- A referral e-mails the Patient Rights Office (address in Connection settings) the agent's note and two links, never
+  the comment's text or its author. With no address it is only recorded.
+- The assistant suggests a reply from the comment's text alone. Nothing is ever sent to a network.
+- News: RSS or Atom feeds from Connection settings, filtered by the listening keywords (case and accents ignored),
+  collected hourly by the worker. The default feed is a Google News search for «ΟΚΥπΥ»; **not tested from the build
+  session**, and the server must be allowed to reach each feed's host through the proxy.
+- Meta: comments under the last ten posts and posts that tag the page or the Instagram account, every five minutes,
+  **off by default and NOT TESTED against Meta**. The link check on the Settings screen now also reports whether the key
+  may read comments and tags (`figures.inbox`). Reading comments probably needs permissions beyond the five in the
+  steps documents; the check's answer decides.
+- Answered and closed items are deleted after `inbox_keep_months` (12 by default). Open ones stay.
+- The two ready replies (clinical question, complaint) in `frontend/src/pages/Inbox.tsx` were drafted in the build and
+  are not yet approved by Marketing.
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
@@ -212,8 +235,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.8.docx` / `.pdf` | User manual, Greek then English, 12 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.8.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.8.xlsx` | 88 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.8.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.9.docx` / `.pdf` | User manual, Greek then English, 14 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.9.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.9.xlsx` | 94 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.9.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

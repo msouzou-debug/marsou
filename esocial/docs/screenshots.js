@@ -28,6 +28,8 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await shot(ed, 'calendar', `calendar_${lang}`, '.cal');
     await shot(ed, 'campaigns/1', `campaign_${lang}`, '.kpi');
     await shot(ed, 'stats', `stats_${lang}`, 'svg[role=img]');
+    await shot(ed, 'inbox', `inbox_${lang}`, 'article');
+    await shot(ed, 'listen', `listen_${lang}`, 'article');
     await ed.getByRole('button', { name: /Εισαγωγή CSV|Import CSV/ }).click();
     await ed.getByRole('dialog').locator('input[type=file]').setInputFiles(CSV);
     await ed.getByRole('dialog').locator('select').nth(1).selectOption('mdy');

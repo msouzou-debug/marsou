@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.8.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.9.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.8", "17/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.9", "17/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -194,7 +194,7 @@ def greek():
     CUR["code"] = "el-GR"
     cover("Μέρος Α: Ελληνικά", "Εγχειρίδιο χρήσης eSocial",
           f"Για το Τμήμα Επικοινωνίας και Μάρκετινγκ, τους συνεργάτες των νοσοκομείων και τη Διοίκηση. Έκδοση {VERSION}, {DATE}. Περιγράφει την εφαρμογή όπως έχει κατασκευαστεί.")
-    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 11. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 12.")
+    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 13. Όποιος χειρίζεται σχόλια χρειάζεται τις ενότητες 10 και 11. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 14.")
     NOTE("Τα ονόματα στις εικόνες είναι ρόλοι («Συντάκτης 1», «Υπεύθυνος έγκρισης») και τα στοιχεία είναι δείγματα. Δεν αντιστοιχούν σε πραγματικά πρόσωπα ή αποτελέσματα. Οι σελίδες νοσοκομείων που φαίνονται στις εικόνες είναι επίσης δείγματα: ο ΟΚΥπΥ έχει σήμερα επτά λογαριασμούς, όλους κεντρικούς (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Ποιος κάνει τι")
@@ -204,7 +204,7 @@ def greek():
         ["Υπεύθυνος έγκρισης", "Ό,τι ο συντάκτης. Εγκρίνει, απορρίπτει ή ζητά αλλαγές, ποτέ όμως σε δική του ανάρτηση. Διαγράφει αρχεία από τη βιβλιοθήκη."],
         ["Συνεργάτης νοσοκομείου", "Ανεβάζει υλικό για το δικό του νοσοκομείο. Αναρτήσεις γράφει μόνο για λογαριασμούς του νοσοκομείου του, και σήμερα δεν υπάρχουν τέτοιοι λογαριασμοί. Ο ρόλος δεν χρησιμοποιείται προς το παρόν."],
         ["Διαχειριστής", "Ορίζει χρήστες, λογαριασμούς δικτύων, πρότυπα αναρτήσεων και ημέρες υγείας. Βλέπει το ημερολόγιο ελέγχου. Δεν εγκρίνει αναρτήσεις, εκτός αν είναι και υπεύθυνος έγκρισης."],
-        ["Χειριστής εισερχομένων", "Θα απαντά σε σχόλια και μηνύματα όταν λειτουργήσουν τα εισερχόμενα (Φάση 2). Σήμερα βλέπει ημερολόγιο, εκστρατείες και στατιστικά."],
+        ["Χειριστής εισερχομένων", "Χειρίζεται τα δημόσια σχόλια και τις αναφορές: αναθέτει, βάζει κατηγορία, παραπέμπει στο Γραφείο Δικαιωμάτων Ασθενών και σημειώνει τι απαντήθηκε. Βλέπει επίσης ημερολόγιο, εκστρατείες και στατιστικά."],
         ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."]], [4.0, 12.5])
 
     H1("2. Είσοδος, γλώσσα και κινητό")
@@ -318,14 +318,33 @@ def greek():
     H2("Σύνδεσμος κοινοποίησης")
     P("Με το «Δημιουργία συνδέσμου» παίρνετε μια διεύθυνση που ανοίγει την αναφορά της περιόδου χωρίς σύνδεση στο eSocial. Η αναφορά ανοίγει με τη σύγκριση που είχατε επιλέξει όταν δημιουργήσατε τον σύνδεσμο. Ορίζετε αν λήγει σε 7, 30 ή 90 ημέρες. Η διεύθυνση εμφανίζεται μία φορά: αντιγράψτε τη αμέσως. Με το «Ακύρωση» ο σύνδεσμος παύει να ανοίγει. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.")
 
-    H1("10. Ιδέες")
+    H1("10. Εισερχόμενα: τα δημόσια σχόλια")
+    P("Στα «Εισερχόμενα» βλέπετε τα δημόσια σχόλια κάτω από τις αναρτήσεις του ΟΚΥπΥ. Η απάντηση γράφεται πάντα στο ίδιο το δίκτυο. Το eSocial δείχνει ποιος χειρίζεται κάθε σχόλιο και σε ποιο στάδιο βρίσκεται, και δεν στέλνει τίποτα στα δίκτυα. Προσωπικά μηνύματα δεν έρχονται στο eSocial, για να μην αντιγράφονται στον διακομιστή στοιχεία υγείας που στέλνουν οι πολίτες.")
+    STEPS(["Ανοίξτε τα «Εισερχόμενα». Ο αριθμός στο μενού δείχνει πόσα σχόλια είναι νέα.",
+           "Πατήστε «Το αναλαμβάνω» ή αναθέστε το σχόλιο σε συνάδελφο από το «Ανάθεση σε».",
+           "Βάλτε κατηγορία: ερώτηση, παράπονο, ιατρική ερώτηση, ευχαριστίες, ανεπιθύμητο ή άλλο.",
+           "Πατήστε «Άνοιγμα στο δίκτυο» και γράψτε εκεί την απάντηση.",
+           "Γυρίστε στο eSocial και πατήστε «Απαντήθηκε στο δίκτυο». Αν δεν χρειάζεται απάντηση, πατήστε «Κλείσιμο χωρίς απάντηση»."])
+    P("Στην ιατρική ερώτηση εμφανίζεται υπενθύμιση ότι δεν δίνουμε ιατρικές οδηγίες δημόσια, μαζί με έτοιμη απάντηση που αντιγράφετε. Στο παράπονο υπάρχει επίσης έτοιμη απάντηση. Με το «Πρόταση από τον βοηθό» παίρνετε ένα πρόχειρο απάντησης, το διαβάζετε, το διορθώνετε και το γράφετε εσείς στο δίκτυο. Στον βοηθό πηγαίνει μόνο το κείμενο του σχολίου, χωρίς το όνομα όποιου το έγραψε.")
+    P("Παράπονο για συγκεκριμένο περιστατικό το παραπέμπετε στο Γραφείο Δικαιωμάτων Ασθενών με το «Παραπομπή» και μια σύντομη σημείωση. Το Γραφείο λαμβάνει email με τη σημείωσή σας και τον σύνδεσμο προς το σχόλιο. Το κείμενο του σχολίου και το όνομα δεν μπαίνουν στο email. Αν ο διαχειριστής δεν έχει ορίσει τη διεύθυνση του Γραφείου στις Ρυθμίσεις, η παραπομπή μόνο καταγράφεται.")
+    P("Οι «Εσωτερικές σημειώσεις» είναι για την ομάδα και δεν φαίνονται στο δίκτυο. Με το «Καταχώριση σχολίου» γράφετε με το χέρι ένα σχόλιο από δίκτυο που δεν έχει συνδεθεί ακόμη, με τον σύνδεσμό του. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά από 12 μήνες, εκτός αν ο διαχειριστής ορίσει άλλο διάστημα.")
+    SHOT("inbox_el.png", "Εικόνα 10. Εισερχόμενα με κατηγορία, ανάθεση και έτοιμη απάντηση")
+    NOTE("Τα Εισερχόμενα τα βλέπουν ο υπεύθυνος έγκρισης, ο συντάκτης και ο χειριστής εισερχομένων. Ο διαχειριστής και ο χρήστης μόνο για ανάγνωση δεν τα βλέπουν.")
+
+    H1("11. Παρακολούθηση αναφορών")
+    P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
+    P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
+    SHOT("listen_el.png", "Εικόνα 11. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
+    NOTE("Η παρακολούθηση δεν βλέπει ιδιωτικά προφίλ, κλειστές ομάδες ή αναρτήσεις που δεν αναφέρουν λογαριασμό του ΟΚΥπΥ. Δεν αντικαθιστά εμπορική υπηρεσία παρακολούθησης.")
+
+    H1("12. Ιδέες")
     P("Στις «Ιδέες» η ομάδα κρατά ιδέες και συνδέσμους σε παραδείγματα άλλων οργανισμών και ψηφίζει όσες αξίζουν. Το «Μετατροπή σε πρόχειρο» ανοίγει πρόχειρη ανάρτηση με το κείμενο της ιδέας.")
 
-    H1("11. Διαχείριση")
+    H1("13. Διαχείριση")
     P("Η οθόνη «Διαχείριση» έχει καρτέλες. Κάθε χρήστης βλέπει όσες του επιτρέπει ο ρόλος του.")
     T(["Καρτέλα", "Τι κάνετε εκεί"], [
         ["Χρήστες", "Προσθέτετε ένα άτομο με όνομα χρήστη και προσωρινό κωδικό, και του δίνετε ρόλους. Τον προσωρινό κωδικό τον δίνετε στο άτομο προφορικά ή με ξεχωριστό μήνυμα· το eSocial δεν τον στέλνει και δεν τον εμφανίζει ξανά. Από την «Αλλαγή» ορίζετε νέο προσωρινό κωδικό, όταν κάποιος ξεχάσει τον δικό του ή κλειδωθεί. Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
-        ["Ρυθμίσεις συνδέσεων", "Εδώ ορίζετε όσα χρειάζεται το eSocial για να στέλνει email, για τον βοηθό σύνταξης, για την καταχώριση στο eArchive και για τη σύνδεση των χρηστών. Κλειδιά και κωδικοί αποθηκεύονται κρυπτογραφημένα και δεν εμφανίζονται ξανά· η οθόνη δείχνει μόνο αν έχουν οριστεί. Με το κουμπί δοκιμής στέλνετε ένα μήνυμα στον εαυτό σας ή κάνετε μια ερώτηση στον βοηθό, για να δείτε ότι η σύνδεση δουλεύει. Κάθε αλλαγή γράφεται στο ημερολόγιο ελέγχου."],
+        ["Ρυθμίσεις συνδέσεων", "Εδώ ορίζετε όσα χρειάζεται το eSocial για να στέλνει email, για τον βοηθό σύνταξης, για τα εισερχόμενα και την παρακολούθηση αναφορών (διεύθυνση του Γραφείου Δικαιωμάτων Ασθενών, λέξεις, ροές ειδήσεων, μήνες διατήρησης), για την καταχώριση στο eArchive και για τη σύνδεση των χρηστών. Κλειδιά και κωδικοί αποθηκεύονται κρυπτογραφημένα και δεν εμφανίζονται ξανά· η οθόνη δείχνει μόνο αν έχουν οριστεί. Με το κουμπί δοκιμής στέλνετε ένα μήνυμα στον εαυτό σας ή κάνετε μια ερώτηση στον βοηθό, για να δείτε ότι η σύνδεση δουλεύει. Κάθε αλλαγή γράφεται στο ημερολόγιο ελέγχου."],
         ["Λογαριασμοί δικτύων", "Προσθέτετε ή αλλάζετε σελίδες και λογαριασμούς, με τη διεύθυνσή τους και το νοσοκομείο. Ένας λογαριασμός δεν διαγράφεται: απενεργοποιείται. Εδώ προσθέτετε και νοσοκομεία ή μονάδες."],
         ["Δικαιώματα ανά ρόλο", "Ο πίνακας του Παραρτήματος Α, όπως τον εφαρμόζει η εφαρμογή."],
         ["Έλεγχος πρόσβασης", "Κάθε τρίμηνο βγάζετε τη λίστα όσων έχουν πρόσβαση, με ρόλους και τελευταία σύνδεση. Το Μάρκετινγκ την ελέγχει και η επιβεβαίωση καταγράφεται με όνομα και ώρα. Η λίστα κατεβαίνει σε CSV."],
@@ -333,19 +352,20 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 10. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 11. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 12. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 13. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
-    H1("12. Τι δεν έχει κατασκευαστεί ακόμη")
+    H1("14. Τι δεν έχει κατασκευαστεί ακόμη")
     T(["Λειτουργία", "Πότε"], [
         ["Καταχώριση των δημοσιευμένων αναρτήσεων στο eArchive", "Έτοιμη· ενεργοποιείται όταν γίνουν οι ρυθμίσεις"],
         ["Αρχεία από OneDrive και SharePoint", "Έτοιμα, αλλά λειτουργούν μόνο με σύνδεση μέσω Entra ID. Δεν χρησιμοποιούνται προς το παρόν"],
         ["Αρχεία από Canva, Google Drive και Dropbox", "Δεν έχουν κατασκευαστεί"],
-        ["Απευθείας δημοσίευση στα δίκτυα, εισερχόμενα (σχόλια και μηνύματα), αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, δαπάνη από τους διαφημιστικούς λογαριασμούς, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
-        ["Παρακολούθηση αναφορών στον ΟΚΥπΥ στα δίκτυα", "Φάση 3"]], [12.0, 4.5])
+        ["Απευθείας δημοσίευση στα δίκτυα, απάντηση σε σχόλια μέσα από το eSocial, προσωπικά μηνύματα, αυτόματα στατιστικά, αναστολή όλων των δημοσιεύσεων σε κρίση, δαπάνη από τους διαφημιστικούς λογαριασμούς, σελίδα συνδέσμων, ειδοποιήσεις στο κινητό", "Φάση 2"],
+        ["Αυτόματη συλλογή σχολίων και αναφορών από Facebook και Instagram", "Έτοιμη, αλλά δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό. Ενεργοποιείται όταν οριστεί το κλειδί της Meta και περάσει η δοκιμή σύνδεσης"],
+        ["Σχόλια και αναφορές από LinkedIn, TikTok, X και YouTube", "Προς το παρόν καταχωρίζονται με το χέρι"]], [12.0, 4.5])
 
-    H1("13. Όταν κάτι δεν λειτουργεί")
+    H1("15. Όταν κάτι δεν λειτουργεί")
     T(["Τι βλέπετε", "Τι κάνετε"], [
         ["Το κουμπί «Υποβολή για έγκριση» δεν πατιέται", "Διαβάστε το κίτρινο πλαίσιο δίπλα στο κουμπί και λύστε κάθε εμπόδιο που αναφέρει."],
         ["«Συμπληρώστε τα σημεία του κειμένου που είναι ακόμη σε αγκύλες»", "Το κείμενο προέρχεται από πρότυπο. Αντικαταστήστε κάθε [αγκύλη] με το πραγματικό στοιχείο."],
@@ -369,7 +389,7 @@ def english():
     CUR["code"] = "en-GB"
     cover("Part B: English", "eSocial user manual",
           f"For the Communications and Marketing team, hospital contributors and management. Version {VERSION}, {DATE}. It describes the application as built.")
-    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 11. What has not been built yet is listed in section 12.")
+    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 13. Whoever handles comments needs sections 10 and 11. What has not been built yet is listed in section 14.")
     NOTE("The names in the figures are roles (“Συντάκτης 1”, “Υπεύθυνος έγκρισης”) and the figures are samples. They are not real people or real results. The hospital pages in the figures are samples too: SHSO has seven accounts today, all at head office (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Who does what")
@@ -379,7 +399,7 @@ def english():
         ["Approver", "Everything an editor does. Approves, rejects or asks for changes, but never on their own post. Deletes files from the library."],
         ["Hospital contributor", "Uploads material for their own hospital. Writes posts only for that hospital's accounts, and there are none today. The role is not in use for now."],
         ["Administrator", "Sets up users, network accounts, post templates and health days. Sees the audit log. Does not approve posts unless also an approver."],
-        ["Inbox agent", "Will answer comments and messages once the inbox is live (Phase 2). Today they see the calendar, campaigns and statistics."],
+        ["Inbox agent", "Handles public comments and mentions: assigns, sets the category, refers to the Patient Rights Office and marks what was answered. Also sees the calendar, campaigns and statistics."],
         ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."]], [4.0, 12.5])
 
     H1("2. Signing in, language and phone")
@@ -493,14 +513,33 @@ def english():
     H2("Share link")
     P("“Create a link” gives you an address that opens the report for the period without signing in to eSocial. The report opens with the comparison you had chosen when you created the link. You choose whether it expires in 7, 30 or 90 days. The address is shown once: copy it straight away. “Revoke” stops the link from opening. Give it only to people who should see the figures.")
 
-    H1("10. Ideas")
+    H1("10. Inbox: public comments")
+    P("The Inbox shows the public comments under SHSO posts. The reply is always written on the network itself. eSocial shows who handles each comment and where it stands, and sends nothing to the networks. Private messages do not come into eSocial, so that health details people send are not copied onto the server.")
+    STEPS(["Open the Inbox. The number in the menu is how many comments are new.",
+           "Click “I'll take it”, or assign the comment to a colleague under “Assign to”.",
+           "Set the category: question, complaint, clinical question, thanks, spam or other.",
+           "Click “Open on the network” and write the reply there.",
+           "Come back to eSocial and click “Answered on the network”. If no reply is needed, click “Close without a reply”."])
+    P("For a clinical question a reminder says that we do not give medical advice in public, with a ready reply to copy. A complaint has a ready reply too. “Suggestion from the assistant” gives you a draft reply; you read it, correct it and post it on the network yourself. Only the text of the comment goes to the assistant, without the name of whoever wrote it.")
+    P("A complaint about a specific case is referred to the Patient Rights Office with “Refer” and a short note. The Office gets an e-mail with your note and the link to the comment. The text of the comment and the name are left out of the e-mail. If the administrator has not set the Office's address in Settings, the referral is only recorded.")
+    P("“Internal notes” are for the team and are not shown on the network. “Record a comment” lets you enter by hand a comment from a network that is not connected yet, with its link. Answered and closed items are deleted after 12 months, unless the administrator sets a different period.")
+    SHOT("inbox_en.png", "Figure 10. The Inbox with category, assignment and a ready reply")
+    NOTE("The Inbox is open to approvers, editors and inbox agents. Administrators and read-only users do not see it.")
+
+    H1("11. Listening")
+    P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
+    P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
+    SHOT("listen_en.png", "Figure 11. Listening with news items and mentions on networks")
+    NOTE("Listening does not see private profiles, closed groups or posts that do not mention an SHSO account. It does not replace a commercial listening service.")
+
+    H1("12. Ideas")
     P("In “Ideas” the team keeps ideas and links to examples from other organisations and votes for the ones worth doing. “Turn into a draft” opens a draft post with the idea's text.")
 
-    H1("11. Administration")
+    H1("13. Administration")
     P("The “Administration” screen has tabs. Each user sees the ones their role allows.")
     T(["Tab", "What you do there"], [
         ["Users", "Add a person with a user name and a temporary password, and give them roles. Pass the temporary password on in person or in a separate message; eSocial does not send it and does not show it again. Under “Edit” you set a new temporary password when someone forgets theirs or gets locked out. See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
-        ["Connection settings", "Here you set what eSocial needs to send e-mail, for the writing assistant, for filing in eArchive and for sign-in. Keys and secrets are stored encrypted and are never shown again; the screen only says whether one is set. The test button sends a message to yourself or asks the assistant one question, so you can see the connection works. Every change goes to the audit log."],
+        ["Connection settings", "Here you set what eSocial needs to send e-mail, for the writing assistant, for the inbox and listening (the Patient Rights Office address, keywords, news feeds, months kept), for filing in eArchive and for sign-in. Keys and secrets are stored encrypted and are never shown again; the screen only says whether one is set. The test button sends a message to yourself or asks the assistant one question, so you can see the connection works. Every change goes to the audit log."],
         ["Network accounts", "Add or change pages and accounts, with their address and hospital. An account is never deleted: it is switched off. Hospitals and units are added here too."],
         ["Rights by role", "The table in Annex A, as the application enforces it."],
         ["Access review", "Every quarter you produce the list of who has access, with roles and last sign-in. Marketing checks it and the confirmation is recorded with name and time. The list downloads as CSV."],
@@ -508,19 +547,20 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 10. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 11. Post templates")
+    SHOT("users_en.png", "Figure 12. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 13. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
-    H1("12. What has not been built yet")
+    H1("14. What has not been built yet")
     T(["Feature", "When"], [
         ["Filing published posts in eArchive", "Ready; switched on once the settings are made"],
         ["Files from OneDrive and SharePoint", "Ready, but they work only with Entra ID sign-in. Not in use for now"],
         ["Files from Canva, Google Drive and Dropbox", "Not built"],
-        ["Publishing straight to the networks, the inbox (comments and messages), automatic statistics, pausing all posts in a crisis, spend from the ad accounts, the link page, phone notifications", "Phase 2"],
-        ["Listening for mentions of SHSO on the networks", "Phase 3"]], [12.0, 4.5])
+        ["Publishing straight to the networks, replying to comments from inside eSocial, private messages, automatic statistics, pausing all posts in a crisis, spend from the ad accounts, the link page, phone notifications", "Phase 2"],
+        ["Automatic collection of comments and mentions from Facebook and Instagram", "Ready, but not tested on a real account. Switched on once the Meta key is set and the link test passes"],
+        ["Comments and mentions from LinkedIn, TikTok, X and YouTube", "Recorded by hand for now"]], [12.0, 4.5])
 
-    H1("13. When something doesn't work")
+    H1("15. When something doesn't work")
     T(["What you see", "What to do"], [
         ["“Submit for approval” can't be clicked", "Read the yellow box next to the button and clear each blocker it lists."],
         ["“Fill in the parts of the text still in square brackets”", "The text came from a template. Replace every [bracket] with the real detail."],

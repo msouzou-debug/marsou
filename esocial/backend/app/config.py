@@ -67,6 +67,12 @@ class Settings:
         self.meta_token = os.getenv("META_TOKEN", "")
         self.meta_api_version = os.getenv("META_API_VERSION", "")
         self.net_proxy = os.getenv("NET_PROXY", "")  # proxy for calls to the networks; empty = the assistant's proxy
+        # Phase 2b inbox (public comments only) and phase 3 listening (mentions and news). Nothing is written to a network.
+        self.meta_collect = _bool("META_COLLECT", "0")  # bring comments and mentions from Meta; off until the link check passes
+        self.patient_rights_email = os.getenv("PATIENT_RIGHTS_EMAIL", "")  # where a referral is sent; empty = recorded only
+        self.inbox_keep_months = int(os.getenv("INBOX_KEEP_MONTHS", "12"))  # answered and closed items are deleted after this
+        self.listen_keywords = os.getenv("LISTEN_KEYWORDS", "ΟΚΥπΥ, OKYPY, SHSO, Οργανισμός Κρατικών Υπηρεσιών Υγείας")
+        self.listen_feeds = os.getenv("LISTEN_FEEDS", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el&gl=CY&ceid=CY:el")
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")
         self.earchive_token = os.getenv("EARCHIVE_TOKEN", "")

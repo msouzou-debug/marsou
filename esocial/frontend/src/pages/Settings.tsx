@@ -17,6 +17,11 @@ const LABEL: Record<string, string[]> = {
   meta_token: ["Κλειδί πρόσβασης Meta (Facebook και Instagram)", "Meta access key (Facebook and Instagram)", "Το εκδίδει ο διαχειριστής του Meta Business για τον χρήστη συστήματος «eSocial». Δίνει μόνο ανάγνωση στατιστικών.", "Issued by the Meta Business administrator for the system user “eSocial”. It only reads statistics."],
   meta_api_version: ["Έκδοση του Graph API", "Graph API version", "Αφήστε το κενό για την προεπιλογή της Meta. Αλλιώς, π.χ. v25.0.", "Leave empty for Meta's default. Otherwise, for example v25.0."],
   net_proxy: ["Proxy για τα δίκτυα", "Proxy for the networks", "Αν μείνει κενό, χρησιμοποιείται ο proxy του βοηθού.", "Left empty, the assistant's proxy is used."],
+  meta_collect: ["Συλλογή σχολίων και αναφορών από τη Meta", "Collect comments and mentions from Meta", "Ενεργοποιήστε τη μόνο αφού η δοκιμή σύνδεσης με τη Meta δείξει «ok» στις γραμμές inbox. Διαβάζει μόνο δημόσια σχόλια, ποτέ προσωπικά μηνύματα.", "Switch it on only after the Meta link test shows “ok” on the inbox lines. It reads public comments only, never private messages."],
+  patient_rights_email: ["Email του Γραφείου Δικαιωμάτων Ασθενών", "Patient Rights Office e-mail", "Εδώ στέλνονται οι παραπομπές. Αν μείνει κενό, η παραπομπή μόνο καταγράφεται.", "Referrals are sent here. Left empty, a referral is only recorded."],
+  inbox_keep_months: ["Μήνες διατήρησης", "Months kept", "Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά από αυτό το διάστημα. Τα ανοιχτά μένουν.", "Answered and closed items are deleted after this time. Open ones stay."],
+  listen_keywords: ["Λέξεις παρακολούθησης", "Listening keywords", "Χωρισμένες με κόμμα. Κεφαλαία, πεζά και τόνοι δεν μετρούν.", "Separated by commas. Case and accents do not matter."],
+  listen_feeds: ["Ροές ειδήσεων (RSS)", "News feeds (RSS)", "Διευθύνσεις που ξεκινούν με https://, χωρισμένες με κενό. Ο διακομιστής πρέπει να μπορεί να τις ανοίξει.", "Addresses that start with https://, separated by a space. The server must be able to reach them."],
   earchive_url: ["Διεύθυνση καταχώρισης", "Ingest address", "Αν μείνει κενή, δεν στέλνεται τίποτα στο eArchive.", "Left empty, nothing is sent to eArchive."],
   earchive_token: ["Κλειδί του eSocial στο eArchive", "eSocial's key in eArchive"],
   earchive_category: ["Κατηγορία", "Category", "Όπως ακριβώς τη γράφει το eArchive.", "Exactly as eArchive spells it."],
@@ -34,6 +39,7 @@ const LABEL: Record<string, string[]> = {
 };
 const GROUP: Record<string, string[]> = {
   mail: ["Αποστολή email", "E-mail"], assistant: ["Βοηθός σύνταξης", "Writing assistant"], networks: ["Στατιστικά από τα δίκτυα", "Statistics from the networks"],
+  inbox: ["Εισερχόμενα και παρακολούθηση αναφορών", "Inbox and listening"],
   archive: ["Καταχώριση στο eArchive", "Filing in eArchive"], signin: ["Σύνδεση χρηστών", "Sign-in"],
 };
 const CHOICE: Record<string, string[]> = { graph: ["Microsoft Graph", "Microsoft Graph"], outbox: ["Μόνο καταγραφή, χωρίς αποστολή", "Record only, send nothing"] };

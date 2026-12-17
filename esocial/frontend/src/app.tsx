@@ -12,6 +12,7 @@ import { Campaigns } from "./pages/Campaigns";
 import { Ideas } from "./pages/Ideas";
 import { Admin } from "./pages/Admin";
 import { Stats } from "./pages/Stats";
+import { Inbox, Listening } from "./pages/Inbox";
 import { Help, HELP } from "./pages/Help";
 import { Modal } from "./ui";
 
@@ -93,6 +94,7 @@ export function App() {
   const [toastMsg, setToastMsg] = useState("");
   const [drawer, setDrawer] = useState(false);
   const [reviewCount, setReviewCount] = useState(0);
+  const [inboxCount, setInboxCount] = useState<any>({});
   const [helpOpen, setHelpOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const timer = useRef<any>();
@@ -106,6 +108,7 @@ export function App() {
   }, []);
   useEffect(() => { reloadMeta(); }, []);
   useEffect(() => { if (meta && meta !== "pw") api.get("/posts?status=review").then((p: any[]) => setReviewCount(p.length)).catch(() => { }); }, [meta, route]);
+  useEffect(() => { if (meta && meta !== "pw") api.get("/inbox/count").then(setInboxCount).catch(() => { }); }, [meta, route]);
 
   const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta && meta !== "pw") api.put("/auth/lang", { lang: l }).catch(() => { }); };
   const toast = (t: string) => { setToastMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToastMsg(""), 4500); };
@@ -139,17 +142,19 @@ export function App() {
     ["calendar", L("Ημερολόγιο", "Calendar"), "calendar", true],
     ["compose", L("Νέα ανάρτηση", "New post"), "compose", can("post.edit")],
     ["approvals", L("Εγκρίσεις", "Approvals"), "approvals", true],
+    ["inbox", L("Εισερχόμενα", "Inbox"), "inbox", can("inbox.view")],
     ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view")],
     ["ideas", L("Ιδέες", "Ideas"), "ideas", true],
     ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
     ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view")],
+    ["listen", L("Παρακολούθηση αναφορών", "Listening"), "listen", can("stats.view")],
     ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share")],
     ["help", L("Εγχειρίδια", "Manuals"), "help", true],
   ];
   const nav = NAV.filter(n => n[3]);
   const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
-  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, admin: Admin, help: Help }[route.view] as any || Overview;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, admin: Admin, help: Help }[route.view] as any || Overview;
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">
@@ -158,11 +163,11 @@ export function App() {
         <div className="brand"><a href="#/overview"><img src="/logo/esocial_logo.svg" alt="eSocial" /></a></div>
         <nav className="nav" aria-label={L("Κύριο μενού", "Main menu")}>
           {nav.map(([v, label, icon]) => <a key={v} href={"#/" + v} aria-current={cur(v)}>{ICON[icon]}<span>{label}</span>
-            {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}</a>)}
+            {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}
+            {(v === "inbox" || v === "listen") && inboxCount[v] > 0 && <span className="count" aria-label={L(`${inboxCount[v]} νέα`, `${inboxCount[v]} new`)}>{inboxCount[v]}</span>}</a>)}
         </nav>
         <details className="later"><summary>{L("Έρχονται αργότερα", "Coming later")}</summary>
-          <ul><li>{L("Εισερχόμενα, σελίδα συνδέσμων (φάση 2)", "Inbox, link page (phase 2)")}</li>
-            <li>{L("Παρακολούθηση αναφορών (φάση 3)", "Social listening (phase 3)")}</li></ul></details>
+          <ul><li>{L("Απευθείας δημοσίευση στα δίκτυα, σελίδα συνδέσμων (φάση 2)", "Publishing straight to the networks, link page (phase 2)")}</li></ul></details>
         <details className="later"><summary>{L("Εγκατάσταση στο κινητό", "Install on your phone")}</summary>
           <ul><li>{L("iPhone: ανοίξτε το eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».", "iPhone: open eSocial in Safari, tap Share, then “Add to Home Screen”.")}</li>
             <li>{L("Android: ανοίξτε το στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».", "Android: open it in Chrome, tap the three-dot menu, then “Install app”.")}</li></ul></details>

@@ -33,6 +33,11 @@ FIELDS: dict[str, tuple] = {
     "meta_token": ("meta_token", "secret", "networks"),
     "meta_api_version": ("meta_api_version", "str", "networks"),
     "net_proxy": ("net_proxy", "str", "networks"),
+    "meta_collect": ("meta_collect", "bool", "inbox"),
+    "patient_rights_email": ("patient_rights_email", "str", "inbox"),
+    "inbox_keep_months": ("inbox_keep_months", "int", "inbox", 1, 120),
+    "listen_keywords": ("listen_keywords", "str", "inbox"),
+    "listen_feeds": ("listen_feeds", "str", "inbox"),
     "earchive_url": ("earchive_url", "str", "archive"),
     "earchive_token": ("earchive_token", "secret", "archive"),
     "earchive_category": ("earchive_category", "str", "archive"),
@@ -48,7 +53,7 @@ FIELDS: dict[str, tuple] = {
     "ad_ca_file": ("ad_ca_file", "str", "signin"),
     "ad_domain": ("ad_domain", "str", "signin"),
 }
-GROUPS = ["mail", "assistant", "networks", "archive", "signin"]
+GROUPS = ["mail", "assistant", "networks", "inbox", "archive", "signin"]
 _BASE = {k: getattr(settings, f[0]) for k, f in FIELDS.items()}  # what the settings file (or the default) says
 _BASE_GATEWAY_URL = settings.gateway_url
 _applied: set[str] = set()
@@ -89,6 +94,10 @@ def check(key: str, value) -> str:
         raise ValueError(f"{key}: one of {kind[7:]}")
     if key == "meta_api_version" and text and not re.fullmatch(r"v\d{1,3}\.\d", text):
         raise ValueError("meta_api_version: like v25.0, or empty")
+    if key == "patient_rights_email" and text and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", text):
+        raise ValueError("patient_rights_email: one e-mail address, or empty")
+    if key == "listen_feeds" and any(not u.startswith("https://") for u in text.split()):
+        raise ValueError("listen_feeds: addresses that start with https://, separated by a space")
     if key in ("earchive_url", "ai_proxy", "net_proxy") and text and not text.startswith(("http://", "https://")):
         raise ValueError(f"{key}: an address that starts with http:// or https://")
     return _fernet().encrypt(text.encode()).decode() if kind == "secret" else text

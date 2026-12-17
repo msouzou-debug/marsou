@@ -80,5 +80,13 @@ def meta_check() -> dict:
             for m in IG_MEDIA if media_id else []:
                 good, res = _get(f"/{media_id}/insights", ptok, metric=m)
                 out["figures"]["instagram_media"][m] = "ok" if good and res.get("data") else ("empty answer" if good else res)
+        # phase 2b and 3: can the key read comments and tags? One small GET each; nothing is stored here.
+        rd = out["figures"]["inbox"] = {}
+        say = lambda good, res: "ok" if good else res  # noqa: E731
+        rd["facebook_comments"] = say(*_get(f"/{p['id']}/posts", ptok, fields="id,comments.limit(1){id,message,from,created_time,permalink_url}", limit=1))
+        rd["facebook_tagged"] = say(*_get(f"/{p['id']}/tagged", ptok, fields="id,message,from,created_time,permalink_url", limit=1))
+        if ig:
+            rd["instagram_comments"] = say(*_get(f"/{ig['id']}/media", ptok, fields="id,permalink,comments.limit(1){id,text,username,timestamp}", limit=1))
+            rd["instagram_tags"] = say(*_get(f"/{ig['id']}/tags", ptok, fields="id,caption,username,timestamp,permalink", limit=1))
         pages.append(out)
     return {"ok": bool(pages), "error": None if pages else "no_pages", "pages": pages, "api": _base()}
