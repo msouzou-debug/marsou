@@ -38,7 +38,7 @@ sec.top_margin, sec.bottom_margin = Cm(2.0), Cm(1.8)
 sec.header.paragraphs[0].add_run().add_picture(os.path.join(BRAND, "logo", "okypy_logo_full.png"), width=Inches(1.1))
 fp = sec.footer.paragraphs[0]
 fp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-fr = fp.add_run("eSocial: statistics access for Meta, LinkedIn, TikTok and X · 15/12/2026   ")
+fr = fp.add_run("eSocial: statistics access for Meta, LinkedIn, TikTok and X · 17/12/2026   ")
 fr.font.size, fr.font.color.rgb = Pt(8), TEXT
 pg = fp.add_run()
 pg.font.size = Pt(8)
@@ -136,7 +136,7 @@ LINE("Date:", "15 December 2026")
 doc.add_paragraph()
 
 P("For eSocial to collect statistics every night without anyone exporting files, each network needs one request from the Organisation. The person who administers the account makes it. Meta takes about half an hour and gives a key on the spot. LinkedIn and TikTok review an application and may take weeks, so they are worth starting now. X asks for a payment method.")
-P("Every step here gives read-only access to statistics. None of them lets eSocial publish, read messages or change anything on an account, and each access can be withdrawn at any time from the place where it was granted.")
+P("eSocial uses every access here only to read: statistics and, for Meta, public comments. It does not publish, read private messages or change anything on an account. One Meta permission, instagram_manage_comments, would technically also allow replying to Instagram comments, because Meta does not offer it for reading alone; eSocial does not use it to reply. Each access can be withdrawn at any time from the place where it was granted.")
 
 H("The four networks at a glance")
 TABLE(["Network", "Cost", "Who does it", "Waiting", "What you give us"], [
@@ -170,9 +170,9 @@ run(doc.add_heading(level=2), "Issue the key")
 STEPS(["With the user \"eSocial\" selected, click \"Generate new token\".",
        "Choose the app \"eSocial SHSO\".",
        "For the expiry choose \"Never\", so the key does not need renewing every two months.",
-       "For permissions choose only these: pages_show_list, pages_read_engagement, read_insights, instagram_basic, instagram_manage_insights.",
+       "For permissions choose only these: pages_show_list, pages_read_engagement, read_insights, instagram_basic, instagram_manage_insights and, so that public comments reach the eSocial inbox, pages_read_user_content and instagram_manage_comments.",
        "Click \"Generate token\". The key is shown once. Copy it into a text file on your computer."])
-P("Three things mean stop and tell us before going further. Meta asks for business verification. A permission, usually instagram_manage_insights, is locked or asks for App Review. Or the app cannot be selected for the system user. An app that reads only its owner's accounts should not need a review, but we have not been able to confirm that.")
+P("Three things mean stop and tell us before going further. Meta asks for business verification. A permission, usually instagram_manage_insights or instagram_manage_comments, is locked or asks for App Review. Or the app cannot be selected for the system user. An app that reads only its owner's accounts should not need a review, but we have not been able to confirm that.")
 
 H("LinkedIn")
 P("LinkedIn gives page statistics through its \"Community Management API\". It is free but needs an application. Approval starts at a development tier limited to 500 calls a day. One page read once a night uses a handful, so the higher tier is not needed.")

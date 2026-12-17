@@ -113,8 +113,9 @@ is written on the network and eSocial only tracks it; listening is in-house and 
   session**, and the server must be allowed to reach each feed's host through the proxy.
 - Meta: comments under the last ten posts and posts that tag the page or the Instagram account, every five minutes,
   **off by default and NOT TESTED against Meta**. The link check on the Settings screen now also reports whether the key
-  may read comments and tags (`figures.inbox`). Reading comments probably needs permissions beyond the five in the
-  steps documents; the check's answer decides.
+  may read comments and tags (`figures.inbox`). The owner agreed on 17/12/2026 that the key may carry
+  `pages_read_user_content` and `instagram_manage_comments`; both names are from memory, not from Meta's documentation,
+  and the steps documents now list them. eSocial still only reads.
 - Answered and closed items are deleted after `inbox_keep_months` (12 by default). Open ones stay.
 - The two ready replies (clinical question, complaint) in `frontend/src/pages/Inbox.tsx` were drafted in the build and
   are not yet approved by Marketing.
