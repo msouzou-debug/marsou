@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.11.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.12.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.11", "17/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.12", "17/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -211,6 +211,7 @@ def greek():
     P("Μπαίνετε με το όνομα χρήστη και τον προσωρινό κωδικό που σας δίνει ο διαχειριστής, από υπολογιστή στο δίκτυο του ΟΚΥπΥ ή μέσω VPN. Στην πρώτη σύνδεση το eSocial σάς ζητά να ορίσετε δικό σας κωδικό, με 8 χαρακτήρες ή περισσότερους. Τον αλλάζετε όποτε θέλετε με το κουμπί «Αλλαγή κωδικού», κάτω αριστερά. Μετά από πέντε λάθος προσπάθειες ο λογαριασμός κλειδώνει για 15 λεπτά. Αν ξεχάσετε τον κωδικό, ο διαχειριστής σάς δίνει νέο προσωρινό. Όταν συνδεθεί το eSocial με το Active Directory του Οργανισμού, θα μπαίνετε με τον κωδικό των Windows. Αν δεν βλέπετε μια οθόνη που περιμένετε, ο ρόλος σας δεν την περιλαμβάνει: ζητήστε αλλαγή από τον διαχειριστή.")
     P("Η εφαρμογή ανοίγει στα ελληνικά. Με τα κουμπιά ΕΛ και EN πάνω δεξιά αλλάζετε γλώσσα και η επιλογή σας κρατιέται για την επόμενη φορά.")
     P("Το κουμπί «?» πάνω δεξιά ανοίγει σύντομη βοήθεια για την οθόνη που βλέπετε. Στο μενού «Εγχειρίδια» κατεβάζετε αυτό το εγχειρίδιο και το αρχείο ελέγχου αποδοχής.")
+    P("Στο κάτω μέρος του μενού, κάτω από το όνομά σας, υπάρχουν τρία κουμπιά. Η «Κοινή χρήση» αντιγράφει τη διεύθυνση του eSocial για να τη στείλετε σε συνάδελφο· εκείνος συνδέεται με τον δικό του λογαριασμό. Η «Πλήρης ανανέωση» φορτώνει ξανά την εφαρμογή από τον διακομιστή, χωρίς τα αρχεία που έχει κρατήσει ο browser. Χρησιμοποιήστε την όταν μια οθόνη δείχνει παλιά μορφή μετά από νέα έκδοση. Δεν χάνεται τίποτα αποθηκευμένο, μόνο ό,τι γράφετε εκείνη τη στιγμή και δεν έχετε αποθηκεύσει. Το κουμπί «Έκδοση» δείχνει ποια έκδοση είναι εγκατεστημένη και τι άλλαξε σε καθεμία.")
     H2("Εγκατάσταση στο κινητό")
     STEPS(["iPhone: ανοίξτε τη διεύθυνση του eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
            "Android: ανοίξτε τη διεύθυνση στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».",
@@ -421,6 +422,7 @@ def english():
     P("You sign in with the user name and temporary password the administrator gives you, from a computer on the SHSO network or over VPN. At first sign-in eSocial asks you to set your own password, 8 characters or more. You can change it any time with “Change password”, bottom left. After five wrong attempts the account locks for 15 minutes. If you forget your password, the administrator gives you a new temporary one. Once eSocial is connected to the Organisation's Active Directory, you will sign in with your Windows password. If a screen you expect is missing, your role does not include it: ask the administrator for a change.")
     P("The application opens in Greek. The ΕΛ and EN buttons at the top right change the language, and your choice is kept for next time.")
     P("The “?” button at the top right opens short help for the screen you are on. Under “Manuals” in the menu you can download this manual and the acceptance-test workbook.")
+    P("At the bottom of the menu, under your name, there are three buttons. “Share” copies the eSocial address so you can send it to a colleague, who signs in with their own account. “Hard refresh” loads the app again from the server, without the files the browser has kept. Use it when a screen looks out of date after a new release. Nothing saved is lost, only what you are typing at that moment and have not saved. The “Version” button shows which version is installed and what changed in each one.")
     H2("Installing on a phone")
     STEPS(["iPhone: open the eSocial address in Safari, tap Share, then “Add to Home Screen”.",
            "Android: open the address in Chrome, tap the three-dot menu, then “Install app”.",

@@ -97,6 +97,14 @@ Canva, Google Drive and Dropbox as file sources (each needs its own vendor regis
 eArchive. Still to come in phase 2: publishing straight to the networks, replying from inside eSocial, the crisis
 pause, the link page and phone notifications.
 
+## Share, version log, hard refresh (17/12/2026)
+
+Three buttons at the bottom of the menu, for every user. "Share" copies the app's own address (`location.origin`);
+on plain http the clipboard API is missing, so it falls back to `execCommand` and then to a prompt. "Hard refresh"
+unregisters the service worker, empties the caches and reloads. "Version" opens the log from
+`backend/app/changelog.py` (`GET /api/version`). **Add an entry to that file with every release**; its first entry is
+the version shown. The build fingerprint comes from the `VERSION` file the release script writes.
+
 ## Spend from the ad accounts, built 17/12/2026
 
 Owner's decisions (17/12/2026): SHSO pays for ads on Meta, LinkedIn, Google/YouTube, TikTok and X; spend comes in by
@@ -262,8 +270,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.11.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.11.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.11.xlsx` | 102 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.11.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.12.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.12.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.12.xlsx` | 105 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.12.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

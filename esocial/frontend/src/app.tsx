@@ -1,7 +1,7 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { AppCtx, Ctx, Lang } from "./ctx";
+import { AppCtx, Ctx, Lang, fmtDay } from "./ctx";
 import { ICON } from "./ui";
 import { Overview } from "./pages/Overview";
 import { Calendar } from "./pages/Calendar";
@@ -97,6 +97,8 @@ export function App() {
   const [inboxCount, setInboxCount] = useState<any>({});
   const [helpOpen, setHelpOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [ver, setVer] = useState<any>(null);
+  const [verOpen, setVerOpen] = useState(false);
   const timer = useRef<any>();
 
   useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
@@ -111,6 +113,24 @@ export function App() {
   useEffect(() => { if (meta && meta !== "pw") api.get("/inbox/count").then(setInboxCount).catch(() => { }); }, [meta, route]);
 
   const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("esocial.lang", l); if (meta && meta !== "pw") api.put("/auth/lang", { lang: l }).catch(() => { }); };
+  useEffect(() => { if (meta && meta !== "pw") api.get("/version").then(setVer).catch(() => { }); }, [meta]);
+  // The address of the app itself. On plain http the browser's clipboard is not available, so an older way is tried, and if that fails the address is shown to copy by hand.
+  const share = async () => {
+    const url = location.origin + "/";
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch {
+      const t = document.createElement("textarea"); t.value = url; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      t.remove();
+    }
+    if (ok) toast(L(`Η διεύθυνση αντιγράφηκε: ${url}`, `Address copied: ${url}`)); else prompt(L("Αντιγράψτε τη διεύθυνση του eSocial:", "Copy the eSocial address:"), url);
+  };
+  // Drops what the browser stored for the app (the offline copy and its cache) and loads everything again from the server. Nothing saved in eSocial is touched.
+  const hardRefresh = async () => {
+    try { if ("serviceWorker" in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch { /* not available on plain http */ }
+    try { if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); } catch { /* same */ }
+    location.replace(`${location.pathname}?r=${Date.now()}${location.hash}`);
+  };
   const toast = (t: string) => { setToastMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToastMsg(""), 4500); };
 
   const ctx: Ctx = useMemo(() => {
@@ -177,6 +197,10 @@ export function App() {
           <div className="row" style={{ marginTop: 8, gap: 6 }}>
             <button className="btn sm" onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
             {meta.me.local && <button className="btn sm" onClick={() => setPwOpen(true)}>{L("Αλλαγή κωδικού", "Change password")}</button>}</div>
+          <div className="row" style={{ marginTop: 6, gap: 6, flexWrap: "wrap" }}>
+            <button className="btn sm" onClick={share} title={L("Αντιγράφει τη διεύθυνση του eSocial για να τη στείλετε σε συνάδελφο", "Copies the eSocial address to send to a colleague")}>{L("Κοινή χρήση", "Share")}</button>
+            <button className="btn sm" onClick={hardRefresh} title={L("Φορτώνει ξανά την εφαρμογή από τον διακομιστή, χωρίς αποθηκευμένα αρχεία του browser", "Loads the app again from the server, without the browser's stored files")}>{L("Πλήρης ανανέωση", "Hard refresh")}</button>
+            <button className="btn sm" onClick={() => setVerOpen(true)}>{L("Έκδοση", "Version")} {ver?.version || ""}</button></div>
         </div>
       </aside>
       <div className="main">
@@ -203,6 +227,10 @@ export function App() {
         <div className="row"><span className="sp" /><a className="btn p" href="#/help" onClick={() => setHelpOpen(false)}>{L("Εγχειρίδια", "Manuals")}</a></div></Modal>; })()}
       {pwOpen && <Modal title={L("Αλλαγή κωδικού", "Change password")} onClose={() => setPwOpen(false)}>
         <PasswordForm L={L} onCancel={() => setPwOpen(false)} onDone={() => { setPwOpen(false); toast(L("Ο κωδικός άλλαξε.", "Password changed.")); }} /></Modal>}
+      {verOpen && ver && <Modal title={L("Ιστορικό εκδόσεων", "Version log")} onClose={() => setVerOpen(false)}>
+        <p className="muted" style={{ marginTop: 0 }}>{L("Εγκατεστημένη έκδοση", "Installed version")}: <b>{ver.version}</b>{ver.build && <> ({ver.build})</>}</p>
+        {ver.log.map((e: any) => <div key={e.v} style={{ marginTop: 10 }}><b>{e.v}</b> <span className="muted">· {fmtDay(e.date)}</span>
+          <ul style={{ margin: "2px 0 0" }}>{(lang === "el" ? e.el : e.en).map((t: string, i: number) => <li key={i}>{t}</li>)}</ul></div>)}</Modal>}
       {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
     </div>
   </AppCtx.Provider>;

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, reports
+from .. import audit, auth, changelog, reports
 from ..common import iso, today
 from ..config import settings
 from ..db import get_db, now
@@ -26,14 +26,20 @@ router = APIRouter(prefix="/api", tags=["extras"])
 open_router = APIRouter(tags=["public"])  # no sign-in: the report page and the short-link redirect
 DOCS_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "docs")
 DOCS = [  # file, Greek title, English title, who it is for
-    ("eSocial_Manual_v1.11.pdf", "Οδηγός χρήστη (PDF)", "User guide (PDF)", "all"),
-    ("eSocial_Manual_v1.11.docx", "Οδηγός χρήστη (Word)", "User guide (Word)", "all"),
-    ("eSocial_UAT_v1.11.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
+    ("eSocial_Manual_v1.12.pdf", "Οδηγός χρήστη (PDF)", "User guide (PDF)", "all"),
+    ("eSocial_Manual_v1.12.docx", "Οδηγός χρήστη (Word)", "User guide (Word)", "all"),
+    ("eSocial_UAT_v1.12.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
 ]
 
 
 def _h(s: str) -> str:
     return hashlib.sha256(s.encode()).hexdigest()
+
+
+# ---------------- version log ----------------
+@router.get("/version")
+def version(user: User = Depends(auth.current_user)):
+    return {"version": changelog.VERSION, "build": changelog.build(), "log": changelog.LOG}
 
 
 # ---------------- manuals ----------------
