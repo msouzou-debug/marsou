@@ -73,8 +73,9 @@ def overview(user: User = Depends(auth.require("post.view")), db: Session = Depe
 
 
 class AiIn(BaseModel):
-    action: str = Field(pattern="^(draft|translate|shorten|hashtags|check)$")
-    text: str = Field(min_length=1, max_length=20000)
+    action: str = Field(pattern="^(draft|translate|shorten|hashtags|check|caption|check_images)$")
+    text: str = Field(default="", max_length=20000)
+    asset_ids: list[int] = Field(default=[], max_length=30)   # only read for the two actions that look at images
     target: str = "English"
     limit: int = 280
     lang: str = "Greek"
@@ -82,12 +83,33 @@ class AiIn(BaseModel):
 
 @router.post("/ai")
 def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: Session = Depends(get_db)):
+    images, skipped = [], 0
+    if body.action in ai.IMAGE_ACTIONS:
+        # Images leave SHSO only on this explicit request, never when recognisable people appear in them.
+        from ..storage import store
+
+        lib = auth.grant(user, "lib.view")
+        found = {a.id: a for a in db.scalars(select(Asset).where(Asset.id.in_(body.asset_ids or [0]), Asset.deleted_at.is_(None)))}
+        for i in dict.fromkeys(body.asset_ids):
+            a = found.get(i)
+            if not a or not (lib.full or a.unit_key in lib.units | {"central"}):
+                raise HTTPException(422, "Unknown file")
+            if a.kind != "image":
+                continue
+            if a.has_people:
+                skipped += 1
+            elif len(images) < ai.MAX_IMAGES and a.size <= 60_000_000:
+                images.append(b"".join(store().stream(a.rendition_key or a.storage_key)))
+        if not images:
+            raise HTTPException(422, "NO_IMAGES_PEOPLE" if skipped else "NO_IMAGES")
+    elif not body.text.strip():
+        raise HTTPException(422, "Write some text first")
     try:
-        out = ai.run(body.action, body.text, target=body.target, limit=body.limit, lang=body.lang)
+        out = ai.run(body.action, body.text, images=images, target=body.target, limit=body.limit, lang=body.lang)
     except Exception:
         raise HTTPException(502, "The writing assistant is not available right now")
-    audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"]})
-    return out
+    audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"], "images": len(images), "skipped_people": skipped})
+    return {**out, "images": len(images), "skipped_people": skipped}
 
 
 # ---------------- administration ----------------

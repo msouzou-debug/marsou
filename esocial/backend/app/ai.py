@@ -5,6 +5,8 @@ suggests: nothing it returns is saved or sent without a person pressing the butt
 Set up as in eFinance: POST <address>/v1/messages with x-api-key and anthropic-version, through AI_PROXY when set.
 With a key and no address, the address is https://api.anthropic.com. NOT TESTED from the SHSO server.
 """
+import base64
+import io
 import re
 
 import httpx
@@ -27,7 +29,17 @@ PROMPTS = {
     "check": ("Check this post before approval. List, one per line and in {lang}, any medical claim, personal "
               "or health data, tone problem, or wording that does not fit a public health provider. "
               "If there is nothing, answer exactly OK.\n\n{text}"),
+    # the two below are sent together with the post's images, and only when the user asks for it
+    "caption": ("The attached images belong to one social media post. Read the text in them and write a short "
+                "Greek caption (two or three sentences) that introduces the post. Do not copy the text out in full. "
+                "Do not name a patient or a relative.{text}"),
+    "check_images": ("Check this post before approval, including the text inside the attached images. List, one per "
+                     "line and in {lang}, any medical claim, personal or health data (names of patients or relatives "
+                     "included), tone problem, or wording that does not fit a public health provider. Say whether "
+                     "each point is in the caption or in an image. If there is nothing, answer exactly OK.{text}"),
 }
+IMAGE_ACTIONS = ("caption", "check_images")
+MAX_IMAGES = 6
 MEDICAL = re.compile(r"θεραπε|γιατρε|εγγυ|100%|σώζει|προλαμβάνει|cure|guarantee|prevents|saves lives|treats", re.I)
 
 
@@ -43,7 +55,9 @@ def _stub(action: str, text: str, **kw) -> str:
         return text
     if action == "hashtags":
         return "#ΟΚΥπΥ #Υγεία #SHSO"
-    if action == "check":
+    if action == "caption":
+        return f"[Δοκιμαστική απάντηση] Ο βοηθός θα διάβαζε {kw.get('n_images', 0)} εικόνες και θα πρότεινε κείμενο."
+    if action in ("check", "check_images"):
         el = kw.get("lang") == "Greek"
         if MEDICAL.search(text):
             return ("Πιθανός ιατρικός ισχυρισμός: ελέγξτε τη διατύπωση με τον Ιατρικό Διευθυντή." if el
@@ -52,15 +66,32 @@ def _stub(action: str, text: str, **kw) -> str:
     raise ValueError(action)
 
 
-def run(action: str, text: str, **kw) -> dict:
+def _jpeg(data: bytes) -> str:
+    """One image as base64 JPEG, at most 1568 px on the long side: enough to read text, and small to send."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(data))
+    im = im.convert("RGB")
+    im.thumbnail((1568, 1568))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=85)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def run(action: str, text: str, images: list[bytes] | None = None, **kw) -> dict:
     if action not in PROMPTS:
         raise ValueError(action)
+    images = (images or [])[:MAX_IMAGES] if action in IMAGE_ACTIONS else []
+    if action in IMAGE_ACTIONS:
+        text = f"\n\nCaption written so far:\n{text}" if text.strip() else ""
     if not settings.gateway_url:
-        return {"text": _stub(action, text, **kw), "stub": True}
+        return {"text": _stub(action, text, n_images=len(images), **kw), "stub": True}
+    prompt = PROMPTS[action].format(text=text, **kw)
+    content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _jpeg(b)}} for b in images]
     # as eFinance: the proxy, when set, is used for this call only
-    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=60, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
+    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=120 if images else 60, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
                    headers={"x-api-key": settings.gateway_key, "anthropic-version": "2023-06-01"},
                    json={"model": settings.gateway_model, "max_tokens": 1024, "system": SYSTEM,
-                         "messages": [{"role": "user", "content": PROMPTS[action].format(text=text, **kw)}]})
+                         "messages": [{"role": "user", "content": content + [{"type": "text", "text": prompt}] if images else prompt}]})
     r.raise_for_status()
     return {"text": "".join(b.get("text", "") for b in r.json().get("content", [])).strip(), "stub": False}

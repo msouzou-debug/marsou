@@ -75,13 +75,19 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const addNote = async () => { try { await api.post(`/posts/${d.id}/comments`, { text: note }); setNote(""); reload(); } catch (e) { err(e); } };
 
   const assist = async (action: string, text: string, extra: any = {}) => {
-    if (!text.trim()) { toast(action === "draft" ? L("Γράψτε πρώτα το θέμα στο πεδίο δίπλα στο κουμπί.", "Type the topic in the box next to the button first.") : L("Γράψτε πρώτα το κείμενο της ανάρτησης στο πεδίο «Κείμενο στα ελληνικά». Ο βοηθός δουλεύει πάνω σε αυτό.", "Write the post in the “Greek text” box first. The assistant works on that text.")); return; }
+    const withImages = action === "caption" || action === "check_images";
+    if (!withImages && !text.trim()) { toast(action === "draft" ? L("Γράψτε πρώτα το θέμα στο πεδίο δίπλα στο κουμπί.", "Type the topic in the box next to the button first.") : L("Γράψτε πρώτα το κείμενο της ανάρτησης στο πεδίο «Κείμενο στα ελληνικά». Ο βοηθός δουλεύει πάνω σε αυτό.", "Write the post in the “Greek text” box first. The assistant works on that text.")); return; }
     setAi({ action, loading: true });
     try { const r = await api.post("/ai", { action, text, lang: L("Greek", "English"), ...extra }); setAi({ action, ...r }); }
-    catch (e) { setAi(null); err(e); }
+    catch (e: any) {
+      setAi(null);
+      if (e?.detail === "NO_IMAGES_PEOPLE") toast(L("Οι εικόνες δείχνουν αναγνωρίσιμα πρόσωπα και δεν στέλνονται στον βοηθό.", "The images show recognisable people and are not sent to the assistant."));
+      else if (e?.detail === "NO_IMAGES") toast(L("Η ανάρτηση δεν έχει εικόνες που μπορεί να διαβάσει ο βοηθός.", "The post has no images the assistant can read."));
+      else err(e);
+    }
   };
   const useAi = () => {
-    if (ai.action === "draft" || ai.action === "shorten") set({ text_el: ai.text });
+    if (ai.action === "draft" || ai.action === "shorten" || ai.action === "caption") set({ text_el: ai.text });
     if (ai.action === "translate") set({ text_en: ai.text });
     if (ai.action === "hashtags") set({ text_el: (d.text_el + " " + ai.text).trim() });
     setAi(null);
@@ -195,9 +201,15 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
           <button className="btn sm" onClick={() => assist("shorten", d.text_el, { limit: minLim || 280 })}>{L("Πιο σύντομο", "Shorten")}</button>
           <button className="btn sm" onClick={() => assist("hashtags", d.text_el)}>Hashtags</button>
           <button className="btn sm" onClick={() => assist("check", d.text_el)}>{L("Έλεγχος κειμένου", "Check text")}</button></div>
+        {files.some((f: any) => f.kind === "image") && <>
+          <p className="small muted" style={{ margin: "10px 0 0" }}>{L("Με τις εικόνες της ανάρτησης. Στέλνονται στον βοηθό μόνο όταν πατήσετε εδώ, και ποτέ όσες δείχνουν αναγνωρίσιμα πρόσωπα:", "With the post's images. They are sent to the assistant only when you press here, and never those showing recognisable people:")}</p>
+          <div className="row" style={{ marginTop: 4 }}>
+            <button className="btn sm" onClick={() => assist("caption", d.text_el, { asset_ids: d.asset_ids })}>{L("Κείμενο από τις εικόνες", "Text from the images")}</button>
+            <button className="btn sm" onClick={() => assist("check_images", d.text_el, { asset_ids: d.asset_ids })}>{L("Έλεγχος κειμένου και εικόνων", "Check text and images")}</button></div></>}
         {ai && <div className="box info" style={{ marginTop: 10 }} aria-live="polite">{ai.loading ? "…" : <>
-          <div style={{ whiteSpace: "pre-wrap" }}>{ai.action === "check" && ai.text === "OK" ? L("Δεν βρέθηκε κάτι που χρειάζεται προσοχή.", "Nothing found that needs attention.") : ai.text}</div>
-          <div className="row" style={{ marginTop: 8 }}>{ai.action !== "check" && <button className="btn sm p" onClick={useAi}>{L("Χρήση", "Use this")}</button>}<button className="btn sm" onClick={() => setAi(null)}>{L("Κλείσιμο", "Dismiss")}</button></div></>}</div>}
+          <div style={{ whiteSpace: "pre-wrap" }}>{ai.action.startsWith("check") && ai.text === "OK" ? L("Δεν βρέθηκε κάτι που χρειάζεται προσοχή.", "Nothing found that needs attention.") : ai.text}</div>
+          {ai.images > 0 && <p className="small muted" style={{ margin: "6px 0 0" }}>{L(`Ο βοηθός διάβασε ${ai.images} ${ai.images === 1 ? "εικόνα" : "εικόνες"}.`, `The assistant read ${ai.images} ${ai.images === 1 ? "image" : "images"}.`)}{ai.skipped_people > 0 && " " + L(`${ai.skipped_people} με αναγνωρίσιμα πρόσωπα δεν ${ai.skipped_people === 1 ? "στάλθηκε" : "στάλθηκαν"}.`, `${ai.skipped_people} showing recognisable people ${ai.skipped_people === 1 ? "was" : "were"} not sent.`)}</p>}
+          <div className="row" style={{ marginTop: 8 }}>{!ai.action.startsWith("check") && <button className="btn sm p" onClick={useAi}>{L("Χρήση", "Use this")}</button>}<button className="btn sm" onClick={() => setAi(null)}>{L("Κλείσιμο", "Dismiss")}</button></div></>}</div>}
       </section>}
 
       <section className="card">

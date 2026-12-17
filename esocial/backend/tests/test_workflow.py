@@ -248,3 +248,34 @@ def test_meta_and_overview(login):
     assert len(m["accounts"]) >= 10 and m["nets"]["x"]["lim"] == 280
     o = ed.get("/api/overview").json()
     assert o["review_count"] >= 1 and any(a["kind"] == "consent" for a in o["attention"])
+
+
+def test_assistant_reads_images_only_on_request(login, monkeypatch):
+    """Images go to the assistant only for the two image actions, and never when people appear in them."""
+    from app import ai
+    from app.config import settings
+
+    ed = login(EDITOR)
+    plain, people = upload(ed).json()["id"], upload(ed, people=True).json()["id"]
+    r = ed.post("/api/ai", json={"action": "caption", "asset_ids": [plain, people]}).json()        # no caption typed: allowed here
+    assert r["stub"] and r["images"] == 1 and r["skipped_people"] == 1
+    assert ed.post("/api/ai", json={"action": "caption", "asset_ids": [people]}).json()["detail"] == "NO_IMAGES_PEOPLE"
+    assert ed.post("/api/ai", json={"action": "check_images", "asset_ids": []}).json()["detail"] == "NO_IMAGES"
+    assert ed.post("/api/ai", json={"action": "caption", "asset_ids": [999999]}).status_code == 422
+    assert ed.post("/api/ai", json={"action": "hashtags", "text": " "}).status_code == 422          # the text actions still need text
+
+    sent = []
+
+    class Ok:
+        def raise_for_status(self): pass
+        def json(self): return {"content": [{"type": "text", "text": "OK"}]}
+
+    monkeypatch.setattr(settings, "gateway_url", "https://gateway.test")
+    monkeypatch.setattr(ai.httpx, "post", lambda url, **kw: sent.append(kw["json"]) or Ok())
+    r = ed.post("/api/ai", json={"action": "check_images", "text": "Ευχαριστήρια επιστολή", "asset_ids": [plain, people], "lang": "Greek"}).json()
+    assert r["text"] == "OK" and not r["stub"] and r["images"] == 1
+    content = sent[0]["messages"][0]["content"]
+    assert [b["type"] for b in content] == ["image", "text"] and content[0]["source"]["media_type"] == "image/jpeg"
+    assert "Ευχαριστήρια επιστολή" in content[1]["text"]
+    ed.post("/api/ai", json={"action": "hashtags", "text": "Αιμοδοσία", "asset_ids": [plain]})     # a text action never carries images
+    assert isinstance(sent[1]["messages"][0]["content"], str)
