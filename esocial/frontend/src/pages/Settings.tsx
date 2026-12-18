@@ -31,6 +31,8 @@ const LABEL: Record<string, string[]> = {
   brief_daily: ["Ημερήσια ενημέρωση για τα μέσα", "Daily media brief", "Ένα email την ημέρα με τις αναφορές και τις ειδήσεις των τελευταίων 24 ωρών.", "One e-mail a day with the mentions and news of the last 24 hours."],
   brief_hour: ["Ώρα αποστολής (0–23)", "Hour to send it (0–23)", "Ώρα Κύπρου. Φεύγει με την πρώτη συλλογή μετά την ώρα αυτή.", "Cyprus time. It goes out with the first collection after this hour."],
   alert_negative: ["Ειδοποίηση για αρνητικές αναφορές", "Alert on negative mentions", "Email στον Εκπρόσωπο Τύπου μόλις ο βοηθός κρίνει μια αναφορά ή είδηση αρνητική. Χρειάζεται κλειδί του βοηθού.", "An e-mail to the spokesperson as soon as the assistant rates a mention or news item negative. It needs the assistant's key."],
+  weekly_summary: ["Εβδομαδιαία σύνοψη για τη Διοίκηση", "Weekly summary for management", "Κάθε Δευτέρα, μετά την ώρα της ημερήσιας ενημέρωσης: η εβδομάδα σε σύγκριση με την προηγούμενη.", "Every Monday, after the daily brief's hour: the week against the one before."],
+  weekly_summary_to: ["Παραλήπτες της εβδομαδιαίας σύνοψης", "Weekly summary recipients", "Διευθύνσεις email χωρισμένες με κόμμα.", "E-mail addresses separated by commas."],
   earchive_url: ["Διεύθυνση καταχώρισης", "Ingest address", "Αν μείνει κενή, δεν στέλνεται τίποτα στο eArchive.", "Left empty, nothing is sent to eArchive."],
   earchive_token: ["Κλειδί του eSocial στο eArchive", "eSocial's key in eArchive"],
   earchive_category: ["Κατηγορία", "Category", "Όπως ακριβώς τη γράφει το eArchive.", "Exactly as eArchive spells it."],

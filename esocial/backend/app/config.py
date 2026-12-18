@@ -82,6 +82,8 @@ class Settings:
         self.brief_daily = _bool("BRIEF_DAILY", "0")
         self.brief_hour = int(os.getenv("BRIEF_HOUR", "8"))  # Cyprus time
         self.alert_negative = _bool("ALERT_NEGATIVE", "0")
+        self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
+        self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
         self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις")  # filters on the listening screen
         self.listen_feeds = os.getenv("LISTEN_FEEDS", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el&gl=CY&ceid=CY:el")
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.

@@ -192,6 +192,8 @@ class Asset(Base):
     convert_status: Mapped[str] = mapped_column(String(10), default="none", server_default="none")  # none|pending|done|failed
     convert_error: Mapped[Optional[str]] = mapped_column(Text)
     consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("consents.id"))
+    # a card drawn by eSocial from a library photo: it shares the photo's consent and goes when the photo goes
+    made_from: Mapped[Optional[int]] = mapped_column(ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
@@ -471,6 +473,35 @@ class Statement(Base):
     inbox_item_id: Mapped[Optional[int]] = mapped_column(ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True)
     created_by: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class QaItem(Base):
+    """A prepared line: the question the media ask on a subject and the Organisation's agreed answer."""
+    __tablename__ = "qa_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    topic: Mapped[str] = mapped_column(String(200), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    updated_by: Mapped[str] = mapped_column(String(200), default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class Enquiry(Base):
+    """A journalist's question and the time by which an answer is due."""
+    __tablename__ = "enquiries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, index=True)
+    journalist: Mapped[str] = mapped_column(String(200), default="")
+    outlet: Mapped[str] = mapped_column(String(200), default="")
+    contact: Mapped[str] = mapped_column(String(200), default="")  # phone or e-mail; blanked after the retention period
+    topic: Mapped[str] = mapped_column(String(200))
+    question: Mapped[str] = mapped_column(Text)
+    deadline: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open|answered|declined
+    answer: Mapped[str] = mapped_column(Text, default="")
+    closed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    closed_by: Mapped[str] = mapped_column(String(200), default="")
+    created_by: Mapped[str] = mapped_column(String(200), default="")
 
 
 class AppSetting(Base):

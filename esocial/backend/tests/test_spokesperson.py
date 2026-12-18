@@ -86,7 +86,7 @@ def test_brief_and_alerts(login, db, monkeypatch):
     assert n is not None and n >= 2 and inbox.send_brief(db, at=at) is None  # once a day
     mail = db.scalars(select(EmailOutbox).where(EmailOutbox.to == "spokes@example.org")).all()[-1]
     assert "ενημέρωση για τα μέσα" in mail.subject and mail.body.index("Απεργία") < mail.body.index("αξονικός")  # negative first
-    assert "Παλιά είδηση" not in mail.body and "/#/listen" in mail.body
+    assert "Παλιά είδηση" not in mail.body and "/#/spokes" in mail.body
     assert inbox.send_alerts(db) >= 1 and db.get(InboxItem, bad.id).alerted_at and not db.get(InboxItem, good.id).alerted_at
     assert inbox.send_alerts(db) == 0  # each item is announced once
     alert = db.scalars(select(EmailOutbox).where(EmailOutbox.to == "spokes@example.org")).all()[-1]

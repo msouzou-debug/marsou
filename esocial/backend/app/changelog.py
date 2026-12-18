@@ -1,6 +1,15 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.14", "date": "2026-12-18",
+     "el": ["«Δημιουργία κάρτας» στη βιβλιοθήκη και στη νέα ανάρτηση: κάρτα προφίλ γιατρού ή νέου εξοπλισμού, 1080 × 1080, από φωτογραφία της βιβλιοθήκης.",
+            "Νέος ρόλος «Εκπρόσωπος Τύπου» και δική του οθόνη στο μενού. Οι δηλώσεις μεταφέρθηκαν εκεί.",
+            "Ερωτήσεις και απαντήσεις ανά θέμα, ερωτήματα δημοσιογράφων με προθεσμία και εβδομαδιαία σύνοψη για τη Διοίκηση με email.",
+            "Στο κινητό, η νέα ανάρτηση δεν ξεφεύγει πια από την οθόνη όταν ένας λογαριασμός έχει μεγάλο όνομα."],
+     "en": ["“Make a card” in the library and in New post: a doctor profile or new equipment card, 1080 × 1080, from a library photo.",
+            "New “Spokesperson” role with its own screen in the menu. Statements moved there.",
+            "Questions and answers by subject, journalists' enquiries with deadlines, and a weekly summary for management by e-mail.",
+            "On phones, New post no longer runs off the screen when an account has a long name."]},
     {"v": "1.13", "date": "2026-12-18",
      "el": ["Βιβλιοθήκη: σύρετε αρχεία ή φακέλους για να τα ανεβάσετε. Το όνομα του φακέλου γίνεται ετικέτα.",
             "Φωτογραφίες προσωπικού του ΟΚΥπΥ, όπως τα προφίλ γιατρών: με ένα σημάδι, χωρίς έντυπο συγκατάθεσης.",

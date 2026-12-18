@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
+import { CardMaker } from "./Cards";
 
 export function ConsentLine({ a }: { a: any }) {
   const { L } = useApp();
@@ -207,6 +208,7 @@ export function Library() {
       <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
       <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
       <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={brand} onChange={e => setBrand(e.target.checked)} /><span>{L("Γραφιστικό υλικό", "Brand kit")}</span></label>
+      {can("lib.upload") && <button className="btn" onClick={() => setModal({ card: true })}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
     {rows && rows.length === 0 && <div className="card"><Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
@@ -216,6 +218,7 @@ export function Library() {
       <div className="in">
         <b>{B(a)}</b>
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
+        {a.source === "card" && <span className="pill draft" style={{ alignSelf: "flex-start" }}>{L("Κάρτα του eSocial", "eSocial card")}</span>}
         {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Γραφιστικό υλικό", "Brand kit")}</span>}
         <ConsentLine a={a} />
         {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}
@@ -230,6 +233,7 @@ export function Library() {
       </div></article>)}</div>
     {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
       <UploadForm initial={modal.initial} onCancel={() => setModal(null)} onDone={(list) => { setModal(null); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+    {modal?.card && <CardMaker onClose={() => setModal(null)} onDone={() => { setModal(null); toast(L("Η κάρτα αποθηκεύτηκε στη βιβλιοθήκη.", "The card is saved to the library.")); load(); }} />}
     {modal?.edit && <Modal title={B(modal.edit)} onClose={() => setModal(null)}>
       <EditForm a={modal.edit} onCancel={() => setModal(null)} onDone={() => { setModal(null); load(); }} /></Modal>}
   </div>;

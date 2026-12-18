@@ -47,6 +47,8 @@ FIELDS: dict[str, tuple] = {
     "brief_daily": ("brief_daily", "bool", "inbox"),
     "brief_hour": ("brief_hour", "int", "inbox", 0, 23),
     "alert_negative": ("alert_negative", "bool", "inbox"),
+    "weekly_summary": ("weekly_summary", "bool", "inbox"),
+    "weekly_summary_to": ("weekly_summary_to", "str", "inbox"),
     "earchive_url": ("earchive_url", "str", "archive"),
     "earchive_token": ("earchive_token", "secret", "archive"),
     "earchive_category": ("earchive_category", "str", "archive"),
@@ -107,6 +109,8 @@ def check(key: str, value) -> str:
         raise ValueError("meta_ad_account: the ad account's number, digits only")
     if key in ("patient_rights_email", "spokesperson_email") and text and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", text):
         raise ValueError("patient_rights_email: one e-mail address, or empty")
+    if key == "weekly_summary_to" and any(not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", a.strip()) for a in text.split(",") if a.strip()):
+        raise ValueError("weekly_summary_to: e-mail addresses separated by commas")
     if key == "listen_feeds" and any(not u.startswith("https://") for u in text.split()):
         raise ValueError("listen_feeds: addresses that start with https://, separated by a space")
     if key in ("earchive_url", "ai_proxy", "net_proxy") and text and not text.startswith(("http://", "https://")):

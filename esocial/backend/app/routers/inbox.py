@@ -263,7 +263,7 @@ CHANNELS = ("tv", "radio", "press", "online", "social", "release", "other")
 
 
 @router.post("/inbox/brief")
-def brief_now(user: User = Depends(auth.require("inbox.assign")), db: Session = Depends(get_db)):
+def brief_now(user: User = Depends(auth.require("spokes.edit")), db: Session = Depends(get_db)):
     """Sends the media brief now, as a test or on a busy day. The daily one still goes out at its hour."""
     if not settings.spokesperson_email:
         raise HTTPException(409, "No spokesperson e-mail is set in the settings")
@@ -301,18 +301,16 @@ def _st_fill(db: Session, s: Statement, body: StatementIn):
 
 
 @router.get("/statements")
-def statements(q: str = "", user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
+def statements(q: str = "", user: User = Depends(auth.require("spokes.view")), db: Session = Depends(get_db)):
     rows = db.scalars(select(Statement).order_by(Statement.said_on.desc(), Statement.id.desc()).limit(500)).all()
     if q.strip():
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.text, r.outlet, r.speaker)))]
-    return {"items": [_st_out(r) for r in rows], "can_edit": bool(auth.grant(user, "inbox.reply").full), "channels": CHANNELS,
+    return {"items": [_st_out(r) for r in rows], "can_edit": bool(auth.grant(user, "spokes.edit")), "channels": CHANNELS,
             "speaker": settings.spokesperson_name}
 
 
-def _st_editor(user: User = Depends(auth.require("inbox.reply"))) -> User:
-    if not auth.grant(user, "inbox.reply").full:
-        raise HTTPException(403, "Missing permission")
+def _st_editor(user: User = Depends(auth.require("spokes.edit"))) -> User:
     return user
 
 

@@ -32,7 +32,7 @@ def asset_out(a: Asset) -> dict:
                                        "valid_to": c.valid_to.isoformat(), "scope": c.scope,
                                        "person_ref": c.person_ref, "form_filename": c.form_filename},
         "consent_state": rules.consent_state(a.has_people, c.valid_to if c else None, today(), a.staff),
-        "staff": a.staff, "staff_by": a.staff_by,
+        "staff": a.staff, "staff_by": a.staff_by, "made_from": a.made_from,
         "compat": rules.COMPAT[a.kind],
     }
 

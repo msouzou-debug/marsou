@@ -214,6 +214,9 @@ def delete(asset_id: int, user: User = Depends(auth.require("lib.delete")), db: 
             store().delete(k)
     a.deleted_at = now()
     audit.log(db, user, "asset.delete", "asset", a.id, {"name": a.name_el, "file": a.filename}, {"posts_affected": affected})
+    # cards drawn from this photo show the same person: they go with it
+    for card in db.scalars(select(Asset).where(Asset.made_from == a.id, Asset.deleted_at.is_(None))).all():
+        delete(card.id, user, db)
 
 
 def _send(key: str, mime: str, filename: str, inline: bool):

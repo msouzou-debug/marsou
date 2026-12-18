@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import adspend, archive, audit, convert, inbox, mailer, runtime
+from . import adspend, archive, audit, convert, inbox, mailer, runtime, spokes
 from .common import TZ
 from .config import settings
 from .db import SessionLocal, now
@@ -88,8 +88,10 @@ def collect_inbox(db: Session) -> None:
         inbox.rate(db)
         inbox.send_alerts(db)
         inbox.send_brief(db)
+        spokes.send_weekly(db)
         if _ticks["purged"] != today():
             inbox.purge(db)
+            spokes.purge(db)
             _ticks["purged"] = today()
         db.commit()
     except Exception:

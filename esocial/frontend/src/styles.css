@@ -67,7 +67,8 @@ input.w,select.w{width:100%}
 .check{display:flex;gap:8px;align-items:flex-start;padding:6px 0}
 .check input{width:18px;height:18px;margin-top:2px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #B9C4CF;border-radius:8px;padding:6px 10px;background:var(--white);cursor:pointer;min-height:40px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #B9C4CF;border-radius:8px;padding:6px 10px;background:var(--white);cursor:pointer;min-height:40px;max-width:100%;min-width:0}
+.chip>span{min-width:0;overflow-wrap:anywhere}
 .chip:has(input:checked){border-color:var(--blue-deep);background:var(--blue-soft)}
 .chip input{width:18px;height:18px}
 .net{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 5px;border-radius:5px;background:var(--blue-ink);color:#fff;font-size:12px;font-weight:bold}
@@ -231,3 +232,19 @@ table.var tfoot th,table.var tfoot td{background:none;color:var(--text);font-wei
 .dropzone{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:2px dashed var(--line);border-radius:8px;padding:10px 12px}
 .dropzone.small{color:var(--muted);font-size:14px}
 .dropzone.over{border-style:solid;border-color:var(--blue);background:var(--blue-soft);color:#0F4775}
+/* card maker: a strip of library photos to pick from, and the square preview */
+.cardpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:230px;overflow:auto;margin-top:6px}
+.cardpick button{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:8px;background:var(--white);padding:4px;cursor:pointer;font:inherit;text-align:left;min-width:0}
+.cardpick button:hover,.cardpick button:focus-visible{border-color:var(--blue)}
+.cardpick img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px}
+.cardpick .small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cardprev{aspect-ratio:1;width:100%;max-width:420px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden;background:var(--white);text-align:center}
+.cardprev img{width:100%;height:100%;display:block}
+.cardprev span{padding:16px}
+/* spokesperson's briefing: figures side by side, each with the period before underneath */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpis .kpi{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--white);min-width:0}
+.kpis .kpi>b{font-size:26px;line-height:1.2;color:var(--blue-ink)}
+fieldset{min-width:0}
+.grid>*{min-width:0}
+.seg{flex-wrap:wrap;max-width:100%}

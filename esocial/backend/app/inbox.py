@@ -309,7 +309,10 @@ def send_brief(db: Session, at: datetime | None = None, force: bool = False) -> 
     n = {k: sum(1 for r in rows if r.tone == k) for k in ("neg", "neu", "pos")}
     head = (f"Τις τελευταίες 24 ώρες: {len(rows)} αναφορές και ειδήσεις για τον ΟΚΥπΥ. "
             f"Αρνητικές {n['neg']}, ουδέτερες {n['neu']}, θετικές {n['pos']}.")
-    body = head + ("\n\n" + _lines(rows) if rows else "\n\nΔεν βρέθηκε τίποτα νέο.") + f"\n\nΌλες οι αναφορές: {settings.public_url}/#/listen"
+    from . import spokes
+
+    enq = spokes.enquiry_lines(db, at)
+    body = head + ("\n\n" + _lines(rows) if rows else "\n\nΔεν βρέθηκε τίποτα νέο.") + ("\n\n" + enq if enq else "") + f"\n\nΌλες οι αναφορές: {settings.public_url}/#/spokes"
     mailer.send(db, settings.spokesperson_email, f"eSocial: ενημέρωση για τα μέσα, {local.strftime('%d/%m/%Y')}", body)
     if not force:
         if mark:

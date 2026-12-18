@@ -2,13 +2,16 @@
 
 PERMS is the approved access-rights matrix (26/11/2026). The prototype is the single source
 of truth, so this table is a literal copy: do not edit it here without a signed-off change.
-Column order: admin approver editor contrib inbox viewer.
+Column order: admin approver editor contrib inbox viewer spokes.
   y = yes, u = own hospital only, o = own items only, - = no
+
+The spokesperson column and the two spokes.* rows were added on 18/12/2026 at the owner's request: the role reads
+everything a read-only user reads and works in the spokesperson's screen; it writes no posts.
 """
 import re as _re
 from datetime import date
 
-RKEYS = ["admin", "approver", "editor", "contrib", "inbox", "viewer"]
+RKEYS = ["admin", "approver", "editor", "contrib", "inbox", "viewer", "spokes"]
 RNAMES = {
     "admin": {"el": "Διαχειριστής", "en": "Administrator"},
     "approver": {"el": "Υπεύθυνος έγκρισης", "en": "Approver"},
@@ -16,39 +19,43 @@ RNAMES = {
     "contrib": {"el": "Συνεργάτης νοσοκομείου", "en": "Hospital contributor"},
     "inbox": {"el": "Χειριστής εισερχομένων", "en": "Inbox agent"},
     "viewer": {"el": "Μόνο ανάγνωση", "en": "Read-only"},
+    "spokes": {"el": "Εκπρόσωπος Τύπου", "en": "Spokesperson"},
 }
 PERMS = [
     ["g", {"el": "Αναρτήσεις και ημερολόγιο", "en": "Posts and calendar"}],
-    ["post.view", {"el": "Προβολή ημερολογίου και αναρτήσεων", "en": "View calendar and posts"}, "y y y u y y"],
-    ["post.edit", {"el": "Δημιουργία και αλλαγή προχείρου, υποβολή για έγκριση", "en": "Create and edit drafts, submit for approval"}, "- y y u - -"],
-    ["post.approve", {"el": "Έγκριση, απόρριψη ή αίτημα αλλαγών (όχι για δικές του αναρτήσεις)", "en": "Approve, reject or request changes (not own posts)"}, "- y - - - -"],
-    ["post.external", {"el": "Αποστολή για εξωτερική έγκριση", "en": "Send for external approval"}, "- y y - - -"],
-    ["post.delete", {"el": "Διαγραφή ανάρτησης που δεν έχει δημοσιευτεί", "en": "Delete an unpublished post"}, "- y o o - -"],
-    ["post.pause", {"el": "Αναστολή όλων των δημοσιεύσεων (κρίση)", "en": "Pause all publishing (crisis)"}, "- y - - - -"],
+    ["post.view", {"el": "Προβολή ημερολογίου και αναρτήσεων", "en": "View calendar and posts"}, "y y y u y y y"],
+    ["post.edit", {"el": "Δημιουργία και αλλαγή προχείρου, υποβολή για έγκριση", "en": "Create and edit drafts, submit for approval"}, "- y y u - - -"],
+    ["post.approve", {"el": "Έγκριση, απόρριψη ή αίτημα αλλαγών (όχι για δικές του αναρτήσεις)", "en": "Approve, reject or request changes (not own posts)"}, "- y - - - - -"],
+    ["post.external", {"el": "Αποστολή για εξωτερική έγκριση", "en": "Send for external approval"}, "- y y - - - -"],
+    ["post.delete", {"el": "Διαγραφή ανάρτησης που δεν έχει δημοσιευτεί", "en": "Delete an unpublished post"}, "- y o o - - -"],
+    ["post.pause", {"el": "Αναστολή όλων των δημοσιεύσεων (κρίση)", "en": "Pause all publishing (crisis)"}, "- y - - - - -"],
     ["g", {"el": "Βιβλιοθήκη πολυμέσων", "en": "Media library"}],
-    ["lib.view", {"el": "Προβολή αρχείων", "en": "View files"}, "y y y u y y"],
-    ["lib.upload", {"el": "Ανέβασμα αρχείων (υπολογιστής, cloud, Canva)", "en": "Upload files (computer, cloud, Canva)"}, "- y y u - -"],
-    ["lib.edit", {"el": "Αλλαγή περιγραφής και στοιχείων συγκατάθεσης", "en": "Edit description and consent details"}, "- y y o - -"],
-    ["lib.delete", {"el": "Διαγραφή αρχείου (π.χ. όταν ανακαλείται η συγκατάθεση)", "en": "Delete a file (e.g. consent withdrawn)"}, "y y - - - -"],
+    ["lib.view", {"el": "Προβολή αρχείων", "en": "View files"}, "y y y u y y y"],
+    ["lib.upload", {"el": "Ανέβασμα αρχείων (υπολογιστής, cloud, Canva)", "en": "Upload files (computer, cloud, Canva)"}, "- y y u - - -"],
+    ["lib.edit", {"el": "Αλλαγή περιγραφής και στοιχείων συγκατάθεσης", "en": "Edit description and consent details"}, "- y y o - - -"],
+    ["lib.delete", {"el": "Διαγραφή αρχείου (π.χ. όταν ανακαλείται η συγκατάθεση)", "en": "Delete a file (e.g. consent withdrawn)"}, "y y - - - - -"],
     ["g", {"el": "Εκστρατείες και ιδέες", "en": "Campaigns and ideas"}],
-    ["camp.view", {"el": "Προβολή εκστρατειών", "en": "View campaigns"}, "y y y u y y"],
-    ["camp.edit", {"el": "Δημιουργία και αλλαγή εκστρατείας, προϋπολογισμός και δαπάνη", "en": "Create and edit campaigns, budget and spend"}, "- y y - - -"],
-    ["idea.add", {"el": "Προσθήκη ιδεών και ψήφος", "en": "Add ideas and vote"}, "- y y u y -"],
+    ["camp.view", {"el": "Προβολή εκστρατειών", "en": "View campaigns"}, "y y y u y y y"],
+    ["camp.edit", {"el": "Δημιουργία και αλλαγή εκστρατείας, προϋπολογισμός και δαπάνη", "en": "Create and edit campaigns, budget and spend"}, "- y y - - - -"],
+    ["idea.add", {"el": "Προσθήκη ιδεών και ψήφος", "en": "Add ideas and vote"}, "- y y u y - -"],
     ["g", {"el": "Εισερχόμενα", "en": "Inbox"}],
-    ["inbox.view", {"el": "Προβολή μηνυμάτων και σχολίων", "en": "View messages and comments"}, "- y y u y -"],
-    ["inbox.reply", {"el": "Απάντηση", "en": "Reply"}, "- y y u y -"],
-    ["inbox.assign", {"el": "Ανάθεση, ετικέτες, παραπομπή στο Γραφείο Δικαιωμάτων Ασθενών", "en": "Assign, tag, refer to the Patient Rights Office"}, "- y y - y -"],
+    ["inbox.view", {"el": "Προβολή μηνυμάτων και σχολίων", "en": "View messages and comments"}, "- y y u y - -"],
+    ["inbox.reply", {"el": "Απάντηση", "en": "Reply"}, "- y y u y - -"],
+    ["inbox.assign", {"el": "Ανάθεση, ετικέτες, παραπομπή στο Γραφείο Δικαιωμάτων Ασθενών", "en": "Assign, tag, refer to the Patient Rights Office"}, "- y y - y - -"],
     ["g", {"el": "Στατιστικά και αναφορές", "en": "Statistics and reports"}],
-    ["stats.view", {"el": "Προβολή στατιστικών και παρακολούθησης αναφορών", "en": "View statistics and listening"}, "y y y u y y"],
-    ["stats.export", {"el": "Εξαγωγή σε PDF, HTML, Excel, PowerPoint", "en": "Export to PDF, HTML, Excel, PowerPoint"}, "y y y u y y"],
-    ["stats.share", {"el": "Αυτόματη αποστολή και σύνδεσμος κοινοποίησης", "en": "Scheduled e-mail and share link"}, "- y y - - -"],
-    ["stats.import", {"el": "Εισαγωγή αρχείων CSV από τα δίκτυα", "en": "Import network CSV files"}, "- y y - - -"],
-    ["link.edit", {"el": "Αλλαγή σελίδας συνδέσμων", "en": "Edit the link page"}, "- y y - - -"],
+    ["stats.view", {"el": "Προβολή στατιστικών και παρακολούθησης αναφορών", "en": "View statistics and listening"}, "y y y u y y y"],
+    ["stats.export", {"el": "Εξαγωγή σε PDF, HTML, Excel, PowerPoint", "en": "Export to PDF, HTML, Excel, PowerPoint"}, "y y y u y y y"],
+    ["stats.share", {"el": "Αυτόματη αποστολή και σύνδεσμος κοινοποίησης", "en": "Scheduled e-mail and share link"}, "- y y - - - -"],
+    ["stats.import", {"el": "Εισαγωγή αρχείων CSV από τα δίκτυα", "en": "Import network CSV files"}, "- y y - - - -"],
+    ["link.edit", {"el": "Αλλαγή σελίδας συνδέσμων", "en": "Edit the link page"}, "- y y - - - -"],
+    ["g", {"el": "Εκπρόσωπος Τύπου", "en": "Spokesperson"}],
+    ["spokes.view", {"el": "Προβολή ενημέρωσης, δηλώσεων και ερωτήσεων-απαντήσεων", "en": "View the briefing, statements and questions and answers"}, "- y y - y y y"],
+    ["spokes.edit", {"el": "Καταγραφή δηλώσεων, ερωτήσεων-απαντήσεων και ερωτημάτων δημοσιογράφων, αποστολή ενημέρωσης", "en": "Record statements, questions and answers and journalists' enquiries; send the brief"}, "- y y - y - y"],
     ["g", {"el": "Διαχείριση", "en": "Administration"}],
-    ["admin.users", {"el": "Χρήστες, ρόλοι και νοσοκομεία", "en": "Users, roles and hospitals"}, "y - - - - -"],
-    ["admin.accounts", {"el": "Σύνδεση λογαριασμών δικτύων και διαφημίσεων", "en": "Connect network and ad accounts"}, "y - - - - -"],
-    ["admin.settings", {"el": "Ρυθμίσεις: πρότυπα, ημέρες υγείας, κανόνες δικτύων, χρόνος διατήρησης", "en": "Settings: templates, health days, network rules, retention"}, "y - - - - -"],
-    ["admin.audit", {"el": "Προβολή και εξαγωγή αρχείου ενεργειών", "en": "View and export the activity log"}, "y y - - - -"],
+    ["admin.users", {"el": "Χρήστες, ρόλοι και νοσοκομεία", "en": "Users, roles and hospitals"}, "y - - - - - -"],
+    ["admin.accounts", {"el": "Σύνδεση λογαριασμών δικτύων και διαφημίσεων", "en": "Connect network and ad accounts"}, "y - - - - - -"],
+    ["admin.settings", {"el": "Ρυθμίσεις: πρότυπα, ημέρες υγείας, κανόνες δικτύων, χρόνος διατήρησης", "en": "Settings: templates, health days, network rules, retention"}, "y - - - - - -"],
+    ["admin.audit", {"el": "Προβολή και εξαγωγή αρχείου ενεργειών", "en": "View and export the activity log"}, "y y - - - - -"],
 ]
 PMAP: dict[str, dict[str, str]] = {}
 for _p in PERMS:

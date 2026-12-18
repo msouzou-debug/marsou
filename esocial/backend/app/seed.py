@@ -54,7 +54,8 @@ USERS = [("Συντάκτης 1", "editor1@shso.org.cy", [("editor", None)]),
          ("Συνεργάτης ΓΝ Λεμεσού", "contributor.lim@shso.org.cy", [("contrib", "lim")]),
          ("Λειτουργός Δικαιωμάτων Ασθενών", "patient.rights@shso.org.cy", [("inbox", None)]),
          ("Διαχειριστής και υπεύθυνος έγκρισης", "admin@shso.org.cy", [("admin", None), ("approver", None)]),
-         ("Χρήστης μόνο για ανάγνωση", "viewer@shso.org.cy", [("viewer", None)])]
+         ("Χρήστης μόνο για ανάγνωση", "viewer@shso.org.cy", [("viewer", None)]),
+         ("Εκπρόσωπος Τύπου", "spokesperson@shso.org.cy", [("spokes", None)])]
 # Generic starting texts. Square brackets mark what the editor fills in; a post can't be submitted while any remain.
 # Added 18/12/2026 from Marketing's two specimen graphics: the doctor profile card and the equipment card.
 TEMPLATES_2 = [

@@ -25,10 +25,10 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.13", "18/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.14", "18/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
-ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
-         "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
+ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
+         "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
 CELL = {"el": {"y": "✓", "u": "Δικό του νοσοκομείο", "o": "Μόνο δικά του", "-": "—"}, "en": {"y": "✓", "u": "Own hospital", "o": "Own items", "-": "—"}}
 
 doc = Document()
@@ -176,7 +176,7 @@ def rights_table(lg):
             rows.append(("__g", el if lg == "el" else en))
         else:
             rows.append([el if lg == "el" else en] + [CELL[lg][v] for v in vals])
-    T([("Ενέργεια" if lg == "el" else "Action")] + ROLES[lg], rows, [3.6, 2.15, 2.15, 2.15, 2.15, 2.15, 2.15], size=7, center_from=1)
+    T([("Ενέργεια" if lg == "el" else "Action")] + ROLES[lg], rows, [3.4, 1.87, 1.87, 1.87, 1.87, 1.87, 1.87, 1.87], size=7, center_from=1)
 
 
 def cover(part, title, sub):
@@ -194,7 +194,7 @@ def greek():
     CUR["code"] = "el-GR"
     cover("Μέρος Α: Ελληνικά", "Εγχειρίδιο χρήσης eSocial",
           f"Για το Τμήμα Επικοινωνίας και Μάρκετινγκ, τους συνεργάτες των νοσοκομείων και τη Διοίκηση. Έκδοση {VERSION}, {DATE}. Περιγράφει την εφαρμογή όπως έχει κατασκευαστεί.")
-    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 13. Όποιος χειρίζεται σχόλια χρειάζεται τις ενότητες 10 και 11. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 14.")
+    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 14. Όποιος χειρίζεται σχόλια χρειάζεται τις ενότητες 10 και 11 και ο Εκπρόσωπος Τύπου τη 12. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 15.")
     NOTE("Τα ονόματα στις εικόνες είναι ρόλοι («Συντάκτης 1», «Υπεύθυνος έγκρισης») και τα στοιχεία είναι δείγματα. Δεν αντιστοιχούν σε πραγματικά πρόσωπα ή αποτελέσματα. Οι σελίδες νοσοκομείων που φαίνονται στις εικόνες είναι επίσης δείγματα: ο ΟΚΥπΥ έχει σήμερα επτά λογαριασμούς, όλους κεντρικούς (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Ποιος κάνει τι")
@@ -205,7 +205,8 @@ def greek():
         ["Συνεργάτης νοσοκομείου", "Ανεβάζει υλικό για το δικό του νοσοκομείο. Αναρτήσεις γράφει μόνο για λογαριασμούς του νοσοκομείου του, και σήμερα δεν υπάρχουν τέτοιοι λογαριασμοί. Ο ρόλος δεν χρησιμοποιείται προς το παρόν."],
         ["Διαχειριστής", "Ορίζει χρήστες, λογαριασμούς δικτύων, πρότυπα αναρτήσεων και ημέρες υγείας. Βλέπει το ημερολόγιο ελέγχου. Δεν εγκρίνει αναρτήσεις, εκτός αν είναι και υπεύθυνος έγκρισης."],
         ["Χειριστής εισερχομένων", "Χειρίζεται τα δημόσια σχόλια και τις αναφορές: αναθέτει, βάζει κατηγορία, παραπέμπει στο Γραφείο Δικαιωμάτων Ασθενών και σημειώνει τι απαντήθηκε. Βλέπει επίσης ημερολόγιο, εκστρατείες και στατιστικά."],
-        ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."]], [4.0, 12.5])
+        ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."],
+        ["Εκπρόσωπος Τύπου", "Βλέπει ό,τι και ο χρήστης μόνο για ανάγνωση και έχει δική του οθόνη: ενημέρωση για το τι γράφεται, δηλώσεις, ερωτήσεις και απαντήσεις ανά θέμα και ερωτήματα δημοσιογράφων. Δεν γράφει ούτε εγκρίνει αναρτήσεις."]], [4.0, 12.5])
 
     H1("2. Είσοδος, γλώσσα και κινητό")
     P("Μπαίνετε με το όνομα χρήστη και τον προσωρινό κωδικό που σας δίνει ο διαχειριστής, από υπολογιστή στο δίκτυο του ΟΚΥπΥ ή μέσω VPN. Στην πρώτη σύνδεση το eSocial σάς ζητά να ορίσετε δικό σας κωδικό, με 8 χαρακτήρες ή περισσότερους. Τον αλλάζετε όποτε θέλετε με το κουμπί «Αλλαγή κωδικού», κάτω αριστερά. Μετά από πέντε λάθος προσπάθειες ο λογαριασμός κλειδώνει για 15 λεπτά. Αν ξεχάσετε τον κωδικό, ο διαχειριστής σάς δίνει νέο προσωρινό. Όταν συνδεθεί το eSocial με το Active Directory του Οργανισμού, θα μπαίνετε με τον κωδικό των Windows. Αν δεν βλέπετε μια οθόνη που περιμένετε, ο ρόλος σας δεν την περιλαμβάνει: ζητήστε αλλαγή από τον διαχειριστή.")
@@ -241,7 +242,7 @@ def greek():
     H2("Πρότυπα αναρτήσεων")
     P("Στο «Ξεκινήστε από πρότυπο» υπάρχουν έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται: θέσεις εργασίας, ανακοίνωση για υπηρεσία, αλλαγή ωραρίου Εξωτερικών Ιατρείων, εκδήλωση, αιμοδοσία και άλλα. Ό,τι βρίσκεται σε αγκύλες, π.χ. [ημερομηνία], το συμπληρώνετε εσείς. Η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες στο κείμενο.")
     P("Τα πρότυπα τα κρατούν οι συντάκτες και οι υπεύθυνοι έγκρισης. Κάτω από το «Ξεκινήστε από πρότυπο», το «Πρότυπα: νέο ή αλλαγή» ανοίγει τη λίστα. Εκεί προσθέτετε πρότυπο, αλλάζετε το κείμενό του, το βγάζετε από τη χρήση ή το διαγράφετε. Το «Αποθήκευση του κειμένου ως πρότυπο» κρατά ό,τι έχετε γράψει στην ανάρτηση ως νέο πρότυπο: δώστε του όνομα και βάλτε σε αγκύλες ό,τι αλλάζει κάθε φορά.")
-    P("Για τις αναρτήσεις που βγαίνουν συχνά υπάρχουν δύο πρότυπα: «Προφίλ γιατρού» και «Νέος εξοπλισμός: Χτίζουμε σήμερα τη φροντίδα του αύριο». Το πρότυπο δίνει το κείμενο της ανάρτησης. Την κάρτα με τη φωτογραφία και τα λογότυπα τη φτιάχνει ο γραφίστας όπως και σήμερα, και την ανεβάζετε ως εικόνα.")
+    P("Για τις αναρτήσεις που βγαίνουν συχνά υπάρχουν δύο πρότυπα: «Προφίλ γιατρού» και «Νέος εξοπλισμός: Χτίζουμε σήμερα τη φροντίδα του αύριο». Το πρότυπο δίνει το κείμενο της ανάρτησης. Την κάρτα με τη φωτογραφία και τα λογότυπα τη φτιάχνετε με το «Δημιουργία κάρτας» (ενότητα 5), ή ανεβάζετε την κάρτα του γραφίστα ως εικόνα.")
     H2("Ο βοηθός σύνταξης")
     P("Ο βοηθός γράφει πρόχειρο από μια σύντομη περιγραφή, μεταφράζει στα αγγλικά, συντομεύει το κείμενο, προτείνει hashtags και ελέγχει το κείμενο για ιατρικούς ισχυρισμούς και προσωπικά δεδομένα. Ο βοηθός μόνο προτείνει. Τίποτα δεν μπαίνει στην ανάρτηση αν δεν πατήσετε «Χρήση», και ό,τι γράφει το διαβάζετε πριν από την υποβολή.")
     P("Τα κουμπιά «Μετάφραση στα αγγλικά», «Πιο σύντομο», «Hashtags» και «Έλεγχος κειμένου» δουλεύουν πάνω σε ό,τι έχετε γράψει στο πεδίο «Κείμενο στα ελληνικά». Αν το πεδίο είναι κενό, ο βοηθός σάς ζητά να γράψετε πρώτα το κείμενο.")
@@ -264,6 +265,14 @@ def greek():
     H2("Φωτογραφίες προσωπικού του ΟΚΥπΥ")
     P("Για φωτογραφίες γιατρών και άλλου προσωπικού, όπως τα προφίλ γιατρών, σημειώστε «Εικονίζονται πρόσωπα» και μετά «Είναι προσωπικό του ΟΚΥπΥ». Το eSocial δεν ζητά έντυπο, γιατί η συγκατάθεση του προσωπικού τηρείται στο Μάρκετινγκ, και η ανάρτηση υποβάλλεται κανονικά. Στη βιβλιοθήκη το αρχείο γράφει «Προσωπικό ΟΚΥπΥ· η συγκατάθεση τηρείται στο Μάρκετινγκ». Το σημάδι μπαίνει και σε αρχείο που υπάρχει ήδη, από το «Αλλαγή».")
     NOTE("Το σημάδι καταγράφεται στο ημερολόγιο ελέγχου με το όνομα όποιου το έβαλε. Αν στη φωτογραφία φαίνεται και ασθενής ή επισκέπτης, χρειάζεται το δικό του έντυπο: μην βάλετε το σημάδι.")
+    H2("Κάρτα με φωτογραφία και λογότυπα")
+    P("Το «Δημιουργία κάρτας», στη βιβλιοθήκη και στη σύνταξη, φτιάχνει την τετράγωνη εικόνα 1080 × 1080 για τα δύο είδη ανάρτησης που βγαίνουν πιο συχνά. Στο «Προφίλ γιατρού» η φωτογραφία γεμίζει την κάρτα και από κάτω γράφονται όνομα, ειδικότητα, νοσοκομείο και ιστοσελίδα. Στο «Νέος εξοπλισμός» μπαίνουν τίτλος, η φωτογραφία του μηχανήματος και κείμενο στα ελληνικά και στα αγγλικά. Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.")
+    STEPS(["Ανεβάστε πρώτα τη φωτογραφία στη βιβλιοθήκη. Για γιατρό, σημειώστε «Εικονίζονται πρόσωπα» και «Είναι προσωπικό του ΟΚΥπΥ», ή ανεβάστε το έντυπο συγκατάθεσης.",
+           "Πατήστε «Δημιουργία κάρτας», διαλέξτε είδος και φωτογραφία και συμπληρώστε τα στοιχεία. Η προεπισκόπηση αλλάζει όσο γράφετε.",
+           "Αν χρειάζεται, σημειώστε λογότυπα συνεργατών, π.χ. ΓεΣΥ ή Ευρωπαϊκή Ένωση. Στη λίστα εμφανίζονται όσα έχουν ανέβει ως «Γραφιστικό υλικό του ΟΚΥπΥ».",
+           "Πατήστε «Αποθήκευση στη βιβλιοθήκη». Από τη σύνταξη, η κάρτα μπαίνει και στην ανάρτηση."])
+    SHOT("card_el.png", "Εικόνα 5. Δημιουργία κάρτας για προφίλ γιατρού, με προεπισκόπηση")
+    NOTE("Η κάρτα έχει την ίδια συγκατάθεση με τη φωτογραφία της. Αν η φωτογραφία διαγραφεί, διαγράφεται και η κάρτα. Τα στοιχεία της κάρτας δεν αλλάζουν μετά την αποθήκευση: φτιάξτε νέα και διαγράψτε την παλιά. Το σχέδιο πλησιάζει τις κάρτες του γραφίστα, δεν είναι ίδιο. Για κάτι διαφορετικό, ανεβάστε έτοιμη εικόνα.")
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
     P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
@@ -273,7 +282,7 @@ def greek():
     H1("6. Ημερολόγιο")
     P("Το ημερολόγιο έχει τρεις προβολές: Μήνας, Εβδομάδα και Λίστα. Κάθε ανάρτηση έχει χρώμα ανάλογα με την κατάστασή της και οι παγκόσμιες ημέρες υγείας φαίνονται με πράσινο. Φιλτράρετε ανά δίκτυο, λογαριασμό, νοσοκομείο, εκστρατεία και κατάσταση, ή βλέπετε μόνο τις δικές σας αναρτήσεις.")
     P("Για να αλλάξετε ημερομηνία, σύρετε την ανάρτηση σε άλλη ημέρα ή ανοίξτε την και αλλάξτε την ημερομηνία εκεί. Αν είχε ήδη εγκριθεί, επιστρέφει για νέα έγκριση.")
-    SHOT("calendar_el.png", "Εικόνα 5. Ημερολόγιο σε προβολή εβδομάδας")
+    SHOT("calendar_el.png", "Εικόνα 6. Ημερολόγιο σε προβολή εβδομάδας")
 
     H1("7. Έγκριση αναρτήσεων")
     P("Στην οθόνη «Εγκρίσεις» ο υπεύθυνος έγκρισης βλέπει όσες αναρτήσεις περιμένουν, με το κείμενο, τα συνημμένα, την κατάσταση της συγκατάθεσης και το τι άλλαξε από την προηγούμενη έκδοση.")
@@ -281,7 +290,7 @@ def greek():
            "Αν χρειάζεται διόρθωση, πατήστε «Ζητήστε αλλαγές» και γράψτε τι πρέπει να αλλάξει. Ο συντάκτης ειδοποιείται με email και βλέπει το σχόλιο στο ιστορικό της ανάρτησης.",
            "Αν η ανάρτηση δεν πρέπει να βγει, πατήστε «Απόρριψη» και γράψτε τον λόγο."])
     P("Κανείς δεν εγκρίνει δική του ανάρτηση. Αν μια ανάρτηση βγαίνει σε λιγότερο από 24 ώρες και δεν έχει εγκριθεί, οι υπεύθυνοι έγκρισης και ο συντάκτης λαμβάνουν υπενθύμιση με email.")
-    SHOT("approvals_el.png", "Εικόνα 6. Αναρτήσεις που περιμένουν έγκριση")
+    SHOT("approvals_el.png", "Εικόνα 7. Αναρτήσεις που περιμένουν έγκριση")
     H2("Δεύτερη έγκριση για ευαίσθητα θέματα")
     P("Η ανάρτηση που έχει σημειωθεί ως ευαίσθητη χρειάζεται δύο εγκρίσεις, από δύο διαφορετικούς υπεύθυνους έγκρισης.")
     H2("Μετά την έγκριση")
@@ -295,7 +304,7 @@ def greek():
            "Για κάθε δίκτυο με πληρωμένη προώθηση γράψτε τον προϋπολογισμό. Η δαπάνη και τα κλικ από διαφήμιση γράφονται με το χέρι ή έρχονται από αρχείο του διαφημιστικού λογαριασμού, όπως περιγράφεται πιο κάτω.",
            "Πατήστε «Αποθήκευση». Από την οθόνη της εκστρατείας, το «+ Νέα ανάρτηση» ανοίγει πρόχειρο με τους λογαριασμούς της."])
     P("Η οθόνη της εκστρατείας υπολογίζει το υπόλοιπο του προϋπολογισμού και το κόστος ανά κλικ, και δείχνει αν η εκστρατεία προχωρά πιο γρήγορα ή πιο αργά από το χρονοδιάγραμμα. Η αναφορά της κατεβαίνει σε Excel, PDF, PowerPoint και HTML.")
-    SHOT("campaign_el.png", "Εικόνα 7. Οθόνη εκστρατείας με αποτελέσματα ανά δίκτυο")
+    SHOT("campaign_el.png", "Εικόνα 8. Οθόνη εκστρατείας με αποτελέσματα ανά δίκτυο")
     H2("Δαπάνη από τους διαφημιστικούς λογαριασμούς")
     P("Η δαπάνη και τα κλικ από διαφήμιση μπορούν να έρχονται από την αναφορά της διαφημιστικής πλατφόρμας, αντί να γράφονται με το χέρι. Το eSocial διαβάζει αναφορές από Meta Ads Manager, LinkedIn Campaign Manager, Google Ads, TikTok Ads Manager και X Ads.")
     STEPS(["Στη διαφημιστική πλατφόρμα κατεβάστε την αναφορά ανά καμπάνια σε CSV ή Excel, με ποσά σε ευρώ. Χρειάζονται τουλάχιστον το όνομα της καμπάνιας και το ποσό που δαπανήθηκε.",
@@ -305,7 +314,7 @@ def greek():
     P("Η αντιστοίχιση γίνεται μία φορά και το eSocial τη θυμάται στα επόμενα αρχεία. Για τις ίδιες ημέρες τα νέα ποσά αντικαθιστούν τα παλιά, άρα το ίδιο αρχείο δεν μετρά δύο φορές. Αρχείο χωρίς ημερομηνίες αντικαθιστά όλα όσα υπάρχουν για την καμπάνια. Μια καμπάνια που μένει χωρίς αντιστοίχιση αποθηκεύεται, αλλά δεν μετρά σε καμία εκστρατεία μέχρι να την αντιστοιχίσετε.")
     P("Μόλις μια εκστρατεία πάρει δαπάνη από αρχείο, το ποσό αντικαθιστά ό,τι είχε γραφτεί με το χέρι για το ίδιο δίκτυο, και τα πεδία «Δαπάνη» και «Κλικ από διαφήμιση» κλειδώνουν. Ο προϋπολογισμός γράφεται πάντα με το χέρι. Στον πίνακα «Ανά δίκτυο» η δαπάνη αυτή έχει αστερίσκο. Κάθε εισαγωγή, αντιστοίχιση και αφαίρεση γράφεται στο ημερολόγιο ελέγχου.")
     P("Η δαπάνη της Meta γράφεται στο Facebook. Αν η αναφορά έχει ανάλυση ανά πλατφόρμα, μοιράζεται σε Facebook και Instagram. Η δαπάνη του Google Ads γράφεται στο YouTube. Το eSocial μπορεί επίσης να διαβάζει τη δαπάνη απευθείας από τη Meta μία φορά την ημέρα. Η ρύθμιση αυτή μένει κλειστή μέχρι το κλειδί της Meta να πάρει το δικαίωμα ανάγνωσης διαφημίσεων και να ελεγχθεί η πρώτη ανάγνωση.")
-    SHOT("adspend_el.png", "Εικόνα 8. Αρχείο δαπάνης: τι διαβάστηκε και αντιστοίχιση με εκστρατείες")
+    SHOT("adspend_el.png", "Εικόνα 9. Αρχείο δαπάνης: τι διαβάστηκε και αντιστοίχιση με εκστρατείες")
 
     H1("9. Στατιστικά και αναφορές")
     P("Τα στατιστικά έρχονται από τα αρχεία που εξάγει κάθε δίκτυο (CSV, Excel ή zip). Τα ανεβάζετε όπως είναι, χωρίς αλλαγές. Η οθόνη δείχνει απήχηση, αλληλεπιδράσεις και κλικ σε συνδέσμους για την περίοδο που επιλέγετε και τα συγκρίνει με άλλη περίοδο.")
@@ -326,11 +335,11 @@ def greek():
            "Πατήστε «Έλεγχος αρχείου». Βλέπετε πόσες γραμμές διαβάστηκαν, την περίοδο, τα σύνολα και ποιες στήλες χρησιμοποιήθηκαν. Συγκρίνετε τα σύνολα με το αρχείο.",
            "Πατήστε «Αποθήκευση στοιχείων»."])
     P("Αν το eSocial δεν μπορεί να καταλάβει αν οι ημερομηνίες γράφονται ημέρα/μήνας ή μήνας/ημέρα, σας ζητά να το ορίσετε. Τα αρχεία της Meta γράφουν πρώτα τον μήνα. Αν ανεβάσετε ξανά αρχείο για τον ίδιο λογαριασμό και τις ίδιες ημερομηνίες, τα παλιά στοιχεία αντικαθίστανται και δεν μετριούνται δύο φορές.")
-    SHOT("import_el.png", "Εικόνα 9. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
+    SHOT("import_el.png", "Εικόνα 10. Έλεγχος αρχείου CSV πριν από την αποθήκευση")
     H2("Αναφορές")
     P("Με τα κουμπιά Excel, PDF, PowerPoint και HTML κατεβάζετε την αναφορά της περιόδου, στη γλώσσα που έχετε επιλέξει. Στο Excel όλα τα σύνολα και τα ποσοστά είναι τύποι: με μπλε τα στοιχεία που καταχωρίστηκαν, με μαύρο οι τύποι και με πράσινο οι συνδέσεις με άλλο φύλλο. Η αναφορά περιέχει τη σύγκριση που έχετε επιλέξει στην οθόνη, με τις ίδιες στήλες: περίοδος, περίοδος σύγκρισης, μεταβολή και μεταβολή %. Στο Excel τη βρίσκετε στο φύλλο «Σύγκριση»: τα στοιχεία της περιόδου σύγκρισης είναι γραμμένα με μπλε και οι μεταβολές υπολογίζονται με τύπους. Για μεγάλες περιόδους υπάρχει και το φύλλο «Μήνες». Στο φύλλο «Σύνοψη» τα κελιά ελέγχου πρέπει να δείχνουν 0.")
     NOTE("Η απήχηση είναι το άθροισμα της απήχησης κάθε ανάρτησης. Το ίδιο άτομο μπορεί να μετρηθεί σε περισσότερες από μία αναρτήσεις.")
-    SHOT("stats_el.png", "Εικόνα 10. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
+    SHOT("stats_el.png", "Εικόνα 11. Στατιστικά με τη σύγκριση περιόδων και τα κουμπιά για την αναφορά")
     H2("Αποστολή αναφορών με email")
     P("Στο κάτω μέρος της οθόνης ορίζετε αναφορές που φεύγουν μόνες τους: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα. Επιλέγετε μορφές αρχείων, παραλήπτες και σύγκριση: με την προηγούμενη περίοδο, με την ίδια περίοδο πέρσι ή χωρίς σύγκριση. Η επιλογή «Στην ομάδα Μάρκετινγκ» στέλνει σε όλους τους ενεργούς συντάκτες, υπεύθυνους έγκρισης και διαχειριστές. Άλλες διευθύνσεις τις γράφετε μία σε κάθε γραμμή. Με το «Αποστολή τώρα» δοκιμάζετε ότι οι παραλήπτες λαμβάνουν την αναφορά.")
     H2("Σύνδεσμος κοινοποίησης")
@@ -346,30 +355,43 @@ def greek():
     P("Στην ιατρική ερώτηση εμφανίζεται υπενθύμιση ότι δεν δίνουμε ιατρικές οδηγίες δημόσια, μαζί με έτοιμη απάντηση που αντιγράφετε. Στο παράπονο υπάρχει επίσης έτοιμη απάντηση. Με το «Πρόταση από τον βοηθό» παίρνετε ένα πρόχειρο απάντησης, το διαβάζετε, το διορθώνετε και το γράφετε εσείς στο δίκτυο. Στον βοηθό πηγαίνει μόνο το κείμενο του σχολίου, χωρίς το όνομα όποιου το έγραψε.")
     P("Παράπονο για συγκεκριμένο περιστατικό το παραπέμπετε στο Γραφείο Δικαιωμάτων Ασθενών με το «Παραπομπή» και μια σύντομη σημείωση. Το Γραφείο λαμβάνει email με τη σημείωσή σας και τον σύνδεσμο προς το σχόλιο. Το κείμενο του σχολίου και το όνομα δεν μπαίνουν στο email. Αν ο διαχειριστής δεν έχει ορίσει τη διεύθυνση του Γραφείου στις Ρυθμίσεις, η παραπομπή μόνο καταγράφεται.")
     P("Οι «Εσωτερικές σημειώσεις» είναι για την ομάδα και δεν φαίνονται στο δίκτυο. Με το «Καταχώριση σχολίου» γράφετε με το χέρι ένα σχόλιο από δίκτυο που δεν έχει συνδεθεί ακόμη, με τον σύνδεσμό του. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά από 12 μήνες, εκτός αν ο διαχειριστής ορίσει άλλο διάστημα.")
-    SHOT("inbox_el.png", "Εικόνα 11. Εισερχόμενα με κατηγορία, ανάθεση και έτοιμη απάντηση")
+    SHOT("inbox_el.png", "Εικόνα 12. Εισερχόμενα με κατηγορία, ανάθεση και έτοιμη απάντηση")
     NOTE("Τα Εισερχόμενα τα βλέπουν ο υπεύθυνος έγκρισης, ο συντάκτης και ο χειριστής εισερχομένων. Ο διαχειριστής και ο χρήστης μόνο για ανάγνωση δεν τα βλέπουν.")
 
     H1("11. Παρακολούθηση αναφορών")
     P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
-    SHOT("listen_el.png", "Εικόνα 12. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
+    SHOT("listen_el.png", "Εικόνα 13. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
     H2("Θέματα")
     P("Κάτω από τη γραμμή της συλλογής υπάρχουν κουμπιά με θέματα, π.χ. ΓεΣΥ, ΤΑΕΠ, απεργία. Πατώντας ένα, μένουν στην οθόνη μόνο όσες αναφορές το περιέχουν. Τα θέματα δεν φέρνουν νέες αναφορές· ξεχωρίζουν όσες έχουν ήδη έρθει. Τα ορίζει ο διαχειριστής στις «Ρυθμίσεις συνδέσεων».")
-    H2("Εκπρόσωπος Τύπου")
-    P("Όταν ο διαχειριστής γράψει στις «Ρυθμίσεις συνδέσεων» το όνομα και το email του Εκπροσώπου Τύπου, το eSocial κάνει τρία πράγματα. Παρακολουθεί και το όνομά του, μαζί με τις υπόλοιπες λέξεις, και το ψάχνει στις ειδήσεις Google. Του στέλνει κάθε πρωί ένα email με τις αναφορές και τις ειδήσεις των τελευταίων 24 ωρών, με τις αρνητικές πρώτες. Και τον ειδοποιεί με email μόλις ο βοηθός κρίνει μια αναφορά ή είδηση αρνητική, μία φορά για την καθεμία. Η ημερήσια ενημέρωση και η ειδοποίηση ενεργοποιούνται χωριστά. Με το «Αποστολή ενημέρωσης τώρα» η ενημέρωση φεύγει αμέσως.")
-    P("Η καρτέλα «Δηλώσεις του Οργανισμού» κρατά τι ειπώθηκε στα μέσα: ημερομηνία, μέσο, θέμα, ποιος μίλησε και το κείμενο της θέσης. Μια δήλωση καταγράφεται από την καρτέλα ή από το «Καταγραφή δήλωσης» κάτω από την είδηση που την προκάλεσε. Πριν από νέα δήλωση για το ίδιο θέμα, ψάξτε τι έχει ήδη ειπωθεί. Τις δηλώσεις τις βλέπουν όσοι βλέπουν τα στατιστικά· τις γράφουν οι συντάκτες, οι υπεύθυνοι έγκρισης και όσοι χειρίζονται τα εισερχόμενα.")
-    NOTE("Η ειδοποίηση για αρνητικές αναφορές στηρίζεται στην εκτίμηση του βοηθού, που κάνει και λάθη. Χρειάζεται συνδεδεμένο βοηθό και αποστολή email. Στις δηλώσεις μην γράφετε στοιχεία ασθενών.")
+    P("Η «Καταγραφή δήλωσης» κάτω από μια είδηση γράφει τη θέση του Οργανισμού στο αρχείο δηλώσεων. Το αρχείο και όσα αφορούν τον Εκπρόσωπο Τύπου βρίσκονται στην οθόνη «Εκπρόσωπος Τύπου» (ενότητα 12).")
     H2("Τόνος και τάσεις")
     P("Ο βοηθός εκτιμά τον τόνο κάθε νέου σχολίου, αναφοράς και είδησης απέναντι στον ΟΚΥπΥ: θετικός, ουδέτερος ή αρνητικός. Η εκτίμηση γίνεται μόνη της μέσα σε λίγα λεπτά και σημειώνεται με αστερίσκο. Στον βοηθό πηγαίνει μόνο το κείμενο, ποτέ το όνομα όποιου το έγραψε. Αν διαφωνείτε, αλλάξτε τον τόνο από το πεδίο «Τόνος»· η δική σας επιλογή δεν αλλάζει ξανά από τον βοηθό. Με το φίλτρο «Τόνος» βλέπετε, για παράδειγμα, μόνο τα αρνητικά.")
     P("Το κουμπί «Τάσεις», στα Εισερχόμενα και στην Παρακολούθηση αναφορών, ανοίγει ένα γράφημα με τον αριθμό ανά εβδομάδα και τόνο για 12, 26 ή 52 εβδομάδες. Από κάτω φαίνονται τα σύνολα ανά δίκτυο ή πηγή και ανά κατηγορία. Στα Εισερχόμενα γράφει και πόσα σχόλια απαντήθηκαν, τον διάμεσο χρόνο απάντησης και πόσα απαντήθηκαν μέσα σε 24 ώρες. Ο χρόνος μετριέται από την ώρα του σχολίου έως τη στιγμή που πατήθηκε το «Απαντήθηκε στο δίκτυο».")
-    SHOT("trends_el.png", "Εικόνα 13. Τάσεις: σχόλια ανά εβδομάδα και τόνο")
+    SHOT("trends_el.png", "Εικόνα 14. Τάσεις: σχόλια ανά εβδομάδα και τόνο")
     NOTE("Ο τόνος είναι εκτίμηση και δείχνει τάση, δεν είναι μέτρηση. Η ειρωνεία και τα μικτά σχόλια συχνά εκτιμώνται λάθος. Όσα έχουν απαντηθεί ή κλείσει διαγράφονται μετά τους μήνες διατήρησης, άρα και οι τάσεις δεν πάνε πιο πίσω.")
     NOTE("Η παρακολούθηση δεν βλέπει ιδιωτικά προφίλ, κλειστές ομάδες ή αναρτήσεις που δεν αναφέρουν λογαριασμό του ΟΚΥπΥ. Δεν αντικαθιστά εμπορική υπηρεσία παρακολούθησης.")
 
-    H1("12. Ιδέες")
+    H1("12. Εκπρόσωπος Τύπου")
+    P("Η οθόνη «Εκπρόσωπος Τύπου» μαζεύει ό,τι χρειάζεται όποιος μιλά στα μέσα για τον ΟΚΥπΥ. Έχει τέσσερις καρτέλες. Τη βλέπουν ο Εκπρόσωπος Τύπου, οι συντάκτες, οι υπεύθυνοι έγκρισης, οι χειριστές εισερχομένων και, χωρίς δικαίωμα αλλαγής, οι χρήστες μόνο για ανάγνωση.")
+    SHOT("spokes_el.png", "Εικόνα 15. Η οθόνη του Εκπροσώπου Τύπου: ενημέρωση επτά ημερών")
+    H2("Ενημέρωση")
+    P("Δείχνει πόσες αναφορές και ειδήσεις ήρθαν τις τελευταίες 24 ώρες, 7 ή 30 ημέρες, πόσες ήταν αρνητικές, ουδέτερες και θετικές, και τη διαφορά από την αμέσως προηγούμενη περίοδο. Από κάτω φαίνονται τα θέματα και οι πηγές με τις περισσότερες αναφορές, οι αρνητικές αναφορές μία προς μία και οι δηλώσεις της περιόδου. Το πλαίσιο «Ανοιχτά ερωτήματα δημοσιογράφων» γράφει πόσα είναι εκπρόθεσμα και πόσα λήγουν σε 24 ώρες.")
+    H2("Τι στέλνεται με email")
+    P("Όταν ο διαχειριστής γράψει στις «Ρυθμίσεις συνδέσεων» το όνομα και το email του Εκπροσώπου Τύπου, το eSocial παρακολουθεί και το όνομά του στις ειδήσεις. Του στέλνει κάθε πρωί τις αναφορές των τελευταίων 24 ωρών, με τις αρνητικές πρώτες και με τα ανοιχτά ερωτήματα δημοσιογράφων στο τέλος. Τον ειδοποιεί επίσης μόλις ο βοηθός κρίνει μια αναφορά αρνητική, μία φορά για την καθεμία. Η ημερήσια ενημέρωση και η ειδοποίηση ενεργοποιούνται χωριστά.")
+    P("Η «Εβδομαδιαία σύνοψη για τη Διοίκηση» φεύγει κάθε Δευτέρα, μετά την ώρα της ημερήσιας ενημέρωσης, στις διευθύνσεις που έχει ορίσει ο διαχειριστής. Συγκρίνει την εβδομάδα με την προηγούμενη: αναφορές, τόνος, θέματα, πηγές, δηλώσεις και ερωτήματα δημοσιογράφων. Με το «Προβολή εβδομαδιαίας σύνοψης» τη διαβάζετε πριν φύγει. Τα κουμπιά «Αποστολή … τώρα» στέλνουν αμέσως.")
+    H2("Δηλώσεις")
+    P("Η καρτέλα κρατά τι ειπώθηκε στα μέσα: ημερομηνία, μέσο, θέμα, ποιος μίλησε και το κείμενο της θέσης. Μια δήλωση καταγράφεται από εδώ ή από το «Καταγραφή δήλωσης» κάτω από την είδηση που την προκάλεσε. Πριν από νέα δήλωση για το ίδιο θέμα, ψάξτε τι έχει ήδη ειπωθεί.")
+    H2("Ερωτήσεις και απαντήσεις")
+    P("Για κάθε θέμα, π.χ. λίστες αναμονής ή ΤΑΕΠ, γράφονται οι ερωτήσεις που κάνουν τα μέσα και η απάντηση που έχει συμφωνηθεί. Πριν από συνέντευξη ανοίξτε το φύλλο του θέματος. Το «Αντιγραφή φύλλου» αντιγράφει όλες τις ερωτήσεις και απαντήσεις του θέματος, για να τις επικολλήσετε σε email ή έγγραφο. Κάτω από κάθε απάντηση φαίνεται πότε άλλαξε τελευταία φορά και από ποιον.")
+    H2("Ερωτήματα δημοσιογράφων")
+    P("Κάθε ερώτημα καταγράφεται με θέμα, μέσο, δημοσιογράφο, τι ρωτά και προθεσμία απάντησης. Τα ανοιχτά ταξινομούνται με την προθεσμία, και όσα την έχουν περάσει σημειώνονται «Εκπρόθεσμο». Όταν απαντηθεί, πατήστε «Απαντήθηκε» και γράψτε τι απαντήθηκε. Όσα δεν θα απαντηθούν κλείνουν ως «Χωρίς απάντηση». Την καρτέλα τη βλέπουν μόνο όσοι μπορούν να γράψουν σε αυτήν, όχι οι χρήστες μόνο για ανάγνωση.")
+    NOTE("Η ειδοποίηση για αρνητικές αναφορές και ο τόνος στηρίζονται στην εκτίμηση του βοηθού, που κάνει και λάθη. Μην γράφετε στοιχεία ασθενών σε δηλώσεις, απαντήσεις ή ερωτήματα. Το όνομα και τα στοιχεία επικοινωνίας του δημοσιογράφου σβήνονται μόνα τους όταν περάσουν οι μήνες διατήρησης από το κλείσιμο του ερωτήματος· το ερώτημα και η απάντηση μένουν.")
+
+    H1("13. Ιδέες")
     P("Στις «Ιδέες» η ομάδα κρατά ιδέες και συνδέσμους σε παραδείγματα άλλων οργανισμών και ψηφίζει όσες αξίζουν. Το «Μετατροπή σε πρόχειρο» ανοίγει πρόχειρη ανάρτηση με το κείμενο της ιδέας.")
 
-    H1("13. Διαχείριση")
+    H1("14. Διαχείριση")
     P("Η οθόνη «Διαχείριση» έχει καρτέλες. Κάθε χρήστης βλέπει όσες του επιτρέπει ο ρόλος του.")
     T(["Καρτέλα", "Τι κάνετε εκεί"], [
         ["Χρήστες", "Προσθέτετε ένα άτομο με όνομα χρήστη και προσωρινό κωδικό, και του δίνετε ρόλους. Τον προσωρινό κωδικό τον δίνετε στο άτομο προφορικά ή με ξεχωριστό μήνυμα· το eSocial δεν τον στέλνει και δεν τον εμφανίζει ξανά. Από την «Αλλαγή» ορίζετε νέο προσωρινό κωδικό, όταν κάποιος ξεχάσει τον δικό του ή κλειδωθεί. Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
@@ -381,11 +403,11 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 14. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 15. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 16. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 17. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
-    H1("14. Τι δεν έχει κατασκευαστεί ακόμη")
+    H1("15. Τι δεν έχει κατασκευαστεί ακόμη")
     T(["Λειτουργία", "Πότε"], [
         ["Καταχώριση των δημοσιευμένων αναρτήσεων στο eArchive", "Έτοιμη· ενεργοποιείται όταν γίνουν οι ρυθμίσεις"],
         ["Αρχεία από OneDrive και SharePoint", "Έτοιμα, αλλά λειτουργούν μόνο με σύνδεση μέσω Entra ID. Δεν χρησιμοποιούνται προς το παρόν"],
@@ -394,7 +416,7 @@ def greek():
         ["Αυτόματη συλλογή σχολίων και αναφορών από Facebook και Instagram", "Έτοιμη, αλλά δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό. Ενεργοποιείται όταν οριστεί το κλειδί της Meta και περάσει η δοκιμή σύνδεσης"],
         ["Σχόλια και αναφορές από LinkedIn, TikTok, X και YouTube", "Προς το παρόν καταχωρίζονται με το χέρι"]], [12.0, 4.5])
 
-    H1("15. Όταν κάτι δεν λειτουργεί")
+    H1("16. Όταν κάτι δεν λειτουργεί")
     T(["Τι βλέπετε", "Τι κάνετε"], [
         ["Το κουμπί «Υποβολή για έγκριση» δεν πατιέται", "Διαβάστε το κίτρινο πλαίσιο δίπλα στο κουμπί και λύστε κάθε εμπόδιο που αναφέρει."],
         ["«Συμπληρώστε τα σημεία του κειμένου που είναι ακόμη σε αγκύλες»", "Το κείμενο προέρχεται από πρότυπο. Αντικαταστήστε κάθε [αγκύλη] με το πραγματικό στοιχείο."],
@@ -418,7 +440,7 @@ def english():
     CUR["code"] = "en-GB"
     cover("Part B: English", "eSocial user manual",
           f"For the Communications and Marketing team, hospital contributors and management. Version {VERSION}, {DATE}. It describes the application as built.")
-    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 13. Whoever handles comments needs sections 10 and 11. What has not been built yet is listed in section 14.")
+    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 14. Whoever handles comments needs sections 10 and 11, and the spokesperson section 12. What has not been built yet is listed in section 15.")
     NOTE("The names in the figures are roles (“Συντάκτης 1”, “Υπεύθυνος έγκρισης”) and the figures are samples. They are not real people or real results. The hospital pages in the figures are samples too: SHSO has seven accounts today, all at head office (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Who does what")
@@ -429,7 +451,8 @@ def english():
         ["Hospital contributor", "Uploads material for their own hospital. Writes posts only for that hospital's accounts, and there are none today. The role is not in use for now."],
         ["Administrator", "Sets up users, network accounts, post templates and health days. Sees the audit log. Does not approve posts unless also an approver."],
         ["Inbox agent", "Handles public comments and mentions: assigns, sets the category, refers to the Patient Rights Office and marks what was answered. Also sees the calendar, campaigns and statistics."],
-        ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."]], [4.0, 12.5])
+        ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."],
+        ["Spokesperson", "Sees what a read-only user sees and has a screen of their own: a briefing on what is being said, statements, questions and answers by subject, and journalists' enquiries. Does not write or approve posts."]], [4.0, 12.5])
 
     H1("2. Signing in, language and phone")
     P("You sign in with the user name and temporary password the administrator gives you, from a computer on the SHSO network or over VPN. At first sign-in eSocial asks you to set your own password, 8 characters or more. You can change it any time with “Change password”, bottom left. After five wrong attempts the account locks for 15 minutes. If you forget your password, the administrator gives you a new temporary one. Once eSocial is connected to the Organisation's Active Directory, you will sign in with your Windows password. If a screen you expect is missing, your role does not include it: ask the administrator for a change.")
@@ -465,7 +488,7 @@ def english():
     H2("Post templates")
     P("“Start from a template” offers ready texts for recurring posts: vacancies, a service notice, a change in outpatient clinic hours, an event, blood donation and others. You fill in whatever is in square brackets, for example [date]. A post cannot be submitted while brackets remain in the text.")
     P("Editors and approvers keep the templates. Under “Start from a template”, “Templates: new or edit” opens the list. There you add a template, change its text, take it out of use or delete it. “Save this text as a template” keeps what you have written in the post as a new template: give it a name and put whatever changes each time in square brackets.")
-    P("Two templates cover the posts that go out most often: “Doctor profile” and “Equipment update: Building tomorrow's care today”. A template gives the text of the post. The card with the photo and the logos is still made by the designer, and you upload it as an image.")
+    P("Two templates cover the posts that go out most often: “Doctor profile” and “Equipment update: Building tomorrow's care today”. A template gives the text of the post. You make the card with the photo and the logos with “Make a card” (section 5), or upload the designer's card as an image.")
     H2("The writing assistant")
     P("The assistant writes a draft from a short description, translates into English, shortens the text, suggests hashtags and checks the text for medical claims and personal data. It only suggests. Nothing goes into the post unless you click “Use this”, and you read whatever it writes before you submit.")
     P("The buttons “Translate to English”, “Shorten”, “Hashtags” and “Check text” work on whatever you have written in the “Greek text” field. If the field is empty, the assistant asks you to write the text first.")
@@ -488,6 +511,14 @@ def english():
     H2("Photos of SHSO staff")
     P("For photos of doctors and other staff, such as doctor profiles, tick “Identifiable people appear” and then “They are SHSO staff”. eSocial asks for no form, because staff consent is held by Marketing, and the post can be submitted as usual. In the library the file reads “SHSO staff; consent is held by Marketing”. The tick can also be set on a file already in the library, through “Edit”.")
     NOTE("The tick is written to the audit log under the name of whoever set it. If a patient or a visitor is also in the picture, their own form is needed: leave the tick off.")
+    H2("A card with a photo and logos")
+    P("“Make a card”, in the library and in the editor, draws the square 1080 × 1080 image for the two kinds of post that go out most often. In “Doctor profile” the photo fills the card and the name, specialty, hospital and website go underneath. “New equipment” takes a headline, the photo of the machine and a caption in Greek and English. The SHSO logo is added by itself.")
+    STEPS(["Upload the photo to the library first. For a doctor, tick “People appear” and “They are SHSO staff”, or upload the consent form.",
+           "Click “Make a card”, choose the type and the photo and fill in the details. The preview changes as you type.",
+           "If needed, tick partner logos, for example GeSY or the European Union. The list shows the ones uploaded as “SHSO brand kit”.",
+           "Click “Save to library”. From the editor, the card is also added to the post."])
+    SHOT("card_en.png", "Figure 5. Making a doctor profile card, with the preview")
+    NOTE("The card carries the same consent as its photo. If the photo is deleted, so is the card. A saved card cannot be edited: make a new one and delete the old. The design is close to the designer's cards, not identical. For anything different, upload a finished image.")
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
     P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
@@ -497,7 +528,7 @@ def english():
     H1("6. Calendar")
     P("The calendar has three views: Month, Week and List. Each post is coloured by status, and health awareness days are in green. Filter by network, account, hospital, campaign and status, or show only your own posts.")
     P("To change a date, drag the post to another day, or open it and change the date there. If it had been approved, it goes back for a new approval.")
-    SHOT("calendar_en.png", "Figure 5. The calendar in week view")
+    SHOT("calendar_en.png", "Figure 6. The calendar in week view")
 
     H1("7. Approving posts")
     P("On the “Approvals” screen the approver sees every post that is waiting, with its text, attachments, the state of each consent and what changed since the last version.")
@@ -505,7 +536,7 @@ def english():
            "If it needs fixing, click “Request changes” and say what has to change. The editor is notified by e-mail and sees the comment in the post's history.",
            "If the post should not go out, click “Reject” and give the reason."])
     P("Nobody approves their own post. If a post is due within 24 hours and has not been approved, the approvers and the editor get a reminder by e-mail.")
-    SHOT("approvals_en.png", "Figure 6. Posts waiting for approval")
+    SHOT("approvals_en.png", "Figure 7. Posts waiting for approval")
     H2("Second approval for sensitive topics")
     P("A post marked as sensitive needs two approvals, from two different approvers.")
     H2("After approval")
@@ -519,7 +550,7 @@ def english():
            "For each network with paid promotion, enter the budget. Spend and paid clicks are typed by hand or come from an ad account file, as described below.",
            "Click “Save”. From the campaign's screen, “+ New post” opens a draft with its accounts."])
     P("The campaign screen works out the remaining budget and the cost per click, and shows whether the campaign is ahead of or behind schedule. Its report downloads as Excel, PDF, PowerPoint and HTML.")
-    SHOT("campaign_en.png", "Figure 7. A campaign with results by network")
+    SHOT("campaign_en.png", "Figure 8. A campaign with results by network")
     H2("Spend from the ad accounts")
     P("Spend and paid clicks can come from the ad platform's report instead of being typed by hand. eSocial reads reports from Meta Ads Manager, LinkedIn Campaign Manager, Google Ads, TikTok Ads Manager and X Ads.")
     STEPS(["On the ad platform, download the report per campaign as CSV or Excel, with amounts in euro. It needs at least the campaign name and the amount spent.",
@@ -529,7 +560,7 @@ def english():
     P("You pair once and eSocial remembers it for later files. For the same days the new amounts replace the old ones, so the same file never counts twice. A file without dates replaces everything held for the ad campaign. An ad campaign left unpaired is stored but counts towards no campaign until you pair it.")
     P("Once a campaign takes spend from a file, that amount replaces whatever was typed by hand for the same network, and the “Spent” and “Paid clicks” fields are locked. The budget is always typed by hand. In the “By network” table this spend carries an asterisk. Every import, pairing and removal is written to the audit log.")
     P("Meta spend is recorded under Facebook. If the report is broken down by platform, it is split between Facebook and Instagram. Google Ads spend is recorded under YouTube. eSocial can also read spend straight from Meta once a day. That setting stays off until the Meta key carries the permission to read ads and a first read has been checked.")
-    SHOT("adspend_en.png", "Figure 8. Spend file: what was read, and pairing with campaigns")
+    SHOT("adspend_en.png", "Figure 9. Spend file: what was read, and pairing with campaigns")
 
     H1("9. Statistics and reports")
     P("Statistics come from the files each network exports (CSV, Excel or zip). You upload them as they are, unchanged. The screen shows reach, engagements and link clicks for the period you choose and compares them with another period.")
@@ -550,11 +581,11 @@ def english():
            "Click “Check the file”. You see how many rows were read, the period, the totals and which columns were used. Compare the totals with the file.",
            "Click “Save the figures”."])
     P("If eSocial cannot tell whether dates are written day/month or month/day, it asks you to say. Meta files put the month first. If you load a file again for the same account and dates, the earlier figures are replaced and nothing is counted twice.")
-    SHOT("import_en.png", "Figure 9. Checking a CSV file before saving")
+    SHOT("import_en.png", "Figure 10. Checking a CSV file before saving")
     H2("Reports")
     P("The Excel, PDF, PowerPoint and HTML buttons download the report for the period, in the language you are using. In Excel every total and ratio is a formula: typed figures are blue, formulas black and links to another sheet green. The report carries the comparison you chose on screen, with the same columns: period, comparison period, variance and variance %. In Excel it is on the “Comparison” sheet: the comparison period’s figures are typed in blue and the variances are formulas. Long periods also get a “Months” sheet. On the “Summary” sheet the check cells must read 0.")
     NOTE("Reach is the sum of each post's reach. The same person can be counted in more than one post.")
-    SHOT("stats_en.png", "Figure 10. Statistics with the period comparison and the report buttons")
+    SHOT("stats_en.png", "Figure 11. Statistics with the period comparison and the report buttons")
     H2("Reports by e-mail")
     P("At the bottom of the screen you set up reports that go out by themselves: the weekly one every Monday for the week before, the monthly one on the 1st for the month before. You choose the file formats, the recipients and the comparison: with the previous period, with the same period last year, or none. “To the Marketing team” sends to every active editor, approver and administrator. Other addresses go one per line. “Send now” lets you check that the recipients receive the report.")
     H2("Share link")
@@ -570,30 +601,43 @@ def english():
     P("For a clinical question a reminder says that we do not give medical advice in public, with a ready reply to copy. A complaint has a ready reply too. “Suggestion from the assistant” gives you a draft reply; you read it, correct it and post it on the network yourself. Only the text of the comment goes to the assistant, without the name of whoever wrote it.")
     P("A complaint about a specific case is referred to the Patient Rights Office with “Refer” and a short note. The Office gets an e-mail with your note and the link to the comment. The text of the comment and the name are left out of the e-mail. If the administrator has not set the Office's address in Settings, the referral is only recorded.")
     P("“Internal notes” are for the team and are not shown on the network. “Record a comment” lets you enter by hand a comment from a network that is not connected yet, with its link. Answered and closed items are deleted after 12 months, unless the administrator sets a different period.")
-    SHOT("inbox_en.png", "Figure 11. The Inbox with category, assignment and a ready reply")
+    SHOT("inbox_en.png", "Figure 12. The Inbox with category, assignment and a ready reply")
     NOTE("The Inbox is open to approvers, editors and inbox agents. Administrators and read-only users do not see it.")
 
     H1("11. Listening")
     P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
-    SHOT("listen_en.png", "Figure 12. Listening with news items and mentions on networks")
+    SHOT("listen_en.png", "Figure 13. Listening with news items and mentions on networks")
     H2("Subjects")
     P("Under the collection line there are buttons with subjects, for example GeSY, A&E, strike. Click one and only the items that contain it stay on screen. Subjects bring in nothing new; they sort what has already come in. The administrator sets them in “Connection settings”.")
-    H2("The spokesperson")
-    P("Once the administrator enters the spokesperson's name and e-mail in “Connection settings”, eSocial does three things. It watches for the name along with the other keywords and searches Google News for it. It sends the spokesperson one e-mail each morning with the mentions and news of the last 24 hours, negative ones first. And it alerts them by e-mail as soon as the assistant rates a mention or a news item negative, once per item. The daily brief and the alert are switched on separately. “Send the brief now” sends it straight away.")
-    P("The “Our statements” tab keeps what was said to the media: date, channel, subject, who spoke and the text of the position. A statement is recorded from the tab, or with “Record a statement” under the news item that prompted it. Before a new statement on the same subject, search what has already been said. Everyone who sees the statistics can read the statements; editors, approvers and the people who handle the inbox write them.")
-    NOTE("The negative alert rests on the assistant's estimate, which gets some wrong. It needs the assistant connected and e-mail working. Do not write patient details in a statement.")
+    P("“Record a statement” under a news item writes the organisation's position to the statements log. The log and everything else for the spokesperson are on the “Spokesperson” screen (section 12).")
     H2("Tone and trends")
     P("The assistant rates the tone of each new comment, mention and news item towards SHSO: positive, neutral or negative. It happens by itself within a few minutes and is marked with an asterisk. Only the text goes to the assistant, never the name of whoever wrote it. If you disagree, change it in the “Tone” field; the assistant does not change your choice again. The “Tone” filter shows, for example, only the negative ones.")
     P("The “Trends” button, on the Inbox and on Listening, opens a chart of the number per week by tone for 12, 26 or 52 weeks. Below it are the totals by network or source and by category. On the Inbox it also says how many comments were answered, the median time to answer and how many were answered within 24 hours. The time runs from the comment's time to the moment “Answered on the network” was clicked.")
-    SHOT("trends_en.png", "Figure 13. Trends: comments per week by tone")
+    SHOT("trends_en.png", "Figure 14. Trends: comments per week by tone")
     NOTE("The tone is an estimate and shows a trend; it is not a measurement. Irony and mixed comments are often rated wrongly. Answered and closed items are deleted after the retention period, so the trends go back no further than that.")
     NOTE("Listening does not see private profiles, closed groups or posts that do not mention an SHSO account. It does not replace a commercial listening service.")
 
-    H1("12. Ideas")
+    H1("12. Spokesperson")
+    P("The “Spokesperson” screen holds what the person who speaks to the media for SHSO needs. It has four tabs. The spokesperson, editors, approvers and inbox agents use it; read-only users see it without being able to change anything.")
+    SHOT("spokes_en.png", "Figure 15. The spokesperson's screen: seven-day briefing")
+    H2("Briefing")
+    P("Shows how many mentions and news items came in over the last 24 hours, 7 or 30 days, how many were negative, neutral and positive, and the change from the period just before. Below are the subjects and sources mentioned most, the negative items one by one, and the statements made in the period. The “Open journalist enquiries” box says how many are overdue and how many fall due within 24 hours.")
+    H2("What is sent by e-mail")
+    P("Once the administrator enters the spokesperson's name and e-mail in “Connection settings”, eSocial also watches the news for the name. Each morning it sends the spokesperson the mentions of the last 24 hours, negative ones first, with the open journalist enquiries at the end. It also alerts them as soon as the assistant rates an item negative, once per item. The daily brief and the alert are switched on separately.")
+    P("The “Weekly summary for management” goes out every Monday, after the daily brief's hour, to the addresses the administrator has set. It compares the week with the one before: mentions, tone, subjects, sources, statements and journalist enquiries. “Show the weekly summary” lets you read it before it goes. The “Send … now” buttons send straight away.")
+    H2("Statements")
+    P("The tab keeps what was said to the media: date, channel, subject, who spoke and the text of the position. A statement is recorded here, or with “Record a statement” under the news item that prompted it. Before a new statement on the same subject, search what has already been said.")
+    H2("Questions and answers")
+    P("For each subject, for example waiting lists or A&E, the sheet holds the questions the media ask and the agreed answer. Open the subject's sheet before an interview. “Copy sheet” copies all the subject's questions and answers, to paste into an e-mail or a document. Under each answer you can see when it last changed and who changed it.")
+    H2("Journalists' enquiries")
+    P("Each enquiry is logged with subject, outlet, journalist, what they ask and the deadline for the answer. Open ones are sorted by deadline and those past it are marked “Overdue”. When it has been answered, click “Answered” and write what was said. Those that will not be answered are closed as “Declined”. Only people who can write to the tab see it; read-only users do not.")
+    NOTE("The alert on negative mentions and the tone rest on the assistant's estimate, which is sometimes wrong. Do not write patient details in statements, answers or enquiries. The journalist's name and contact details are erased by themselves once the retention months have passed since the enquiry was closed; the question and the answer stay.")
+
+    H1("13. Ideas")
     P("In “Ideas” the team keeps ideas and links to examples from other organisations and votes for the ones worth doing. “Turn into a draft” opens a draft post with the idea's text.")
 
-    H1("13. Administration")
+    H1("14. Administration")
     P("The “Administration” screen has tabs. Each user sees the ones their role allows.")
     T(["Tab", "What you do there"], [
         ["Users", "Add a person with a user name and a temporary password, and give them roles. Pass the temporary password on in person or in a separate message; eSocial does not send it and does not show it again. Under “Edit” you set a new temporary password when someone forgets theirs or gets locked out. See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
@@ -605,11 +649,11 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 14. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 15. Post templates")
+    SHOT("users_en.png", "Figure 16. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 17. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
-    H1("14. What has not been built yet")
+    H1("15. What has not been built yet")
     T(["Feature", "When"], [
         ["Filing published posts in eArchive", "Ready; switched on once the settings are made"],
         ["Files from OneDrive and SharePoint", "Ready, but they work only with Entra ID sign-in. Not in use for now"],
@@ -618,7 +662,7 @@ def english():
         ["Automatic collection of comments and mentions from Facebook and Instagram", "Ready, but not tested on a real account. Switched on once the Meta key is set and the link test passes"],
         ["Comments and mentions from LinkedIn, TikTok, X and YouTube", "Recorded by hand for now"]], [12.0, 4.5])
 
-    H1("15. When something doesn't work")
+    H1("16. When something doesn't work")
     T(["What you see", "What to do"], [
         ["“Submit for approval” can't be clicked", "Read the yellow box next to the button and clear each blocker it lists."],
         ["“Fill in the parts of the text still in square brackets”", "The text came from a template. Replace every [bracket] with the real detail."],

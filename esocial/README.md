@@ -166,6 +166,27 @@ is written on the network and eSocial only tracks it; listening is in-house and 
   Read with `stats.view`; write with a full `inbox.reply` grant.
 - Not tested against real services: Google News from the server (needs proxy access to news.google.com), Graph mail.
 
+### Cards, Spokesperson role and desk (v1.14, 18/12/2026)
+
+The owner asked for all of this on 18/12/2026 and did not answer the questions on layout, sizes and rights, so the
+choices below are the builder's and are open to change.
+
+- **Card maker.** `app/cards.py` draws with Pillow, 1080 × 1080 only, two kinds: `doctor` and `equipment`. Fonts are
+  bundled in `app/fonts/` (Liberation Sans, SIL OFL). `POST /api/cards/preview` returns a JPEG, `POST /api/cards` saves
+  a PNG asset (`source="card"`, `made_from` = the photo). The card inherits the photo's people/staff/consent fields and
+  is deleted with the photo. A doctor card refuses a photo not marked as showing people. Partner logos must be
+  brand-kit images. Needs `lib.upload`. The design is close to the specimens Marketing sent, not a copy of them.
+- **Role `spokes`** (7th column in `rules.PERMS`): read-only on posts, library, campaigns and statistics, plus
+  `spokes.view` and `spokes.edit`. Statements moved from `stats.view`/`inbox.reply` to these two rights.
+- **Desk** (`app/routers/spokes.py`, `app/spokes.py`, screen `Spokes.tsx`): briefing (`GET /api/spokes/summary`),
+  Q&A sheet (`qa_items`, `/api/qa`), journalist enquiries with deadlines (`enquiries`, `/api/enquiries`, `spokes.edit`
+  only), weekly summary (`WEEKLY_SUMMARY`, `WEEKLY_SUMMARY_TO`; Mondays after `brief_hour`; marker `_weekly_day`).
+  Migration 0016.
+- **Retention.** `spokes.purge` blanks the journalist's name and contact on closed enquiries after
+  `inbox_keep_months`. The question and the answer stay.
+- Not tested against real services: Graph mail for the weekly summary. The assigned role must be given to the real
+  person in Administration → Users after install.
+
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
 1. **Approved, then "Mark as published".** v1 has no network connections, so an approved post stays
@@ -282,8 +303,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.13.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.13.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.13.xlsx` | 120 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.13.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.14.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.14.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.14.xlsx` | 133 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.14.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
