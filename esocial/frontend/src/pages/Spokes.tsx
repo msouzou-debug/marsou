@@ -90,15 +90,21 @@ function Qa() {
     {d.templates > 0 && <div className="box warn">{L(`${d.templates} ερωτήσεις είναι πρότυπα του eSocial και όχι θέσεις του Οργανισμού. Δεν χρησιμοποιούνται στις πρόχειρες απαντήσεις. Πατήστε «Αλλαγή», γράψτε την απάντηση που έχει συμφωνηθεί στη θέση κάθε [να συμπληρωθεί: …] και αποθηκεύστε· τότε η ένδειξη φεύγει. Όσες δεν σας χρειάζονται, διαγράψτε τις.`, `${d.templates} questions are eSocial starter texts, not the Organisation's positions. They are not used in draft replies. Click “Edit”, write the agreed answer in place of each [να συμπληρωθεί: …] and save; the mark then goes. Delete those you do not need.`)}</div>}
     {d.can_edit && <MailDrop onFile={qaFile} />}
     {d.items.length === 0 && <div className="card"><Empty>{q ? L("Τίποτα με αυτή την αναζήτηση.", "Nothing matches this search.") : L("Δεν έχουν γραφτεί ακόμη ερωτήσεις και απαντήσεις.", "No questions and answers have been written yet.")}</Empty></div>}
-    {topics.map(t => <section key={t} className="card stack">
-      <div className="row"><b>{t}</b><span className="sp" />
-        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(sheet(t)).then(() => toast(L("Το φύλλο αντιγράφηκε.", "The sheet was copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))}>{L("Αντιγραφή φύλλου", "Copy the sheet")}</button>
-        {d.can_edit && <button className="btn sm" onClick={() => setEdit({ topic: t, question: "", answer: "" })}>+ {L("Ερώτηση στο θέμα", "Question on this subject")}</button>}</div>
-      {d.items.filter((x: any) => x.topic === t).map((x: any) => <div key={x.id} className="prev">
-        <div><b>{L("Ε", "Q")}: {x.question}</b>{x.template && <span className="pill review" style={{ marginLeft: 8 }}>{L("Πρότυπο, θέλει έλεγχο", "Starter text, to be checked")}</span>}</div><div lang="el" style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{L("Α", "A")}: {x.answer}</div>
-        <div className="row"><span className="small muted">{L("Τελευταία αλλαγή", "Last changed")} {fmtDT(x.updated_at)}, {x.updated_by}</span><span className="sp" />
-          {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div></div>)}
-    </section>)}
+    {topics.map(t => { const rows = d.items.filter((x: any) => x.topic === t); const tp = rows.filter((x: any) => x.template).length;
+      return <details key={t} className="card fold" open={!!q || undefined}>
+        <summary><b>{t}</b><span className="small muted">{rows.length === 1 ? L("1 ερώτηση", "1 question") : L(`${rows.length} ερωτήσεις`, `${rows.length} questions`)}{tp > 0 && (tp === 1 ? L(" · 1 πρότυπο", " · 1 starter text") : L(` · ${tp} πρότυπα`, ` · ${tp} starter texts`))}</span></summary>
+        <div className="stack" style={{ marginTop: 10 }}>
+          <div className="row"><span className="sp" />
+            <button className="btn sm" onClick={() => navigator.clipboard?.writeText(sheet(t)).then(() => toast(L("Το φύλλο αντιγράφηκε.", "The sheet was copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))}>{L("Αντιγραφή φύλλου", "Copy the sheet")}</button>
+            {d.can_edit && <button className="btn sm" onClick={() => setEdit({ topic: t, question: "", answer: "" })}>+ {L("Ερώτηση στο θέμα", "Question on this subject")}</button>}</div>
+          {rows.map((x: any) => <details key={x.id} className="prev fold" open={!!q || undefined}>
+            <summary><b>{x.question}</b>{x.template && <span className="pill review">{L("Πρότυπο, θέλει έλεγχο", "Starter text, to be checked")}</span>}</summary>
+            <div lang="el" style={{ whiteSpace: "pre-wrap", margin: "8px 0" }}>{x.answer}</div>
+            <div className="row"><span className="small muted">{L("Τελευταία αλλαγή", "Last changed")} {fmtDT(x.updated_at)}, {x.updated_by}</span><span className="sp" />
+              {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div>
+          </details>)}
+        </div>
+      </details>; })}
     {edit && <Modal wide title={edit.id ? L("Αλλαγή ερώτησης", "Edit question") : L("Νέα ερώτηση", "New question")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
       <MailTools topic={edit.topic} question={edit.question} file={edit.file} onMail={m => setEdit((x: any) => ({ ...x, topic: m.topic, question: (m.ask || m.topic).slice(0, 1000) }))}
         written={!!edit.answer?.trim()}
@@ -191,16 +197,17 @@ function Enquiries() {
     </div>
     <MailDrop onFile={enqFile} />
     {d.items.length === 0 && <div className="card"><Empty>{L("Κανένα ερώτημα εδώ.", "No enquiries here.")}</Empty></div>}
-    {d.items.map((x: any) => <article key={x.id} className="card stack" style={x.overdue ? { borderLeft: "4px solid #B3261E" } : undefined}>
-      <div className="row"><b>{x.topic}</b><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span>
-        {x.overdue && <span className="neg small"><b>{L("Εκπρόθεσμο", "Overdue")}</b></span>}{x.status === "open" && x.draft && <span className="small muted">{L("υπάρχει πρόχειρη απάντηση", "a draft reply is waiting")}</span>}<span className="sp" />
-        <span className="small muted">{x.deadline ? L("Προθεσμία ", "Due ") + fmtDT(x.deadline) : L("Χωρίς προθεσμία", "No deadline")}</span></div>
+    {d.items.map((x: any) => <details key={x.id} className="card fold" open={!!q || undefined} style={x.overdue ? { borderLeft: "4px solid #B3261E" } : undefined}>
+      <summary><b>{x.topic}</b><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span>
+        {x.overdue && <span className="neg small"><b>{L("Εκπρόθεσμο", "Overdue")}</b></span>}{x.status === "open" && x.draft && <span className="small muted">{L("υπάρχει πρόχειρη απάντηση", "a draft reply is waiting")}</span>}<span className="sp" /><span className="small muted">{x.deadline ? L("Προθεσμία ", "Due ") + fmtDT(x.deadline) : L("Χωρίς προθεσμία", "No deadline")}</span>{x.outlet && <span className="small muted">{x.outlet}</span>}</summary>
+      <div className="stack" style={{ marginTop: 10 }}>
       <div className="small muted">{[x.journalist, x.outlet, x.contact].filter(Boolean).join(" · ") || L("Χωρίς στοιχεία δημοσιογράφου", "No journalist details")} · {L("ήρθε", "received")} {fmtDT(x.received_at)}</div>
       <div style={{ whiteSpace: "pre-wrap" }}>{x.question}</div>
       {x.answer && <div className="box info" style={{ whiteSpace: "pre-wrap" }}><span className="small muted">{L("Απάντηση", "Answer")}{x.closed_at && `, ${fmtDT(x.closed_at)}, ${x.closed_by}`}</span><br />{x.answer}</div>}
       <div className="row" style={{ gap: 6 }}><span className="sp" />{x.status === "open" && <button className="btn sm g" onClick={() => setEdit({ ...x, deadline: toLocalInput(x.deadline), status: "answered" })}>{L("Απαντήθηκε", "Answered")}</button>}
         <button className="btn sm" onClick={() => open(x)}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></div>
-    </article>)}
+      </div>
+    </details>)}
     {edit && <Modal wide title={edit.id ? L("Ερώτημα δημοσιογράφου", "Journalist's enquiry") : L("Νέο ερώτημα δημοσιογράφου", "New journalist's enquiry")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
       <MailTools topic={edit.topic} question={edit.question} file={edit.file} onMail={m => setEdit((x: any) => ({ ...x, journalist: m.journalist, outlet: m.outlet, contact: m.contact, topic: m.topic, question: m.question, received_at: m.received_at }))}
         written={!!edit.draft?.trim()}

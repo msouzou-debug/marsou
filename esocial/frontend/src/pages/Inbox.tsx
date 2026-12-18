@@ -90,14 +90,16 @@ export function Statements() {
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ said_on: today(), channel: "press", topic: "", text: "" })}>+ {L("Καταγραφή δήλωσης", "Record a statement")}</button>}</div>
     </div>
     {d.items.length === 0 && <div className="card"><Empty>{q ? L("Καμία δήλωση με αυτή την αναζήτηση.", "No statement matches this search.") : L("Δεν έχει καταγραφεί ακόμη δήλωση.", "No statement has been recorded yet.")}</Empty></div>}
-    {d.items.map((s: any) => <article key={s.id} className="card stack">
-      <div className="row"><b>{s.topic}</b><span className="pill draft">{L(...(CHAN[s.channel] || CHAN.other))}</span><span className="sp" />
-        <span className="muted small">{fmtDay(s.said_on)}{s.outlet && " · " + s.outlet}{s.speaker && " · " + s.speaker}</span></div>
+    {d.items.map((s: any) => <details key={s.id} className="card fold" open={!!q || undefined}>
+      <summary><span className="small muted" style={{ minWidth: 84 }}>{fmtDay(s.said_on)}</span><b>{s.topic}</b><span className="pill draft">{L(...(CHAN[s.channel] || CHAN.other))}</span>{s.file_name && <span className="small muted">{L("με έγγραφο", "with document")}</span>}<span className="sp" />
+        <span className="muted small">{[s.outlet, s.speaker].filter(Boolean).join(" · ")}</span></summary>
+      <div className="stack" style={{ marginTop: 10 }}>
       <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
       <div className="row">{s.file_name && <a className="btn sm" href={`/api/statements/${s.id}/file`} download>{L("Έγγραφο: ", "Document: ")}{s.file_name}</a>}{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
         {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
         <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
-    </article>)}
+      </div>
+    </details>)}
     {edit && <StatementForm st={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); }} />}
   </div>;
 }

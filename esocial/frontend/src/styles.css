@@ -260,3 +260,11 @@ fieldset{min-width:0}
 .shelves button{font:inherit;cursor:pointer;padding:9px 14px;border:1px solid var(--line,#C9D3DC);border-radius:10px;background:#fff;color:inherit}
 .shelves button[aria-pressed=true]{background:#0A5AA0;border-color:#0A5AA0;color:#fff;font-weight:bold}
 .shelves .n{opacity:.75;font-size:.9em;margin-left:2px}
+
+/* a row that opens on click: key details in the line, the content below */
+details.fold>summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;cursor:pointer;list-style:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"▸";color:#0A5AA0;font-size:1.1em;width:1em;flex:none}
+details.fold[open]>summary::before{content:"▾"}
+details.fold>summary:hover b{text-decoration:underline}
+details.prev.fold{padding:10px 12px}
