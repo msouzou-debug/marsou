@@ -106,11 +106,11 @@ def test_questions_and_answers(login):
     assert vw.post("/api/qa", json=body).status_code == 403 and sp.post("/api/qa", json=body | {"answer": ""}).status_code == 422
     q = sp.post("/api/qa", json=body).json()
     assert q["updated_by"] == SPOKES
-    lst = vw.get("/api/qa?q=λιστες").json()
-    assert [x["id"] for x in lst["items"]] == [q["id"]] and not lst["can_edit"] and "Λίστες αναμονής" in lst["topics"]
+    lst = vw.get("/api/qa?q=αυξηθηκαν οι λιστες").json()
+    assert [x["id"] for x in lst["items"]] == [q["id"]] and lst["items"][0]["template"] is False and not lst["can_edit"] and "Λίστες αναμονής" in lst["topics"]
     assert sp.put(f"/api/qa/{q['id']}", json=body | {"answer": "Νέα απάντηση μετά την ανακοίνωση."}).json()["answer"].startswith("Νέα")
     assert vw.delete(f"/api/qa/{q['id']}").status_code == 403 and sp.delete(f"/api/qa/{q['id']}").status_code == 204
-    assert vw.get("/api/qa?q=λιστες").json()["items"] == []
+    assert vw.get("/api/qa?q=αυξηθηκαν οι λιστες").json()["items"] == []
 
 
 def test_enquiries_and_deadlines(login, db, monkeypatch):

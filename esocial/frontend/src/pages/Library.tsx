@@ -39,7 +39,7 @@ const sameFile = (a: Picked, b: Picked) => a.file.name === b.file.name && a.file
 const baseName = (n: string) => n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 300) || n;
 
 /** Every new file goes to the library first, with a description and, when people appear, consent. */
-export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]) => void; onCancel: () => void; initial?: Picked[] }) {
+export function UploadForm({ onDone, onCancel, initial, shelf }: { onDone: (list: any[]) => void; onCancel: () => void; initial?: Picked[]; shelf?: string }) {
   const { L, B, meta, err, toast } = useApp();
   const up = meta.me.perms["lib.upload"];
   const units = meta.units.filter((u: any) => up.full || up.units.includes(u.key));
@@ -139,8 +139,8 @@ export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]
       <Field label={L("Ετικέτες", "Tags")} opt={L("με κόμμα", "comma separated")}><input type="text" name="tags" /></Field>
     </div>
     <p id="unit-help" className="small muted" style={{ margin: "0 0 6px" }}>{L("«ΟΚΥπΥ (γενικά)» για ό,τι αφορά όλο τον Οργανισμό και όχι ένα νοσοκομείο.", "“SHSO (general)” for anything about the whole organisation and not one hospital.")}</p>
-    <label className="check"><input type="checkbox" name="brand" /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο", "SHSO brand kit: an approved logo, frame or template")}</span></label>
-    <label className="check"><input type="checkbox" name="guide" /><span>{L("Οδηγός ταυτότητας του ΟΚΥπΥ (brand guidelines): έγγραφο με τους κανόνες", "SHSO brand guidelines: a document with the rules")}</span></label>
+    <label className="check"><input type="checkbox" name="brand" defaultChecked={shelf === "logo"} /><span>{L("Να μπει στον φάκελο «Λογότυπα και γραφιστικά»: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο του ΟΚΥπΥ ή συνεργάτη", "Put it in the “Logos and graphics” folder: an approved logo, frame or template of SHSO or a partner")}</span></label>
+    <label className="check"><input type="checkbox" name="guide" defaultChecked={shelf === "guide"} /><span>{L("Να μπει στον φάκελο «Οδηγός ταυτότητας ΟΚΥπΥ»: έγγραφο με τους κανόνες της ταυτότητας (brand guidelines)", "Put it in the “SHSO brand guidelines” folder: a document with the brand rules")}</span></label>
     <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
       <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
     {people && <label className="check" style={{ marginLeft: 26 }}><input type="checkbox" checked={staff} onChange={e => setStaff(e.target.checked)} />
@@ -179,8 +179,8 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
     <Field label={L("Περιγραφή (ελληνικά)", "Description (Greek)")}><textarea value={f.alt_el} onChange={set("alt_el")} required style={{ minHeight: 70 }} /></Field>
     <Field label={L("Περιγραφή (αγγλικά)", "Description (English)")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.alt_en} onChange={set("alt_en")} /></Field>
     <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
-    <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ", "SHSO brand kit")}</span></label>
-    <label className="check"><input type="checkbox" checked={f.guide} onChange={set("guide")} /><span>{L("Οδηγός ταυτότητας του ΟΚΥπΥ (brand guidelines)", "SHSO brand guidelines")}</span></label>
+    <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Στον φάκελο «Λογότυπα και γραφιστικά»", "In the “Logos and graphics” folder")}</span></label>
+    <label className="check"><input type="checkbox" checked={f.guide} onChange={set("guide")} /><span>{L("Στον φάκελο «Οδηγός ταυτότητας ΟΚΥπΥ»", "In the “SHSO brand guidelines” folder")}</span></label>
     {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
     {["image", "video"].includes(a.kind) && <label className="check"><input type="checkbox" checked={f.staff} onChange={set("staff")} disabled={!!a.staff && !a.consent} />
       <span>{L("Εικονίζεται προσωπικό του ΟΚΥπΥ. Η συγκατάθεση τηρείται στο Μάρκετινγκ, χωρίς έντυπο εδώ.", "SHSO staff appear. Consent is held by Marketing, with no form here.")}{a.staff && a.staff_by && <span className="muted"> ({a.staff_by})</span>}
@@ -191,10 +191,21 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
   </form>;
 }
 
+/** The shared folders everyone sees. A file sits in one of them: by what it is for (logos, guidelines, cards), else by its type. */
+const SHELF: [string, string, string, string?, string?][] = [
+  ["", "Όλα", "All"],
+  ["photo", "Φωτογραφίες", "Photos"],
+  ["video", "Βίντεο", "Videos"],
+  ["doc", "Έγγραφα", "Documents"],
+  ["card", "Κάρτες", "Cards", "Οι κάρτες που φτιάχτηκαν με τη «Δημιουργία κάρτας».", "The cards made with “Make a card”."],
+  ["logo", "Λογότυπα και γραφιστικά", "Logos and graphics", "Εγκεκριμένα λογότυπα, πλαίσια και πρότυπα του ΟΚΥπΥ και των συνεργατών. Από εδώ παίρνει λογότυπα η «Δημιουργία κάρτας». Ό,τι ανεβάσετε τώρα μπαίνει σε αυτόν τον φάκελο.", "Approved logos, frames and templates of SHSO and its partners. “Make a card” takes its logos from here. Whatever you upload now goes into this folder."],
+  ["guide", "Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines", "Τα έγγραφα του οδηγού ταυτότητας (brand guidelines). Οι κανόνες που ακολουθεί ο βοηθός γράφονται στο κουμπί «Κανόνες για τον βοηθό». Ό,τι ανεβάσετε τώρα μπαίνει σε αυτόν τον φάκελο.", "The brand guideline documents. The rules the assistant follows are typed under “Rules for the assistant”. Whatever you upload now goes into this folder."],
+];
+
 export function Library() {
   const { L, B, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
-  const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [brand, setBrand] = useState(false); const [guide, setGuide] = useState(false);
+  const [q, setQ] = useState(""); const [shelf, setShelf] = useState(""); const [counts, setCounts] = useState<any>({});
   const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0);
   const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
   useEffect(() => { loadFolders(); }, []);
@@ -204,8 +215,8 @@ export function Library() {
   const hasFiles = (e: any) => Array.from(e.dataTransfer?.types || []).includes("Files");
   const drop = (e: any) => { if (!up || modal || !hasFiles(e)) return; e.preventDefault(); setOver(false);
     droppedFiles(e.dataTransfer).then(list => list.length ? setModal({ upload: true, initial: list }) : toast(L("Δεν βρέθηκαν αρχεία σε ό,τι σύρατε.", "No files were found in what you dropped."))); };
-  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}${brand ? "&brand=true" : ""}${guide ? "&guide=true" : ""}${folder ? "&folder=" + folder : ""}`).then(setRows).catch(err);
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind, brand, guide, folder]);
+  const load = () => { api.get("/assets/shelves").then(setCounts).catch(() => { }); return api.get(`/assets?q=${encodeURIComponent(q)}&shelf=${shelf}${folder ? "&folder=" + folder : ""}`).then(setRows).catch(err); };
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, shelf, folder]);
   // what is uploaded while a folder is open goes into that folder as well
   const file = async (list: any[]) => { if (folder) { for (const a of list) await api.put(`/folders/${folder}/assets/${a.id}`).catch(err); loadFolders(); } };
   const del = async (a: any) => {
@@ -216,13 +227,14 @@ export function Library() {
     {up && <div className={"dropzone small" + (over ? " over" : "")} aria-hidden="true">{over ? L("Αφήστε τα αρχεία εδώ", "Drop the files here") : L("Σύρετε εδώ αρχεία ή φακέλους για να τα ανεβάσετε. Το όνομα του φακέλου γίνεται ετικέτα.", "Drag files or folders here to upload them. The folder's name becomes a tag.")}</div>}
     <div className="row">
       <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
-      <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
-      <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={brand} onChange={e => setBrand(e.target.checked)} /><span>{L("Γραφιστικό υλικό", "Brand kit")}</span></label>
-      <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={guide} onChange={e => setGuide(e.target.checked)} /><span>{L("Οδηγοί ταυτότητας", "Guidelines")}</span></label>
-      <button className="btn" onClick={() => setModal({ guide: true })}>{L("Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines")}</button>
+      <button className="btn" onClick={() => setModal({ guide: true })}>{L("Κανόνες για τον βοηθό", "Rules for the assistant")}</button>
       {can("lib.upload") && <button className="btn" onClick={() => setModal({ card: true })}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
+    <div className="shelves" role="group" aria-label={L("Φάκελοι της βιβλιοθήκης", "Library folders")}>
+      {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k} onClick={() => setShelf(k)}><span aria-hidden="true">{k ? "📁" : "🗂"}</span> {L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
+    </div>
+    {SHELF.find(x => x[0] === shelf)?.[3] && <p className="small muted" style={{ margin: 0 }}>{L(SHELF.find(x => x[0] === shelf)![3]!, SHELF.find(x => x[0] === shelf)![4]!)}</p>}
     <FolderBar folders={folders} cur={folder} setCur={setFolder} reload={loadFolders} />
     {rows && rows.length === 0 && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
     <div className="lib">{(rows || []).map(a => <article key={a.id} className="asset">
@@ -232,7 +244,7 @@ export function Library() {
         <b>{B(a)}</b>
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
         {a.source === "card" && <span className="pill draft" style={{ alignSelf: "flex-start" }}>{L("Κάρτα του eSocial", "eSocial card")}</span>}
-        {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Γραφιστικό υλικό", "Brand kit")}</span>}
+        {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Λογότυπα και γραφιστικά", "Logos and graphics")}</span>}
         {a.guide && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Οδηγός ταυτότητας", "Brand guidelines")}</span>}
         <ConsentLine a={a} />
         {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}
@@ -247,7 +259,7 @@ export function Library() {
           {can("lib.delete") && <button className="btn sm d" onClick={() => del(a)}>{L("Διαγραφή", "Delete")}</button>}</div>
       </div></article>)}</div>
     {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
-      <UploadForm initial={modal.initial} onCancel={() => setModal(null)} onDone={async (list) => { setModal(null); await file(list); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+      <UploadForm initial={modal.initial} shelf={shelf} onCancel={() => setModal(null)} onDone={async (list) => { setModal(null); await file(list); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
     {modal?.guide && <BrandGuide onClose={() => setModal(null)} />}
     {modal?.pick && <FolderPick asset={modal.pick} folders={folders} onClose={() => { setModal(null); load(); }} onChange={loadFolders} />}
     {modal?.card && <CardMaker onClose={() => setModal(null)} onDone={async (a: any) => { setModal(null); if (a) await file([a]); toast(L("Η κάρτα αποθηκεύτηκε στη βιβλιοθήκη.", "The card is saved to the library.")); load(); }} />}

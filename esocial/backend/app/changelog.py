@@ -1,6 +1,15 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.16", "date": "2026-12-18",
+     "el": ["Βιβλιοθήκη: κοινοί φάκελοι ανά είδος (Φωτογραφίες, Βίντεο, Έγγραφα, Κάρτες), «Λογότυπα και γραφιστικά» και «Οδηγός ταυτότητας ΟΚΥπΥ».",
+            "«Δημιουργία κάρτας» στο αριστερό μενού, κάτω από τη «Νέα ανάρτηση».",
+            "Ερωτήσεις και απαντήσεις: 25 πρότυπες ερωτήσεις με κενά για συμπλήρωση.",
+            "Δηλώσεις: ανεβάστε τη δήλωση σε Word ή PDF· τα πεδία συμπληρώνονται και το αρχείο μένει στην καταγραφή."],
+     "en": ["Library: shared folders by type (Photos, Videos, Documents, Cards), “Logos and graphics” and “SHSO brand guidelines”.",
+            "“Make a card” in the left menu, under “New post”.",
+            "Questions and answers: 25 starter questions with gaps to fill in.",
+            "Statements: upload the statement as Word or PDF; the fields are filled in and the file stays with the record."]},
     {"v": "1.15", "date": "2026-12-18",
      "el": ["Βιβλιοθήκη: δικοί σας φάκελοι και υποφάκελοι. Τους βλέπετε μόνο εσείς· τα αρχεία μένουν κοινά.",
             "«Οδηγός ταυτότητας ΟΚΥπΥ»: τα έγγραφα του οδηγού και οι κανόνες που ακολουθεί ο βοηθός σύνταξης.",

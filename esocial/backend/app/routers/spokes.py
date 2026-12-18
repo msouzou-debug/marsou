@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, inbox, mailfile, spokes
+from .. import ai, audit, auth, faq, inbox, mailfile, spokes
 from . import library
 from ..common import iso
 from ..config import settings
@@ -58,7 +58,7 @@ class QaIn(BaseModel):
 
 
 def _qa(r: QaItem) -> dict:
-    return {"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer, "updated_by": r.updated_by, "updated_at": iso(r.updated_at)}
+    return {"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer, "template": bool(r.template), "updated_by": r.updated_by, "updated_at": iso(r.updated_at)}
 
 
 @router.get("/qa")
@@ -67,12 +67,12 @@ def qa_list(q: str = "", user: User = Depends(view), db: Session = Depends(get_d
     if q.strip():
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.question, r.answer)))]
-    return {"items": [_qa(r) for r in rows], "can_edit": bool(auth.grant(user, "spokes.edit")), "topics": sorted({r.topic for r in rows} | set(inbox.topics()))}
+    return {"items": [_qa(r) for r in rows], "templates": sum(1 for r in rows if r.template), "can_edit": bool(auth.grant(user, "spokes.edit")), "topics": sorted({r.topic for r in rows} | set(inbox.topics()))}
 
 
 @router.post("/qa", status_code=201)
 def qa_add(body: QaIn, user: User = Depends(edit), db: Session = Depends(get_db)):
-    r = QaItem(topic=body.topic.strip(), question=body.question.strip(), answer=body.answer.strip(), updated_by=user.email)
+    r = QaItem(topic=body.topic.strip(), question=body.question.strip(), answer=body.answer.strip(), updated_by=user.email, template=faq.GAP in body.answer)
     db.add(r)
     db.flush()
     audit.log(db, user, "qa.create", "qa", r.id, None, body.model_dump())
@@ -86,6 +86,7 @@ def qa_edit(qid: int, body: QaIn, user: User = Depends(edit), db: Session = Depe
         raise HTTPException(404, "Not found")
     before = _qa(r)
     r.topic, r.question, r.answer, r.updated_by, r.updated_at = body.topic.strip(), body.question.strip(), body.answer.strip(), user.email, now()
+    r.template = faq.GAP in r.answer   # saved by a person with no gap left: from now on it is the agreed answer
     audit.log(db, user, "qa.update", "qa", r.id, before, body.model_dump())
     return _qa(r)
 
@@ -248,7 +249,7 @@ def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
         hay = inbox.fold(" ".join(texts))
         return (5 if tp and (tp in hay or inbox.fold(texts[0]) in tp) else 0) + sum(1 for w in words if w in hay)
 
-    qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem))), key=lambda x: -x[0])
+    qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem).where(QaItem.template.is_(False)))), key=lambda x: -x[0])
     qa = [r for n, r in qa if n >= 2][:8]
     sts = sorted(((near(s.topic, s.text), s) for s in db.scalars(select(Statement).order_by(Statement.said_on.desc()).limit(300))), key=lambda x: -x[0])
     sts = [s for n, s in sts if n >= 2][:5]

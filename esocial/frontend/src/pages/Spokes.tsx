@@ -87,6 +87,7 @@ function Qa() {
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, ερώτηση, απάντηση", "Search subject, question, answer")} aria-label={L("Αναζήτηση στις ερωτήσεις", "Search the questions")} />
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ topic: "", question: "", answer: "" })}>+ {L("Νέα ερώτηση", "New question")}</button>}</div>
     </div>
+    {d.templates > 0 && <div className="box warn">{L(`${d.templates} ερωτήσεις είναι πρότυπα του eSocial και όχι θέσεις του Οργανισμού. Δεν χρησιμοποιούνται στις πρόχειρες απαντήσεις. Πατήστε «Αλλαγή», γράψτε την απάντηση που έχει συμφωνηθεί στη θέση κάθε [να συμπληρωθεί: …] και αποθηκεύστε· τότε η ένδειξη φεύγει. Όσες δεν σας χρειάζονται, διαγράψτε τις.`, `${d.templates} questions are eSocial starter texts, not the Organisation's positions. They are not used in draft replies. Click “Edit”, write the agreed answer in place of each [να συμπληρωθεί: …] and save; the mark then goes. Delete those you do not need.`)}</div>}
     {d.can_edit && <MailDrop onFile={qaFile} />}
     {d.items.length === 0 && <div className="card"><Empty>{q ? L("Τίποτα με αυτή την αναζήτηση.", "Nothing matches this search.") : L("Δεν έχουν γραφτεί ακόμη ερωτήσεις και απαντήσεις.", "No questions and answers have been written yet.")}</Empty></div>}
     {topics.map(t => <section key={t} className="card stack">
@@ -94,7 +95,7 @@ function Qa() {
         <button className="btn sm" onClick={() => navigator.clipboard?.writeText(sheet(t)).then(() => toast(L("Το φύλλο αντιγράφηκε.", "The sheet was copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))}>{L("Αντιγραφή φύλλου", "Copy the sheet")}</button>
         {d.can_edit && <button className="btn sm" onClick={() => setEdit({ topic: t, question: "", answer: "" })}>+ {L("Ερώτηση στο θέμα", "Question on this subject")}</button>}</div>
       {d.items.filter((x: any) => x.topic === t).map((x: any) => <div key={x.id} className="prev">
-        <div><b>{L("Ε", "Q")}: {x.question}</b></div><div lang="el" style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{L("Α", "A")}: {x.answer}</div>
+        <div><b>{L("Ε", "Q")}: {x.question}</b>{x.template && <span className="pill review" style={{ marginLeft: 8 }}>{L("Πρότυπο, θέλει έλεγχο", "Starter text, to be checked")}</span>}</div><div lang="el" style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{L("Α", "A")}: {x.answer}</div>
         <div className="row"><span className="small muted">{L("Τελευταία αλλαγή", "Last changed")} {fmtDT(x.updated_at)}, {x.updated_by}</span><span className="sp" />
           {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div></div>)}
     </section>)}
@@ -105,7 +106,7 @@ function Qa() {
       <Field label={L("Θέμα", "Subject")}><input className="w" type="text" list="qa-topics" value={edit.topic} onChange={e => setEdit({ ...edit, topic: e.target.value })} required minLength={2} maxLength={200} />
         <datalist id="qa-topics">{d.topics.map((t: string) => <option key={t} value={t} />)}</datalist></Field>
       <Field label={L("Ερώτηση", "Question")}><input className="w" type="text" value={edit.question} onChange={e => setEdit({ ...edit, question: e.target.value })} required minLength={3} maxLength={1000} /></Field>
-      <Field label={L("Απάντηση", "Answer")} opt={L("η θέση του Οργανισμού, όπως έχει συμφωνηθεί. Πρόχειρο του βοηθού αποθηκεύεται μόνο αφού ελεγχθεί.", "the Organisation's position, as agreed. An assistant's draft is saved only after it has been checked.")}><textarea lang="el" value={edit.answer} onChange={e => setEdit({ ...edit, answer: e.target.value })} required minLength={3} maxLength={6000} style={{ minHeight: 140 }} /></Field>
+      <Field label={L("Απάντηση", "Answer")} opt={L("η θέση του Οργανισμού, όπως έχει συμφωνηθεί. Πρόχειρο του βοηθού αποθηκεύεται μόνο αφού ελεγχθεί.", "the Organisation's position, as agreed. An assistant's draft is saved only after it has been checked.") + (edit.answer?.includes("[να συμπληρωθεί") ? L(" Όσο μένει κενό [να συμπληρωθεί: …], η απάντηση μετρά ως πρότυπο.", " While a [να συμπληρωθεί: …] gap remains, the answer counts as a starter text.") : "")}><textarea lang="el" value={edit.answer} onChange={e => setEdit({ ...edit, answer: e.target.value })} required minLength={3} maxLength={6000} style={{ minHeight: 140 }} /></Field>
       <div className="row"><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
     </form></Modal>}
   </div>;

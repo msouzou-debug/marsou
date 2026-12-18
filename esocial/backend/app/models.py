@@ -472,6 +472,9 @@ class Statement(Base):
     url: Mapped[str] = mapped_column(String(500), default="")
     speaker: Mapped[str] = mapped_column(String(200), default="")
     inbox_item_id: Mapped[Optional[int]] = mapped_column(ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True)
+    file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")    # the statement as issued (Word or PDF), kept with the record
+    file_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    file_mime: Mapped[str] = mapped_column(String(100), default="", server_default="")
     created_by: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
@@ -483,6 +486,7 @@ class QaItem(Base):
     topic: Mapped[str] = mapped_column(String(200), index=True)
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
+    template: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")   # starter wording or gaps: not an agreed answer yet
     updated_by: Mapped[str] = mapped_column(String(200), default="")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 

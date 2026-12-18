@@ -122,3 +122,52 @@ def test_administrator_reaches_the_desk(login):
     from .conftest import ADMIN
     ad = login(ADMIN)
     assert ad.get("/api/spokes/summary?days=7").status_code == 200 and ad.get("/api/enquiries").status_code == 200
+
+
+def test_starter_questions_are_not_agreed_answers(login, db):
+    from sqlalchemy import select
+    from app import faq
+    from app.models import QaItem
+    from app.routers.spokes import _facts
+    sp = login(SPOKES)
+    assert all(faq.GAP in a or "δεν" in a for _, _, a in faq.STARTER) and len({(t, q) for t, q, _ in faq.STARTER}) == len(faq.STARTER)
+    r = QaItem(topic="Εξοπλισμός δοκιμής", question="Πότε θα επισκευαστεί ο μαγνητικός τομογράφος δοκιμής;", answer=faq.STARTER[10][2], template=True, updated_by="eSocial")
+    db.add(r)
+    db.commit()
+    lst = sp.get("/api/qa").json()
+    assert lst["templates"] >= 1 and next(x for x in lst["items"] if x["id"] == r.id)["template"] is True
+    ask = ("Εξοπλισμός δοκιμής", "Πότε θα επισκευαστεί ο μαγνητικός τομογράφος δοκιμής;")
+    assert _facts(db, *ask)[1] == 0                                   # a starter text is never fed to a draft reply
+    body = {"topic": r.topic, "question": r.question, "answer": r.answer}
+    assert sp.put(f"/api/qa/{r.id}", json=body).json()["template"] is True    # saved with the gap still in it
+    done = sp.put(f"/api/qa/{r.id}", json=body | {"answer": "Ο μαγνητικός τομογράφος δοκιμής λειτουργεί ξανά από τις 14 Δεκεμβρίου 2026."}).json()
+    assert done["template"] is False
+    db.expire_all()
+    assert _facts(db, *ask)[1] == 1
+    assert sp.delete(f"/api/qa/{r.id}").status_code == 204
+
+
+def test_statement_from_a_document(login):
+    sp, vw = login(SPOKES), login(VIEWER)
+    text = "ΔΕΛΤΙΟ ΤΥΠΟΥ\nΝέος αξονικός τομογράφος στο Γενικό Νοσοκομείο Πάφου\nΛευκωσία, 14 Δεκεμβρίου 2026\nΟ νέος αξονικός τομογράφος λειτουργεί από σήμερα.\nΗ ανακοίνωση εκδόθηκε στις 20/12/2031."
+    doc = _docx(text)
+    f = lambda data=doc, name="Δελτίο Τύπου.docx": {"file": (name, data, "application/octet-stream")}
+    assert vw.post("/api/statements/read", files=f()).status_code == 403
+    assert sp.post("/api/statements/read", files=f(b"hello", "x.docx")).json()["detail"] == "NOT_DOC"
+    got = sp.post("/api/statements/read", files=f())
+    assert got.status_code == 200, got.text
+    got = got.json()
+    assert got["topic"] == "Νέος αξονικός τομογράφος στο Γενικό Νοσοκομείο Πάφου"
+    assert got["said_on"] == "2026-12-14" and got["channel"] == "release" and "λειτουργεί από σήμερα" in got["text"]   # the future date is not taken
+    pdf = sp.post("/api/statements/read", files=f(_pdf(["Δήλωση για τα ΤΑΕΠ", "Η αναμονή μειώθηκε. 03.11.2026"]), "d.pdf")).json()
+    assert pdf["topic"] == "Δήλωση για τα ΤΑΕΠ" and pdf["said_on"] == "2026-11-03" and pdf["channel"] is None
+    s = sp.post("/api/statements", json={"said_on": got["said_on"], "channel": "release", "topic": got["topic"], "text": got["text"]}).json()
+    assert s["file_name"] == "" and vw.get(f"/api/statements/{s['id']}/file").status_code == 404
+    assert vw.put(f"/api/statements/{s['id']}/file", files=f()).status_code == 403
+    assert sp.put(f"/api/statements/{s['id']}/file", files=f(b"MZ not a document", "x.pdf")).status_code == 422
+    assert sp.put(f"/api/statements/{s['id']}/file", files=f()).json()["file_name"] == "Δελτίο Τύπου.docx"
+    r = vw.get(f"/api/statements/{s['id']}/file")
+    assert r.status_code == 200 and r.content == doc and "attachment" in r.headers["content-disposition"]
+    assert next(x for x in vw.get("/api/statements").json()["items"] if x["id"] == s["id"])["file_name"]
+    assert sp.delete(f"/api/statements/{s['id']}/file").status_code == 204 and vw.get(f"/api/statements/{s['id']}/file").status_code == 404
+    assert sp.delete(f"/api/statements/{s['id']}").status_code == 204

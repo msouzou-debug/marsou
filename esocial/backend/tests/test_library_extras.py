@@ -102,3 +102,15 @@ def test_brand_guidelines(login, monkeypatch):
     assert ed.post("/api/ai", json={"action": "draft", "text": "αιμοδοσία"}).json()["text"] == "ok"
     assert text in sent["system"]
     assert ap.put("/api/brand", json={"rules": ""}).status_code == 200   # leave the shared test data clean
+
+
+def test_shared_folders_by_type(login):
+    ed = login(EDITOR)
+    before = ed.get("/api/assets/shelves").json()
+    photo, logo, guide = _up(ed), _up(ed, brand="true"), _up(ed, guide="true", brand="true")
+    assert (photo["shelf"], logo["shelf"], guide["shelf"]) == ("photo", "logo", "guide")
+    after = ed.get("/api/assets/shelves").json()
+    assert after["all"] == before["all"] + 3 and all(after[k] == before[k] + 1 for k in ("photo", "logo", "guide")) and after["video"] == before["video"]
+    assert sum(after[k] for k in ("photo", "video", "doc", "card", "logo", "guide")) == after["all"]   # every file sits in exactly one
+    ids = lambda k: [x["id"] for x in ed.get(f"/api/assets?shelf={k}").json()]
+    assert logo["id"] in ids("logo") and logo["id"] not in ids("photo") and guide["id"] in ids("guide") and guide["id"] not in ids("logo")

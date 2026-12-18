@@ -11,6 +11,26 @@ function Group({ label, opt, children }: { label: string; opt?: string; children
   return <div role="group" aria-label={label} style={{ fontWeight: "bold", margin: "12px 0 4px", fontSize: 14 }}>{label}{opt && <span style={{ fontWeight: "normal", color: "var(--muted)" }}> ({opt})</span>}<div style={{ marginTop: 4, fontWeight: "normal" }}>{children}</div></div>;
 }
 
+/** The menu line under "New post": make the card, then start a post with it or just keep it. */
+export function CardPage() {
+  const { L, B } = useApp();
+  const [made, setMade] = useState<any>(null);
+  const [open, setOpen] = useState(true);
+  const post = () => { try { sessionStorage.setItem("esocial_card", String(made.id)); } catch { /* the post simply starts without it */ } location.hash = "#/compose/new"; };
+  return <div className="stack">
+    {open && <CardMaker onClose={() => setOpen(false)} onDone={a => { setMade(a); setOpen(false); }} />}
+    {!open && <div className="card stack">
+      {made ? <><p style={{ margin: 0 }}><b>{L("Η κάρτα αποθηκεύτηκε στη βιβλιοθήκη, στον φάκελο «Κάρτες».", "The card is saved in the library, in the “Cards” folder.")}</b> {B(made)}</p>
+        {made.has_thumb && <img src={`/api/assets/${made.id}/thumb`} alt={B(made, "alt")} style={{ width: 220, borderRadius: 8, border: "1px solid #C9D3DC" }} />}</>
+        : <p style={{ margin: 0 }}>{L("Φτιάξτε κάρτα προφίλ γιατρού ή νέου εξοπλισμού από φωτογραφία της βιβλιοθήκης.", "Make a doctor profile or new equipment card from a library photo.")}</p>}
+      <div className="row" style={{ gap: 8 }}>
+        {made && <button className="btn p" onClick={post}>{L("Νέα ανάρτηση με την κάρτα", "New post with the card")}</button>}
+        <button className={"btn" + (made ? "" : " p")} onClick={() => setOpen(true)}>{made ? L("Άλλη κάρτα", "Another card") : L("Δημιουργία κάρτας", "Make a card")}</button>
+        <a className="btn" href="#/library">{L("Στη βιβλιοθήκη", "To the library")}</a></div>
+    </div>}
+  </div>;
+}
+
 export function CardMaker({ onDone, onClose }: { onDone: (asset: any) => void; onClose: () => void }) {
   const { L, B, meta, err } = useApp();
   const [assets, setAssets] = useState<any[] | null>(null);

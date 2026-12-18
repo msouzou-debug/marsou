@@ -254,3 +254,9 @@ fieldset{min-width:0}
 /* drop an Outlook message or a document here */
 .maildrop{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;padding:18px 16px;border:2px dashed #7FA8CC;border-radius:10px;background:#F3F8FC;cursor:pointer}
 .maildrop:hover,.maildrop:focus-within,.maildrop[data-over]{border-color:#0A5AA0;background:#E3EFF8}
+
+/* shared folders of the library */
+.shelves{display:flex;flex-wrap:wrap;gap:8px}
+.shelves button{font:inherit;cursor:pointer;padding:9px 14px;border:1px solid var(--line,#C9D3DC);border-radius:10px;background:#fff;color:inherit}
+.shelves button[aria-pressed=true]{background:#0A5AA0;border-color:#0A5AA0;color:#fff;font-weight:bold}
+.shelves .n{opacity:.75;font-size:.9em;margin-left:2px}

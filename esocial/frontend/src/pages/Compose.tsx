@@ -41,6 +41,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   useEffect(() => {
     loadAssets();
     loadTpls();
+    if (isNew) try { const c = Number(sessionStorage.getItem("esocial_card")); sessionStorage.removeItem("esocial_card"); if (c) setD((x: any) => ({ ...x, asset_ids: [c] })); } catch { /* no card was handed over */ }
     if (can("camp.view")) api.get("/campaigns").then((cs: any[]) => {
       setCamps(cs);
       if (isNew && arg2) { const c = cs.find(x => String(x.id) === arg2); if (c) setD((x: any) => ({ ...x, campaign_id: c.id, accounts: c.accounts.filter((id: number) => myAccounts.some((a: any) => a.id === id)) })); }

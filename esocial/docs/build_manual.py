@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.15", "18/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.16", "18/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -266,23 +266,26 @@ def greek():
     P("Για φωτογραφίες γιατρών και άλλου προσωπικού, όπως τα προφίλ γιατρών, σημειώστε «Εικονίζονται πρόσωπα» και μετά «Είναι προσωπικό του ΟΚΥπΥ». Το eSocial δεν ζητά έντυπο, γιατί η συγκατάθεση του προσωπικού τηρείται στο Μάρκετινγκ, και η ανάρτηση υποβάλλεται κανονικά. Στη βιβλιοθήκη το αρχείο γράφει «Προσωπικό ΟΚΥπΥ· η συγκατάθεση τηρείται στο Μάρκετινγκ». Το σημάδι μπαίνει και σε αρχείο που υπάρχει ήδη, από το «Αλλαγή».")
     NOTE("Το σημάδι καταγράφεται στο ημερολόγιο ελέγχου με το όνομα όποιου το έβαλε. Αν στη φωτογραφία φαίνεται και ασθενής ή επισκέπτης, χρειάζεται το δικό του έντυπο: μην βάλετε το σημάδι.")
     H2("Κάρτα με φωτογραφία και λογότυπα")
-    P("Το «Δημιουργία κάρτας», στη βιβλιοθήκη και στη σύνταξη, φτιάχνει την τετράγωνη εικόνα 1080 × 1080 για τα δύο είδη ανάρτησης που βγαίνουν πιο συχνά. Στο «Προφίλ γιατρού» η φωτογραφία γεμίζει την κάρτα και από κάτω γράφονται όνομα, ειδικότητα, νοσοκομείο και ιστοσελίδα. Στο «Νέος εξοπλισμός» μπαίνουν τίτλος, η φωτογραφία του μηχανήματος και κείμενο στα ελληνικά και στα αγγλικά. Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.")
+    P("Το «Δημιουργία κάρτας» βρίσκεται στο αριστερό μενού, κάτω από τη «Νέα ανάρτηση», καθώς και στη βιβλιοθήκη και στη σύνταξη. Από το μενού, μόλις αποθηκευτεί η κάρτα, το «Νέα ανάρτηση με την κάρτα» ανοίγει νέα ανάρτηση που την περιέχει ήδη.")
+    P("Το «Δημιουργία κάρτας» φτιάχνει την τετράγωνη εικόνα 1080 × 1080 για τα δύο είδη ανάρτησης που βγαίνουν πιο συχνά. Στο «Προφίλ γιατρού» η φωτογραφία γεμίζει την κάρτα και από κάτω γράφονται όνομα, ειδικότητα, νοσοκομείο και ιστοσελίδα. Στο «Νέος εξοπλισμός» μπαίνουν τίτλος, η φωτογραφία του μηχανήματος και κείμενο στα ελληνικά και στα αγγλικά. Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.")
     STEPS(["Ανεβάστε πρώτα τη φωτογραφία στη βιβλιοθήκη. Για γιατρό, σημειώστε «Εικονίζονται πρόσωπα» και «Είναι προσωπικό του ΟΚΥπΥ», ή ανεβάστε το έντυπο συγκατάθεσης.",
            "Πατήστε «Δημιουργία κάρτας», διαλέξτε είδος και φωτογραφία και συμπληρώστε τα στοιχεία. Η προεπισκόπηση αλλάζει όσο γράφετε.",
-           "Αν χρειάζεται, σημειώστε λογότυπα συνεργατών, π.χ. ΓεΣΥ ή Ευρωπαϊκή Ένωση. Στη λίστα εμφανίζονται όσα έχουν ανέβει ως «Γραφιστικό υλικό του ΟΚΥπΥ».",
+           "Αν χρειάζεται, σημειώστε λογότυπα συνεργατών, π.χ. ΓεΣΥ ή Ευρωπαϊκή Ένωση. Στη λίστα εμφανίζονται όσα βρίσκονται στον φάκελο «Λογότυπα και γραφιστικά».",
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη». Από τη σύνταξη, η κάρτα μπαίνει και στην ανάρτηση."])
     SHOT("card_el.png", "Εικόνα 5. Δημιουργία κάρτας για προφίλ γιατρού, με προεπισκόπηση")
     NOTE("Η κάρτα έχει την ίδια συγκατάθεση με τη φωτογραφία της. Αν η φωτογραφία διαγραφεί, διαγράφεται και η κάρτα. Τα στοιχεία της κάρτας δεν αλλάζουν μετά την αποθήκευση: φτιάξτε νέα και διαγράψτε την παλιά. Το σχέδιο πλησιάζει τις κάρτες του γραφίστα, δεν είναι ίδιο. Για κάτι διαφορετικό, ανεβάστε έτοιμη εικόνα.")
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
+    H2("Οι φάκελοι της βιβλιοθήκης")
+    P("Κάτω από την αναζήτηση υπάρχει μια σειρά από κοινούς φακέλους, που τους βλέπουν όλοι: «Όλα», «Φωτογραφίες», «Βίντεο», «Έγγραφα», «Κάρτες», «Λογότυπα και γραφιστικά» και «Οδηγός ταυτότητας ΟΚΥπΥ». Δίπλα σε κάθε φάκελο φαίνεται πόσα αρχεία έχει. Κάθε αρχείο βρίσκεται σε έναν μόνο φάκελο. Φωτογραφίες, βίντεο και έγγραφα μπαίνουν μόνα τους, ανάλογα με το είδος του αρχείου, και οι κάρτες μπαίνουν στις «Κάρτες» όταν φτιάχνονται.")
+    P("Στους δύο τελευταίους φακέλους το αρχείο το βάζετε εσείς. Ανοίξτε τον φάκελο και ανεβάστε το αρχείο, ή σημειώστε στη φόρμα ανεβάσματος «Να μπει στον φάκελο Λογότυπα και γραφιστικά» ή «Να μπει στον φάκελο Οδηγός ταυτότητας ΟΚΥπΥ». Με το «Αλλαγή» σε ένα αρχείο το μεταφέρετε αργότερα. Από τα «Λογότυπα και γραφιστικά» παίρνει λογότυπα η «Δημιουργία κάρτας».")
     H2("Οι φάκελοί μου")
     P("Κάθε χρήστης φτιάχνει δικούς του φακέλους και υποφακέλους στη βιβλιοθήκη, έως τέσσερα επίπεδα. Πατήστε «Νέος φάκελος», δώστε όνομα και, με ανοιχτό τον φάκελο, «Υποφάκελος» για να φτιάξετε άλλον μέσα του. Για να βάλετε ένα αρχείο σε φάκελο, πατήστε «Φάκελοι» στο αρχείο και σημειώστε πού θέλετε να μπει. Ό,τι ανεβάζετε με ανοιχτό φάκελο μπαίνει και σε αυτόν.")
     NOTE("Τους φακέλους σας τους βλέπετε μόνο εσείς. Τα αρχεία μένουν στην κοινή βιβλιοθήκη, με την περιγραφή και τη συγκατάθεσή τους, και τα βλέπουν όλοι όπως πριν. Το ίδιο αρχείο μπορεί να βρίσκεται σε φακέλους διαφορετικών χρηστών. Η διαγραφή ενός φακέλου δεν διαγράφει αρχεία.")
     H2("Οδηγός ταυτότητας του ΟΚΥπΥ")
-    P("Ο οδηγός ταυτότητας (brand guidelines) ανεβαίνει στη βιβλιοθήκη όπως κάθε αρχείο, με το σημάδι «Οδηγός ταυτότητας του ΟΚΥπΥ». Το κουμπί «Οδηγός ταυτότητας ΟΚΥπΥ», στη βιβλιοθήκη και στη «Νέα ανάρτηση», ανοίγει τα έγγραφα και τους κανόνες για το κείμενο.")
+    P("Τα έγγραφα του οδηγού ταυτότητας (brand guidelines) ανεβαίνουν στον φάκελο «Οδηγός ταυτότητας ΟΚΥπΥ» της βιβλιοθήκης. Το κουμπί «Κανόνες για τον βοηθό» στη βιβλιοθήκη, και το «Οδηγός ταυτότητας ΟΚΥπΥ» στη «Νέα ανάρτηση», ανοίγει τα έγγραφα και τους κανόνες για το κείμενο.")
     P("Ο βοηθός σύνταξης δεν διαβάζει τα έγγραφα. Ακολουθεί τους κανόνες που γράφει ο υπεύθυνος έγκρισης ή ο διαχειριστής στο ίδιο παράθυρο, έως 4.000 χαρακτήρες: ύφος, λέξεις που χρησιμοποιούμε ή αποφεύγουμε, ετικέτες, υπογραφή. Τους ακολουθεί όταν γράφει, μεταφράζει, συντομεύει ή ελέγχει μια ανάρτηση και όταν προτείνει απάντηση σε σχόλιο.")
-    P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
-    SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με τους φακέλους του χρήστη και την κατάσταση της συγκατάθεσης")
+    SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με τους κοινούς φακέλους, τους φακέλους του χρήστη και την κατάσταση της συγκατάθεσης")
     NOTE("Αρχείο με συγκατάθεση που έληξε ή λείπει δεν μπαίνει σε ανάρτηση. Αν ανακληθεί μια συγκατάθεση, ο υπεύθυνος έγκρισης ή ο διαχειριστής διαγράφει το αρχείο. Οι αναρτήσεις που δεν έχουν δημοσιευτεί το χάνουν και επιστρέφουν στον συντάκτη.")
 
     H1("6. Ημερολόγιο")
@@ -388,7 +391,9 @@ def greek():
     P("Η «Εβδομαδιαία σύνοψη για τη Διοίκηση» φεύγει κάθε Δευτέρα, μετά την ώρα της ημερήσιας ενημέρωσης, στις διευθύνσεις που έχει ορίσει ο διαχειριστής. Συγκρίνει την εβδομάδα με την προηγούμενη: αναφορές, τόνος, θέματα, πηγές, δηλώσεις και ερωτήματα δημοσιογράφων. Με το «Προβολή εβδομαδιαίας σύνοψης» τη διαβάζετε πριν φύγει. Τα κουμπιά «Αποστολή … τώρα» στέλνουν αμέσως.")
     H2("Δηλώσεις")
     P("Η καρτέλα κρατά τι ειπώθηκε στα μέσα: ημερομηνία, μέσο, θέμα, ποιος μίλησε και το κείμενο της θέσης. Μια δήλωση καταγράφεται από εδώ ή από το «Καταγραφή δήλωσης» κάτω από την είδηση που την προκάλεσε. Πριν από νέα δήλωση για το ίδιο θέμα, ψάξτε τι έχει ήδη ειπωθεί.")
+    P("Αν η δήλωση ή το δελτίο Τύπου υπάρχει σε Word (.docx) ή PDF, σύρετε το αρχείο στο πλαίσιο «Ανέβασμα της δήλωσης σε Word ή PDF» στην κορυφή της φόρμας. Το θέμα, το κείμενο και η ημερομηνία που γράφει το έγγραφο συμπληρώνονται μόνα τους· μέσο και ομιλητή τα ορίζετε εσείς. Το αρχείο μένει στην καταγραφή και κατεβαίνει από το κουμπί «Έγγραφο» κάτω από τη δήλωση. Σαρωμένο PDF χωρίς κείμενο επισυνάπτεται, αλλά τα πεδία τα γράφετε εσείς.")
     H2("Ερωτήσεις και απαντήσεις")
+    P("Το eSocial φορτώνει μία φορά 25 ερωτήσεις που κάνουν συνήθως τα μέσα: αναμονή στα ΤΑΕΠ, λίστες αναμονής, στελέχωση, απεργίες, πληρότητα, εξοπλισμός, παράπονα, προσωπικά δεδομένα ασθενών και άλλα. Έχουν την ένδειξη «Πρότυπο, θέλει έλεγχο», γιατί οι απαντήσεις τους δεν είναι θέσεις του Οργανισμού: περιέχουν κενά της μορφής [να συμπληρωθεί: …]. Πατήστε «Αλλαγή», γράψτε τη συμφωνημένη απάντηση στη θέση κάθε κενού και αποθηκεύστε. Η ένδειξη φεύγει όταν δεν μένει κανένα κενό. Όσο μια ερώτηση είναι πρότυπο, ο βοηθός δεν τη χρησιμοποιεί στις πρόχειρες απαντήσεις. Όσες δεν χρειάζεστε, διαγράψτε τις· δεν ξαναφορτώνονται.")
     P("Για κάθε θέμα, π.χ. λίστες αναμονής ή ΤΑΕΠ, γράφονται οι ερωτήσεις που κάνουν τα μέσα και η απάντηση που έχει συμφωνηθεί. Πριν από συνέντευξη ανοίξτε το φύλλο του θέματος. Το «Αντιγραφή φύλλου» αντιγράφει όλες τις ερωτήσεις και απαντήσεις του θέματος, για να τις επικολλήσετε σε email ή έγγραφο. Κάτω από κάθε απάντηση φαίνεται πότε άλλαξε τελευταία φορά και από ποιον.")
     H2("Ερωτήματα δημοσιογράφων")
     P("Κάθε ερώτημα καταγράφεται με θέμα, μέσο, δημοσιογράφο, τι ρωτά και προθεσμία απάντησης. Τα ανοιχτά ταξινομούνται με την προθεσμία, και όσα την έχουν περάσει σημειώνονται «Εκπρόθεσμο». Όταν απαντηθεί, πατήστε «Απαντήθηκε» και γράψτε τι απαντήθηκε. Όσα δεν θα απαντηθούν κλείνουν ως «Χωρίς απάντηση». Την καρτέλα τη βλέπουν μόνο όσοι μπορούν να γράψουν σε αυτήν, όχι οι χρήστες μόνο για ανάγνωση.")
@@ -526,23 +531,26 @@ def english():
     P("For photos of doctors and other staff, such as doctor profiles, tick “Identifiable people appear” and then “They are SHSO staff”. eSocial asks for no form, because staff consent is held by Marketing, and the post can be submitted as usual. In the library the file reads “SHSO staff; consent is held by Marketing”. The tick can also be set on a file already in the library, through “Edit”.")
     NOTE("The tick is written to the audit log under the name of whoever set it. If a patient or a visitor is also in the picture, their own form is needed: leave the tick off.")
     H2("A card with a photo and logos")
-    P("“Make a card”, in the library and in the editor, draws the square 1080 × 1080 image for the two kinds of post that go out most often. In “Doctor profile” the photo fills the card and the name, specialty, hospital and website go underneath. “New equipment” takes a headline, the photo of the machine and a caption in Greek and English. The SHSO logo is added by itself.")
+    P("“Make a card” is in the left menu, under “New post”, and also in the library and in the editor. From the menu, once the card is saved, “New post with the card” opens a new post that already holds it.")
+    P("“Make a card” draws the square 1080 × 1080 image for the two kinds of post that go out most often. In “Doctor profile” the photo fills the card and the name, specialty, hospital and website go underneath. “New equipment” takes a headline, the photo of the machine and a caption in Greek and English. The SHSO logo is added by itself.")
     STEPS(["Upload the photo to the library first. For a doctor, tick “People appear” and “They are SHSO staff”, or upload the consent form.",
            "Click “Make a card”, choose the type and the photo and fill in the details. The preview changes as you type.",
-           "If needed, tick partner logos, for example GeSY or the European Union. The list shows the ones uploaded as “SHSO brand kit”.",
+           "If needed, tick partner logos, for example GeSY or the European Union. The list shows the ones in the “Logos and graphics” folder.",
            "Click “Save to library”. From the editor, the card is also added to the post."])
     SHOT("card_en.png", "Figure 5. Making a doctor profile card, with the preview")
     NOTE("The card carries the same consent as its photo. If the photo is deleted, so is the card. A saved card cannot be edited: make a new one and delete the old. The design is close to the designer's cards, not identical. For anything different, upload a finished image.")
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
+    H2("The library's folders")
+    P("Under the search box is a row of shared folders that everyone sees: “All”, “Photos”, “Videos”, “Documents”, “Cards”, “Logos and graphics” and “SHSO brand guidelines”. Each shows how many files it holds. A file sits in one folder only. Photos, videos and documents file themselves by type, and cards go to “Cards” when they are made.")
+    P("You put files in the last two folders yourself. Open the folder and upload the file, or tick “Put it in the Logos and graphics folder” or “Put it in the SHSO brand guidelines folder” in the upload form. “Edit” on a file moves it later. “Make a card” takes its logos from “Logos and graphics”.")
     H2("My folders")
     P("Every user makes their own folders and subfolders in the library, up to four levels deep. Click “New folder”, give it a name and, with the folder open, “Subfolder” to make another inside it. To put a file in a folder, click “Folders” on the file and tick where it should go. Anything you upload while a folder is open goes into it as well.")
     NOTE("Only you see your folders. The files stay in the shared library, with their description and consent, and everyone sees them as before. The same file can sit in different users' folders. Deleting a folder deletes no files.")
     H2("SHSO brand guidelines")
-    P("The brand guidelines are uploaded to the library like any file, with the “SHSO brand guidelines” tick. The “SHSO brand guidelines” button, in the library and in “New post”, opens the documents and the rules for text.")
+    P("The brand guideline documents are uploaded to the library's “SHSO brand guidelines” folder. “Rules for the assistant” in the library, and “SHSO brand guidelines” in “New post”, opens the documents and the rules for text.")
     P("The writing assistant does not read the documents. It follows the rules that an approver or the administrator writes in the same window, up to 4,000 characters: tone, words we use or avoid, hashtags, sign-off. It follows them when it writes, translates, shortens or checks a post and when it drafts a reply to a comment.")
-    P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
-    SHOT("library_en.png", "Figure 4. The media library with the user's folders and the state of each consent")
+    SHOT("library_en.png", "Figure 4. The media library with the shared folders, the user's folders and the state of each consent")
     NOTE("A file whose consent has expired or is missing cannot go into a post. If consent is withdrawn, an approver or the administrator deletes the file. Posts that have not been published lose it and go back to the editor.")
 
     H1("6. Calendar")
@@ -648,7 +656,9 @@ def english():
     P("The “Weekly summary for management” goes out every Monday, after the daily brief's hour, to the addresses the administrator has set. It compares the week with the one before: mentions, tone, subjects, sources, statements and journalist enquiries. “Show the weekly summary” lets you read it before it goes. The “Send … now” buttons send straight away.")
     H2("Statements")
     P("The tab keeps what was said to the media: date, channel, subject, who spoke and the text of the position. A statement is recorded here, or with “Record a statement” under the news item that prompted it. Before a new statement on the same subject, search what has already been said.")
+    P("If the statement or press release exists as Word (.docx) or PDF, drag the file onto “Upload the statement as Word or PDF” at the top of the form. The subject, the text and the date written in the document are filled in; you set the channel and the speaker. The file stays with the record and is downloaded from the “Document” button under the statement. A scanned PDF with no text is attached, but you type the fields.")
     H2("Questions and answers")
+    P("eSocial loads, once, 25 questions the media usually ask: A&E waiting, waiting lists, staffing, strikes, occupancy, equipment, complaints, patients' personal data and others. They carry the mark “Starter text, to be checked”, because their answers are not the Organisation's positions: they hold gaps written as [να συμπληρωθεί: …]. Click “Edit”, write the agreed answer in place of each gap and save. The mark goes once no gap is left. While a question is a starter text the assistant does not use it in draft replies. Delete those you do not need; they are not loaded again.")
     P("For each subject, for example waiting lists or A&E, the sheet holds the questions the media ask and the agreed answer. Open the subject's sheet before an interview. “Copy sheet” copies all the subject's questions and answers, to paste into an e-mail or a document. Under each answer you can see when it last changed and who changed it.")
     H2("Journalists' enquiries")
     P("Each enquiry is logged with subject, outlet, journalist, what they ask and the deadline for the answer. Open ones are sorted by deadline and those past it are marked “Overdue”. When it has been answered, click “Answered” and write what was said. Those that will not be answered are closed as “Declined”. Only people who can write to the tab see it; read-only users do not.")

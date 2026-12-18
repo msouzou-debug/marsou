@@ -29,13 +29,35 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 export function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => void; onClose: () => void }) {
   const { L, err, toast } = useApp();
   const [f, setF] = useState<any>(st);
+  const [doc, setDoc] = useState<File | null>(null);   // kept with the record when the form is saved
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  const WHY: Record<string, [string, string]> = {
+    NOT_DOC: ["Δεκτά είναι αρχεία Word (.docx) και PDF.", "Word (.docx) and PDF files are accepted."],
+    OLD_DOC: ["Το παλιό αρχείο Word (.doc) δεν διαβάζεται. Αποθηκεύστε το ως .docx ή PDF.", "The old Word format (.doc) cannot be read. Save it as .docx or PDF."],
+    NO_TEXT: ["Το αρχείο δεν έχει κείμενο που διαβάζεται (π.χ. σαρωμένο PDF). Επισυνάπτεται στην καταγραφή, αλλά τα πεδία τα γράφετε εσείς.", "The file has no readable text (for example a scanned PDF). It is attached to the record, but you type the fields."],
+    LOCKED: ["Το PDF είναι κλειδωμένο με κωδικό.", "The PDF is locked with a password."],
+    NO_PDF_READER: ["Η ανάγνωση PDF δεν έχει εγκατασταθεί στον διακομιστή. Το αρχείο επισυνάπτεται, τα πεδία τα γράφετε εσείς.", "PDF reading is not installed on the server. The file is attached; you type the fields."] };
+  const read = (file?: File | null) => { if (!file) return;
+    if ((f.text || "").trim() && !confirm(L("Να αντικατασταθούν το θέμα και το κείμενο με όσα γράφει το έγγραφο;", "Replace the subject and the text with what the document says?"))) { setDoc(file); return; }
+    const fd = new FormData(); fd.append("file", file); setBusy(true);
+    api.post("/statements/read", fd).then((r: any) => { setDoc(file); setF((x: any) => ({ ...x, topic: r.topic || x.topic, text: r.text || x.text, said_on: r.said_on || x.said_on, channel: r.channel || x.channel }));
+      toast(r.cut ? L("Το έγγραφο ήταν μακρύ· στο κείμενο μπήκαν οι πρώτοι 6.000 χαρακτήρες. Ολόκληρο το αρχείο μένει στην καταγραφή.", "The document was long; the first 6,000 characters went into the text. The whole file stays with the record.") : L("Τα πεδία συμπληρώθηκαν από το έγγραφο. Ελέγξτε τα πριν αποθηκεύσετε.", "The fields were filled in from the document. Check them before saving.")); })
+      .catch((e: any) => { const w = WHY[e?.message]; if (["NO_TEXT", "NO_PDF_READER"].includes(e?.message)) setDoc(file); w ? toast(L(w[0], w[1])) : err(e); }).finally(() => setBusy(false)); };
   const save = (e: any) => {
     e.preventDefault();
     const body = { said_on: f.said_on, channel: f.channel, outlet: f.outlet || "", topic: f.topic, text: f.text, url: f.url || "", speaker: f.speaker || "", inbox_item_id: f.inbox_item_id || null };
-    (f.id ? api.put(`/statements/${f.id}`, body) : api.post("/statements", body)).then(() => { toast(L("Η δήλωση καταγράφηκε.", "The statement is recorded.")); onDone(); }).catch(err);
+    (f.id ? api.put(`/statements/${f.id}`, body) : api.post("/statements", body)).then(async (s: any) => {
+      if (doc) { const fd = new FormData(); fd.append("file", doc); await api.put(`/statements/${s.id}/file`, fd).catch(err); }
+      toast(L("Η δήλωση καταγράφηκε.", "The statement is recorded.")); onDone(); }).catch(err);
   };
   return <Modal wide title={f.id ? L("Αλλαγή δήλωσης", "Edit statement") : L("Καταγραφή δήλωσης", "Record a statement")} onClose={onClose}><form className="stack" onSubmit={save}>
+    <label className="maildrop" data-over={over || undefined} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
+      <b>{busy ? "…" : L("Ανέβασμα της δήλωσης σε Word ή PDF", "Upload the statement as Word or PDF")}</b>
+      <span className="small muted">{L("Σύρετε εδώ το αρχείο ή πατήστε για να το επιλέξετε. Το θέμα, το κείμενο και η ημερομηνία συμπληρώνονται από το έγγραφο, και το αρχείο μένει στην καταγραφή.", "Drag the file here or click to choose it. Subject, text and date are filled in from the document, and the file stays with the record.")}</span>
+      {(doc || f.file_name) && <span className="small"><b>{L("Έγγραφο: ", "Document: ")}{doc ? doc.name : f.file_name}</b>{doc && f.file_name ? L(" (θα αντικαταστήσει το " + f.file_name + ")", " (will replace " + f.file_name + ")") : ""}</span>}
+      <input type="file" accept=".docx,.pdf" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={busy} onChange={e => { read(e.target.files?.[0]); e.target.value = ""; }} /></label>
     <div className="row">
       <Field label={L("Ημερομηνία", "Date")}><input type="date" value={f.said_on} max={today()} onChange={set("said_on")} required /></Field>
       <Field label={L("Μέσο", "Channel")}><select value={f.channel} onChange={set("channel")}>{Object.keys(CHAN).map(k => <option key={k} value={k}>{L(...CHAN[k])}</option>)}</select></Field>
@@ -72,7 +94,7 @@ export function Statements() {
       <div className="row"><b>{s.topic}</b><span className="pill draft">{L(...(CHAN[s.channel] || CHAN.other))}</span><span className="sp" />
         <span className="muted small">{fmtDay(s.said_on)}{s.outlet && " · " + s.outlet}{s.speaker && " · " + s.speaker}</span></div>
       <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
-      <div className="row">{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
+      <div className="row">{s.file_name && <a className="btn sm" href={`/api/statements/${s.id}/file`} download>{L("Έγγραφο: ", "Document: ")}{s.file_name}</a>}{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
         {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
         <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
     </article>)}

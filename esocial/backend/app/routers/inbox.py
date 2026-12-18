@@ -6,12 +6,17 @@ Rights Office and internal notes. The assistant only suggests a reply; nothing i
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+import io
+import re
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, inbox, mailer, rules, runtime
+from .. import ai, audit, auth, inbox, mailer, mailfile, rules, runtime
+from ..storage import new_key, store
 from . import library
 from ..common import TZ, iso, today
 from ..config import settings
@@ -275,7 +280,7 @@ def brief_now(user: User = Depends(auth.require("spokes.edit")), db: Session = D
 
 def _st_out(s: Statement) -> dict:
     return {"id": s.id, "said_on": s.said_on.isoformat(), "channel": s.channel, "outlet": s.outlet, "topic": s.topic, "text": s.text,
-            "url": s.url, "speaker": s.speaker, "inbox_item_id": s.inbox_item_id, "created_by": s.created_by, "created_at": iso(s.created_at)}
+            "url": s.url, "speaker": s.speaker, "inbox_item_id": s.inbox_item_id, "file_name": s.file_name or "", "created_by": s.created_by, "created_at": iso(s.created_at)}
 
 
 class StatementIn(BaseModel):
@@ -342,4 +347,108 @@ def delete_statement(sid: int, user: User = Depends(_st_editor), db: Session = D
     if not s:
         raise HTTPException(404, "Not found")
     audit.log(db, user, "statement.delete", "statement", s.id, _st_out(s), None)
+    if s.file_key:
+        _drop(s.file_key)
     db.delete(s)
+
+
+# ---------------- the statement as a document ----------------
+MONTHS = ["ιανουαρ", "φεβρουαρ", "μαρτ", "απριλ", "μα", "ιουν", "ιουλ", "αυγουστ", "σεπτεμβρ", "οκτωβρ", "νοεμβρ", "δεκεμβρ"]
+DOC_TYPES = {b"%PDF-": ("pdf", "application/pdf"), b"PK\x03\x04": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
+MAX_DOC = 25 * 1024 * 1024
+
+
+def _drop(key: str) -> None:
+    try:
+        store().delete(key)
+    except Exception:   # a file that is already gone must not stop the record from being changed
+        pass
+
+
+def _doc_date(text: str) -> Optional[date]:
+    """The first date written in the document that is not in the future: 18/12/2026, 18.12.2026 or 18 Δεκεμβρίου 2026."""
+    found = []
+    for m in re.finditer(r"\b(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d\d)\b", text[:3000]):
+        found.append((m.start(), int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    for m in re.finditer(r"\b(\d{1,2})\s+([^\W\d_]+)\s+(20\d\d)\b", text[:3000]):
+        w = inbox.fold(m.group(2))
+        hit = [i for i, stem in enumerate(MONTHS, 1) if w.startswith(stem) and (stem != "μα" or w in ("μαιου", "μαιος", "μαη"))]
+        if hit:
+            found.append((m.start(), int(m.group(1)), hit[0], int(m.group(3))))
+    for _, d, mo, y in sorted(found):
+        try:
+            got = date(y, mo, d)
+        except ValueError:
+            continue
+        if got <= today():
+            return got
+    return None
+
+
+async def _doc(file: UploadFile) -> tuple[bytes, str, str]:
+    data = await file.read(MAX_DOC + 1)
+    if len(data) > MAX_DOC:
+        raise HTTPException(413, "The file is larger than 25 MB")
+    kind = next((v for k, v in DOC_TYPES.items() if data.startswith(k)), None)
+    if not kind:
+        raise HTTPException(422, "OLD_DOC" if data[:8] == mailfile.CFB else "NOT_DOC")
+    return data, kind[0], kind[1]
+
+
+@router.post("/statements/read")
+async def read_statement(file: UploadFile = File(...), user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    """Reads a statement or press release (Word .docx or PDF) and returns the fields of the form. Nothing is stored here."""
+    data, _, _ = await _doc(file)
+    try:
+        m = mailfile.parse(data, file.filename or "")
+    except mailfile.NotMail as e:
+        raise HTTPException(422, str(e) if str(e) in ("NO_TEXT", "LOCKED", "NO_PDF_READER") else "NOT_DOC")
+    lines = [ln.strip() for ln in m["body"].splitlines()]
+    generic = ("δελτιο τυπου", "ανακοινωση", "ανακοινωση τυπου", "δηλωση", "press release", "statement")
+    title = next((ln for ln in lines if len(ln) >= 4 and inbox.fold(ln).strip(" :.-") not in generic and not _doc_date(ln)), "")
+    if title and len(title) <= 200:
+        m["subject"] = title   # the headline, not the words "Press release" above it
+    body = "\n".join(lines[lines.index(m["subject"]) + 1:]).strip() if m["subject"] in lines else m["body"]
+    press = bool(re.search(r"δελτιο τυπου|ανακοινωση|press release", inbox.fold(m["body"][:400])))
+    got = _doc_date(m["body"])
+    audit.log(db, user, "statement.read", "statement", None, None, {"bytes": len(data), "chars": len(m["body"])})
+    return {"topic": m["subject"][:200], "text": (body or m["body"])[:6000], "cut": len(body or m["body"]) > 6000,
+            "said_on": got.isoformat() if got else None, "channel": "release" if press else None}
+
+
+@router.put("/statements/{sid}/file")
+async def attach_statement(sid: int, file: UploadFile = File(...), user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    """Keeps the document with the record. A new document replaces the one before it."""
+    s = db.get(Statement, sid)
+    if not s:
+        raise HTTPException(404, "Not found")
+    data, ext, mime = await _doc(file)
+    name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()[:190] or f"statement.{ext}"
+    key = new_key("statements", "x." + ext, prefix="desk")
+    store().put(key, io.BytesIO(data), mime)
+    if s.file_key:
+        _drop(s.file_key)
+    s.file_key, s.file_name, s.file_mime = key, name, mime
+    audit.log(db, user, "statement.file", "statement", s.id, None, {"name": name, "bytes": len(data)})
+    return _st_out(s)
+
+
+@router.delete("/statements/{sid}/file", status_code=204)
+def detach_statement(sid: int, user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    s = db.get(Statement, sid)
+    if not s or not s.file_key:
+        raise HTTPException(404, "Not found")
+    audit.log(db, user, "statement.file", "statement", s.id, {"name": s.file_name}, None)
+    _drop(s.file_key)
+    s.file_key = s.file_name = s.file_mime = ""
+
+
+@router.get("/statements/{sid}/file")
+def statement_file(sid: int, user: User = Depends(auth.require("spokes.view")), db: Session = Depends(get_db)):
+    s = db.get(Statement, sid)
+    if not s or not s.file_key:
+        raise HTTPException(404, "Not found")
+    safe = s.file_name.encode("ascii", "ignore").decode().replace('"', "").strip() or "statement." + s.file_key.rsplit(".", 1)[-1]
+    from urllib.parse import quote
+    return StreamingResponse(store().stream(s.file_key), media_type=s.file_mime or "application/octet-stream", headers={
+        "Content-Disposition": f"attachment; filename=\"{safe}\"; filename*=UTF-8''{quote(s.file_name)}", "X-Content-Type-Options": "nosniff"})

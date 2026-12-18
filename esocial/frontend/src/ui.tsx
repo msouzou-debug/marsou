@@ -50,6 +50,7 @@ export const ICON: Record<string, JSX.Element> = {
   overview: P("M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
   calendar: P("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"),
   compose: P("M12 5v14M5 12h14"),
+  card: P("M4 5h16v14H4zM8 15h8M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0"),
   campaigns: P("M4 14V9l11-5v15L4 14zM15 9a3 3 0 0 1 0 6M7 15v4h3"),
   approvals: P("M5 12l5 5L20 7"),
   ideas: P("M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.800 1-2.500A6 6 0 0 0 12 3z"),

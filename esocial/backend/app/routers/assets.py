@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, convert, rules
+from .. import common, audit, auth, convert, rules
 from ..common import asset_out, today
 from ..config import settings
 from ..db import get_db, now
@@ -32,8 +32,18 @@ def _load(db: Session, asset_id: int, user: User) -> Asset:
     return a
 
 
+@router.get("/shelves")
+def shelves(user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    """How many files the caller can see in each shared folder of the library."""
+    n = dict.fromkeys(common.SHELVES, 0)
+    for a in db.scalars(select(Asset).where(Asset.deleted_at.is_(None))):
+        if _can_see(user, a):
+            n[common.shelf(a)] += 1
+    return {"all": sum(n.values()), **n}
+
+
 @router.get("")
-def list_assets(q: str = "", kind: str = "", unit: str = "", brand: bool = False, guide: bool = False, folder: int = 0, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+def list_assets(q: str = "", kind: str = "", shelf: str = "", unit: str = "", brand: bool = False, guide: bool = False, folder: int = 0, user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
     rows = db.scalars(select(Asset).where(Asset.deleted_at.is_(None)).order_by(Asset.id.desc())).all()
     ql = q.strip().lower()
     out = []
@@ -43,6 +53,8 @@ def list_assets(q: str = "", kind: str = "", unit: str = "", brand: bool = False
         mine.setdefault(aid, []).append(fid)
     for a in rows:
         if not _can_see(user, a) or (kind and a.kind != kind) or (unit and a.unit_key != unit) or (brand and not a.brand) or (guide and not a.guide):
+            continue
+        if shelf and common.shelf(a) != shelf:
             continue
         if folder and folder not in mine.get(a.id, ()):
             continue

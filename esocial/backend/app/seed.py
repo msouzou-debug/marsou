@@ -111,6 +111,14 @@ def reference(db, samples=False):
         db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st, smp in ACCOUNTS if not smp and n not in nets)
     if not db.scalar(select(PostTemplate.id).limit(1)):
         db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES)
+    if not db.get(AppSetting, "_qa_starter"):  # loaded once: a question the desk later deletes does not come back
+        from . import faq
+        from .models import QaItem
+        have = {(r.topic, r.question) for r in db.scalars(select(QaItem))}
+        for topic, question, answer in faq.STARTER:
+            if (topic, question) not in have:
+                db.add(QaItem(topic=topic, question=question, answer=answer, template=True, updated_by="eSocial"))
+        db.add(AppSetting(key="_qa_starter", value="1", updated_by="eSocial"))
     if not db.get(AppSetting, "_templates_2"):  # loaded once: a template the users later delete does not come back
         have_t = set(db.scalars(select(PostTemplate.name_el)))
         db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES_2 if a not in have_t)
