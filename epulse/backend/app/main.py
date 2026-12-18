@@ -50,5 +50,6 @@ if os.path.isdir(_dist):
             return JSONResponse({"detail": "Not found"}, status_code=404)
         f = os.path.abspath(os.path.join(_dist, path))
         if path and f.startswith(os.path.abspath(_dist) + os.sep) and os.path.isfile(f):
-            return FileResponse(f)
-        return FileResponse(os.path.join(_dist, "index.html"))
+            # hashed files under /assets never change; the rest (icons, manifest) may, so the browser must ask each time
+            return FileResponse(f, headers={"Cache-Control": "no-cache"})
+        return FileResponse(os.path.join(_dist, "index.html"), headers={"Cache-Control": "no-cache"})

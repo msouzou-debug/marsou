@@ -1,11 +1,12 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { AppCtx, emptyFilters, Filters, pick, preset, qs, useApp, useT } from "./ctx";
-import { Admin, Help } from "./pages/Admin";
+import { Admin, Help, Versions } from "./pages/Admin";
 import { Insights, Reports } from "./pages/Insights";
 import { MODULE_PAGES } from "./pages/Modules";
 import { Sources } from "./pages/Sources";
 import { Missing, PulseStrip, PwInput, useFmt } from "./ui";
+import { APP_VERSION, hardRefresh } from "./version";
 
 const useHash = () => {
   const [h, set] = useState(location.hash.replace(/^#\/?/, "") || "a");
@@ -124,7 +125,7 @@ function Shell() {
   useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [menu]);
   const q = qs(filters, lang);
   useEffect(() => { api.get(`/module/a?${q}`).then((d) => setPulse(d.series.map((s: any) => s.sessions))).catch(() => setPulse([])); }, [filters.start, filters.end]);
-  const extra: [string, string, string, boolean][] = [["reports", "Αναφορές", "Reports", true], ["sources", "Πηγές δεδομένων", "Data sources", true], ["admin", "Διαχείριση", "Administration", user.perms.users || user.perms.annotate], ["help", "Εγχειρίδια", "Manuals", true]];
+  const extra: [string, string, string, boolean][] = [["reports", "Αναφορές", "Reports", true], ["sources", "Πηγές δεδομένων", "Data sources", true], ["admin", "Διαχείριση", "Administration", user.perms.users || user.perms.annotate], ["help", "Εγχειρίδια", "Manuals", true], ["versions", "Εκδόσεις", "Versions", true]];
   const mod = NAV.find((n) => n[0] === route);
   const titles: Record<string, [string, string, string, string]> = {
     reports: ["Αναφορές", "Reports", "Μηνιαία και τριμηνιαία αναφορά για τη Διοίκηση, σε PDF.", "Monthly and quarterly report for management, as PDF."],
@@ -132,6 +133,10 @@ function Shell() {
     admin: ["Διαχείριση", "Administration", "Χρήστες, στόχοι, κατάλογος σελίδων και ημερολόγιο ελέγχου.", "Users, targets, page catalogue and audit log."],
     help: ["Εγχειρίδια", "Manuals", "Ο οδηγός, το αρχείο ελέγχου αποδοχής και τι σημαίνει κάθε δείκτης.", "The guide, the acceptance-test workbook and what each indicator means."],
   };
+  titles.versions = ["Εκδόσεις", "Versions", "Τι άλλαξε σε κάθε έκδοση και πώς μπαίνει το ePulse στο κινητό.", "What changed in each version and how to put ePulse on a phone."];
+  const [live, setLive] = useState<string>(meta.version);
+  useEffect(() => { const chk = () => { if (!document.hidden) fetch("/api/health", { cache: "no-store" }).then((r) => r.json()).then((h) => h.version && setLive(h.version)).catch(() => {}); };
+    document.addEventListener("visibilitychange", chk); const t = setInterval(chk, 30 * 60 * 1000); return () => { document.removeEventListener("visibilitychange", chk); clearInterval(t); }; }, []);
   const title = mod ? T(mod[2], mod[3]) : T(titles[route]?.[0] || "", titles[route]?.[1] || "");
   const sub = mod ? T(...SUBS[route]) : T(titles[route]?.[2] || "", titles[route]?.[3] || "");
   const Page = mod && route !== "j" ? MODULE_PAGES[route] : null;
@@ -157,10 +162,12 @@ function Shell() {
         <div className="foot">
           <div><b>{user.name}</b><div className="muted">{user.roles.map((r: string) => pick(meta.roles.find((x: any) => x.key === r), lang)).join(", ")}</div></div>
           <div className="row"><button className="btn link" onClick={() => setLang(lang === "el" ? "en" : "el")}>{lang === "el" ? "English" : "Ελληνικά"}</button><button className="btn link" onClick={signOut}>{T("Έξοδος", "Sign out")}</button></div>
+          <div className="row"><a className="btn link" href="#/versions">{T("Έκδοση", "Version")} {APP_VERSION}</a><button className="btn link" onClick={hardRefresh}>{T("Ανανέωση εφαρμογής", "Refresh the app")}</button></div>
           <img src="/logo/okypy_logo_full.png" alt="ΟΚΥπΥ" />
         </div>
       </aside>
       <main className="main">
+        {live !== APP_VERSION && <div className="update" role="status"><span>{T(`Υπάρχει νέα έκδοση του ePulse (${live}). Η συσκευή δείχνει την ${APP_VERSION}.`, `A new version of ePulse is available (${live}). This device shows ${APP_VERSION}.`)}</span><button className="btn" onClick={hardRefresh}>{T("Ανανέωση εφαρμογής", "Refresh the app")}</button></div>}
         {meta.demo && <div className="demo"><b>DEMO</b><span className="long">{T("Δοκιμαστικά δεδομένα. Δεν είναι μετρήσεις της ιστοσελίδας του ΟΚΥπΥ. Θα αντικατασταθούν μόλις συνδεθούν οι πηγές.", "Demo data. These are not measurements of the SHSO website. They are replaced as soon as the sources are connected.")}</span><span className="short">{T("Δοκιμαστικά δεδομένα, όχι πραγματικές μετρήσεις.", "Demo data, not real measurements.")}</span> <a href="#/sources">{T("Πηγές δεδομένων", "Data sources")}</a></div>}
         <div className="head">
           <div><h1>{title}</h1><p className="sub">{sub}</p></div>
@@ -169,7 +176,7 @@ function Shell() {
         </div>
         {filtered && <FilterBar />}
         <div className="body">
-          {Page ? <Page /> : route === "j" ? <Insights /> : route === "reports" ? <Reports /> : route === "sources" ? <Sources /> : route === "admin" ? <Admin /> : <Help />}
+          {Page ? <Page /> : route === "j" ? <Insights /> : route === "reports" ? <Reports /> : route === "sources" ? <Sources /> : route === "admin" ? <Admin /> : route === "versions" ? <Versions /> : <Help />}
         </div>
         <div className="accent" />
       </main>

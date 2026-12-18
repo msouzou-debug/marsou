@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { pick, useApp, useT } from "../ctx";
 import { Panel, Table, useFmt } from "../ui";
+import { APP_VERSION, hardRefresh, installed, LOG } from "../version";
 
 function Users() {
   const { meta, lang } = useApp(); const T = useT(); const f = useFmt();
@@ -113,5 +114,26 @@ export function Help() {
       </ul>
     </Panel>
     <p className="note">ePulse {meta.version} · {T("Οργανισμός Κρατικών Υπηρεσιών Υγείας (ΟΚΥπΥ)", "State Health Services Organisation (SHSO)")}</p>
+  </>);
+}
+
+export function Versions() {
+  const T = useT(); const { meta, lang } = useApp(); const app = installed();
+  return (<>
+    <Panel title={T("Αυτή η συσκευή", "This device")} actions={<button className="btn pri" onClick={hardRefresh}>{T("Ανανέωση εφαρμογής", "Refresh the app")}</button>}>
+      <p>{T("Έκδοση στη συσκευή", "Version on this device")}: <b>{APP_VERSION}</b> · {T("Έκδοση στον διακομιστή", "Version on the server")}: <b>{meta.version}</b> · {app ? T("Ανοίγει ως εφαρμογή", "Running as an app") : T("Ανοίγει στον φυλλομετρητή", "Running in the browser")}</p>
+      <p className="note">{T("Η «Ανανέωση εφαρμογής» σβήνει ό,τι κράτησε η συσκευή από παλιότερη έκδοση και φορτώνει ξανά το ePulse από τον διακομιστή. Δεν σας αποσυνδέει και δεν αλλάζει δεδομένα.", "“Refresh the app” drops whatever the device kept from an older version and loads ePulse again from the server. It does not sign you out and changes no data.")}</p>
+    </Panel>
+    <Panel title={T("Το ePulse ως εφαρμογή στο κινητό", "ePulse as an app on your phone")}>
+      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+        <li><b>iPhone / iPad (Safari):</b> {T("πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».", "tap Share, then “Add to Home Screen”.")}</li>
+        <li><b>Android (Chrome):</b> {T("πατήστε το μενού με τις τρεις τελείες και μετά «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση εφαρμογής».", "tap the three-dot menu, then “Add to Home screen” or “Install app”.")}</li>
+      </ul>
+      {!window.isSecureContext && <p className="note">{T("Η σύνδεση είναι απλό HTTP. Στο Android το εικονίδιο ανοίγει το ePulse μέσα στο Chrome μέχρι να ενεργοποιηθεί το HTTPS. Στο iPhone ανοίγει ήδη σε πλήρη οθόνη.", "The connection is plain HTTP. On Android the icon opens ePulse inside Chrome until HTTPS is switched on. On iPhone it already opens full screen.")}</p>}
+    </Panel>
+    <Panel title={T("Ιστορικό εκδόσεων", "Version log")}>
+      {LOG.map((x) => <div key={x.v} className="ver"><h4>{x.v} <span className="muted">· {x.date}</span>{x.v === meta.version && <span className="chip green">{T("Τρέχουσα", "Current")}</span>}</h4>
+        <ul>{x[lang as "el" | "en"].map((t, i) => <li key={i}>{t}</li>)}</ul></div>)}
+    </Panel>
   </>);
 }

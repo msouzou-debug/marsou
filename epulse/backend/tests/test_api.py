@@ -176,3 +176,10 @@ def test_monthly_ga4_file_replaces_demo_and_invents_nothing(login):
     assert up("20261101", "20261130").json()["rows"] == 3  # loading the month again replaces it
     assert c.get("/api/module/a?start=2026-11-01&end=2026-11-30").json()["kpis"][4]["value"] == 125
     assert c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el"}).status_code == 200
+
+
+def test_version_log_matches_the_server_version():
+    import os, re
+    from app import api as _api
+    ts = open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "version.ts"), encoding="utf-8").read()
+    assert re.search(r'\{ v: "([\d.]+)"', ts).group(1) == _api.VERSION

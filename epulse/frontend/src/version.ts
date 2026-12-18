@@ -1,0 +1,37 @@
+/** The version this front end was built as, and what changed in each release. The server's VERSION must match the
+ *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
+export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.3.0", date: "18/12/2026",
+    el: ["Το ePulse ανοίγει ως εφαρμογή σε iPhone και Android, από εικονίδιο στην αρχική οθόνη.", "Νέα οθόνη «Εκδόσεις» με το ιστορικό αλλαγών.", "Κουμπί «Ανανέωση εφαρμογής», που φορτώνει ξανά την τελευταία έκδοση.", "Ειδοποίηση όταν η συσκευή δείχνει παλιά έκδοση."],
+    en: ["ePulse opens as an app on iPhone and Android, from an icon on the home screen.", "New “Versions” screen with the change history.", "“Refresh the app” button, which loads the latest version again.", "A notice when the device shows an old version."] },
+  { v: "1.2.1", date: "15/12/2026",
+    el: ["Προαιρετικό πεδίο για το developer token του Google Ads.", "Πιο καθαρό μήνυμα όταν η δοκιμή του ψηφιακού βοηθού αποτυγχάνει."],
+    en: ["Optional field for the Google Ads developer token.", "Clearer message when the assistant test fails."] },
+  { v: "1.2.0", date: "15/12/2026",
+    el: ["Φόρτωση πραγματικών στοιχείων από μηνιαίο αρχείο του Google Analytics (Σελίδες και οθόνες).", "Τα δοκιμαστικά δεδομένα σβήνονται μόλις φορτωθεί πραγματικό αρχείο.", "Ό,τι δεν περιέχει το αρχείο εμφανίζεται ως «δεν μετριέται», ποτέ ως μηδέν."],
+    en: ["Real figures loaded from a monthly Google Analytics file (Pages and screens).", "Demo data is deleted once a real file is loaded.", "Whatever the file lacks shows as “not measured”, never as zero."] },
+  { v: "1.1.1", date: "03/12/2026",
+    el: ["Σενάρια ελέγχου για κινητό και ενότητα για το κινητό στο εγχειρίδιο."],
+    en: ["Phone test scenarios and a phone section in the manual."] },
+  { v: "1.1.0", date: "03/12/2026",
+    el: ["Όλες οι οθόνες προσαρμόζονται σε κινητό (iPhone και Android)."],
+    en: ["Every screen adapts to phones (iPhone and Android)."] },
+  { v: "1.0.2", date: "03/12/2026",
+    el: ["Εμφάνιση και απόκρυψη του κωδικού στα πεδία κωδικού."],
+    en: ["Show and hide the password in password fields."] },
+  { v: "1.0.1", date: "03/12/2026",
+    el: ["Πρώτη εγκατάσταση στον διακομιστή των e-apps."],
+    en: ["First installation on the e-apps server."] },
+];
+export const APP_VERSION = LOG[0].v;
+
+/** Drops anything the browser kept from an older build, then loads the app again from the server. */
+export async function hardRefresh() {
+  try { if ("caches" in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch { /* not available on plain HTTP */ }
+  try { if (navigator.serviceWorker) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister())); } catch { /* same */ }
+  try { await fetch("/", { cache: "reload", credentials: "same-origin" }); } catch { /* offline: the reload below reports it */ }
+  location.replace("/?r=" + Date.now() + location.hash);
+}
+
+/** True when the page runs from a home-screen icon and not in a browser tab. */
+export const installed = () => matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;

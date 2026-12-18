@@ -182,3 +182,6 @@ td .p { color: var(--soft); font-size: 12.5px; display: block; overflow-wrap: an
 .pw .eye:hover { color: var(--deep, #1B75BB); } .pw .eye:focus-visible { outline: 2px solid var(--blue, #069FEC); outline-offset: 1px; }
 
 .note-file { border-left: 4px solid #069FEC; background: #F3FAFE; font-size: 13.5px; line-height: 1.5; }
+.update { background: #EAF6FD; border-bottom: 1px solid #BFE3F8; color: var(--deep); padding: 8px 28px; font-size: 14px; font-weight: 600; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ver { padding: 10px 0; border-top: 1px solid var(--line); } .ver:first-child { border-top: 0; padding-top: 0; } .ver h4 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; } .ver ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (max-width: 900px) { .update { padding: 8px 16px; } }
