@@ -11,6 +11,7 @@ everything a read-only user reads and works in the spokesperson's screen; it wri
 import re as _re
 from datetime import date
 
+SHARED_UNITS = {"central", "shso"}   # head office and organisation-wide items are shared with every hospital
 RKEYS = ["admin", "approver", "editor", "contrib", "inbox", "viewer", "spokes"]
 RNAMES = {
     "admin": {"el": "Διαχειριστής", "en": "Administrator"},

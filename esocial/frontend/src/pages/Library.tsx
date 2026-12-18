@@ -3,6 +3,7 @@ import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
 import { CardMaker } from "./Cards";
+import { BrandGuide, Folder, FolderBar, FolderPick } from "./LibraryExtras";
 
 export function ConsentLine({ a }: { a: any }) {
   const { L } = useApp();
@@ -82,6 +83,7 @@ export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]
     if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
     fd.set("captions", String(fd.get("captions") === "on"));
     fd.set("brand", String(fd.get("brand") === "on"));
+    fd.set("guide", String(fd.get("guide") === "on"));
     setBusy(true);
     // Several files: one upload each, in the order chosen, with the same details and a numbered title.
     const many = from === "device" && files.length > 1, name = String(fd.get("name_el") || ""), done: any[] = [];
@@ -133,10 +135,12 @@ export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]
     <Field label={L("Περιγραφή για όσους δεν βλέπουν την εικόνα (ελληνικά)", "Description for people who can't see it (Greek)")}><textarea name="alt_el" required style={{ minHeight: 70 }} /></Field>
     <Field label={L("Περιγραφή στα αγγλικά", "Description in English")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" name="alt_en" /></Field>
     <div className="row">
-      <Field label={L("Νοσοκομείο", "Hospital")}><select name="unit">{units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
+      <Field label={L("Αφορά", "Belongs to")}><select name="unit" aria-describedby="unit-help">{units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
       <Field label={L("Ετικέτες", "Tags")} opt={L("με κόμμα", "comma separated")}><input type="text" name="tags" /></Field>
     </div>
+    <p id="unit-help" className="small muted" style={{ margin: "0 0 6px" }}>{L("«ΟΚΥπΥ (γενικά)» για ό,τι αφορά όλο τον Οργανισμό και όχι ένα νοσοκομείο.", "“SHSO (general)” for anything about the whole organisation and not one hospital.")}</p>
     <label className="check"><input type="checkbox" name="brand" /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο", "SHSO brand kit: an approved logo, frame or template")}</span></label>
+    <label className="check"><input type="checkbox" name="guide" /><span>{L("Οδηγός ταυτότητας του ΟΚΥπΥ (brand guidelines): έγγραφο με τους κανόνες", "SHSO brand guidelines: a document with the rules")}</span></label>
     <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
       <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
     {people && <label className="check" style={{ marginLeft: 26 }}><input type="checkbox" checked={staff} onChange={e => setStaff(e.target.checked)} />
@@ -163,7 +167,7 @@ export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]
 
 function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCancel: () => void }) {
   const { L, err } = useApp();
-  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, consent_valid_to: a.consent?.valid_to || "", staff: !!a.staff });
+  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, guide: !!a.guide, consent_valid_to: a.consent?.valid_to || "", staff: !!a.staff });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -176,6 +180,7 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
     <Field label={L("Περιγραφή (αγγλικά)", "Description (English)")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.alt_en} onChange={set("alt_en")} /></Field>
     <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
     <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ", "SHSO brand kit")}</span></label>
+    <label className="check"><input type="checkbox" checked={f.guide} onChange={set("guide")} /><span>{L("Οδηγός ταυτότητας του ΟΚΥπΥ (brand guidelines)", "SHSO brand guidelines")}</span></label>
     {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
     {["image", "video"].includes(a.kind) && <label className="check"><input type="checkbox" checked={f.staff} onChange={set("staff")} disabled={!!a.staff && !a.consent} />
       <span>{L("Εικονίζεται προσωπικό του ΟΚΥπΥ. Η συγκατάθεση τηρείται στο Μάρκετινγκ, χωρίς έντυπο εδώ.", "SHSO staff appear. Consent is held by Marketing, with no form here.")}{a.staff && a.staff_by && <span className="muted"> ({a.staff_by})</span>}
@@ -189,15 +194,20 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
 export function Library() {
   const { L, B, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
-  const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [brand, setBrand] = useState(false);
+  const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [brand, setBrand] = useState(false); const [guide, setGuide] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0);
+  const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
+  useEffect(() => { loadFolders(); }, []);
   const [modal, setModal] = useState<any>(null);
   const [over, setOver] = useState(false);
   const up = can("lib.upload");
   const hasFiles = (e: any) => Array.from(e.dataTransfer?.types || []).includes("Files");
   const drop = (e: any) => { if (!up || modal || !hasFiles(e)) return; e.preventDefault(); setOver(false);
     droppedFiles(e.dataTransfer).then(list => list.length ? setModal({ upload: true, initial: list }) : toast(L("Δεν βρέθηκαν αρχεία σε ό,τι σύρατε.", "No files were found in what you dropped."))); };
-  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}${brand ? "&brand=true" : ""}`).then(setRows).catch(err);
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind, brand]);
+  const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}${brand ? "&brand=true" : ""}${guide ? "&guide=true" : ""}${folder ? "&folder=" + folder : ""}`).then(setRows).catch(err);
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind, brand, guide, folder]);
+  // what is uploaded while a folder is open goes into that folder as well
+  const file = async (list: any[]) => { if (folder) { for (const a of list) await api.put(`/folders/${folder}/assets/${a.id}`).catch(err); loadFolders(); } };
   const del = async (a: any) => {
     if (!confirm(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
     try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
@@ -208,10 +218,13 @@ export function Library() {
       <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
       <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
       <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={brand} onChange={e => setBrand(e.target.checked)} /><span>{L("Γραφιστικό υλικό", "Brand kit")}</span></label>
+      <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={guide} onChange={e => setGuide(e.target.checked)} /><span>{L("Οδηγοί ταυτότητας", "Guidelines")}</span></label>
+      <button className="btn" onClick={() => setModal({ guide: true })}>{L("Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines")}</button>
       {can("lib.upload") && <button className="btn" onClick={() => setModal({ card: true })}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
-    {rows && rows.length === 0 && <div className="card"><Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
+    <FolderBar folders={folders} cur={folder} setCur={setFolder} reload={loadFolders} />
+    {rows && rows.length === 0 && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
     <div className="lib">{(rows || []).map(a => <article key={a.id} className="asset">
       <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Προβολή αρχείου ", "View file ") + B(a)}>
         {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{L(...KIND[a.kind])}</span>}</a>
@@ -220,6 +233,7 @@ export function Library() {
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
         {a.source === "card" && <span className="pill draft" style={{ alignSelf: "flex-start" }}>{L("Κάρτα του eSocial", "eSocial card")}</span>}
         {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Γραφιστικό υλικό", "Brand kit")}</span>}
+        {a.guide && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Οδηγός ταυτότητας", "Brand guidelines")}</span>}
         <ConsentLine a={a} />
         {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}
         {a.convert_status === "failed" && <span className="neg small">{L("Η μετατροπή απέτυχε. Ανεβάστε το αρχείο ως MP4 ή JPG.", "Conversion failed. Upload the file as MP4 or JPG.")}</span>}
@@ -228,12 +242,15 @@ export function Library() {
         {a.kind === "video" && !a.captions && <span className="neg small">{L("Χωρίς υπότιτλους", "No captions")}</span>}
         {a.tags.length > 0 && <span className="small muted">{a.tags.map((t: string) => "#" + t).join(" ")}</span>}
         <span className="sp" />
-        <div className="row">{a.can_edit && <button className="btn sm" onClick={() => setModal({ edit: a })}>{L("Αλλαγή", "Edit")}</button>}
+        <div className="row"><button className="btn sm" onClick={() => setModal({ pick: a })}>{L("Φάκελοι", "Folders")}{a.folders?.length ? ` (${a.folders.length})` : ""}</button>
+          {a.can_edit && <button className="btn sm" onClick={() => setModal({ edit: a })}>{L("Αλλαγή", "Edit")}</button>}
           {can("lib.delete") && <button className="btn sm d" onClick={() => del(a)}>{L("Διαγραφή", "Delete")}</button>}</div>
       </div></article>)}</div>
     {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
-      <UploadForm initial={modal.initial} onCancel={() => setModal(null)} onDone={(list) => { setModal(null); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
-    {modal?.card && <CardMaker onClose={() => setModal(null)} onDone={() => { setModal(null); toast(L("Η κάρτα αποθηκεύτηκε στη βιβλιοθήκη.", "The card is saved to the library.")); load(); }} />}
+      <UploadForm initial={modal.initial} onCancel={() => setModal(null)} onDone={async (list) => { setModal(null); await file(list); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+    {modal?.guide && <BrandGuide onClose={() => setModal(null)} />}
+    {modal?.pick && <FolderPick asset={modal.pick} folders={folders} onClose={() => { setModal(null); load(); }} onChange={loadFolders} />}
+    {modal?.card && <CardMaker onClose={() => setModal(null)} onDone={async (a: any) => { setModal(null); if (a) await file([a]); toast(L("Η κάρτα αποθηκεύτηκε στη βιβλιοθήκη.", "The card is saved to the library.")); load(); }} />}
     {modal?.edit && <Modal title={B(modal.edit)} onClose={() => setModal(null)}>
       <EditForm a={modal.edit} onCancel={() => setModal(null)} onDone={() => { setModal(null); load(); }} /></Modal>}
   </div>;

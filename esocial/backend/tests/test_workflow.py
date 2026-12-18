@@ -126,9 +126,9 @@ def test_contributor_scoped_to_own_hospital(login):
     assert lim.get(f"/api/posts/{mine['id']}").status_code == 404
     assert lim.put(f"/api/posts/{mine['id']}", json={"text_el": "x"}).status_code == 404
     assert all(set(p["accounts"]) & {7} for p in lca.get("/api/posts").json())
-    # library: own hospital and head office only; upload only to own hospital
+    # library: own hospital, head office and organisation-wide files only; upload only to own hospital
     units = {a["unit"] for a in lca.get("/api/assets").json()}
-    assert units <= {"lca", "central"} and "lim" not in units
+    assert units <= {"lca", "central", "shso"} and "lim" not in units
     assert upload(lca, unit="lim").status_code == 403
     assert upload(lca, unit="lca").status_code == 201
     assert lca.post("/api/campaigns", json={"name_el": "Δοκιμή", "start": "2026-01-01", "end": "2026-02-01"}).status_code == 403

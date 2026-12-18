@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai, audit, auth, inbox, mailer, rules, runtime
+from . import library
 from ..common import TZ, iso, today
 from ..config import settings
 from ..db import get_db, now
@@ -243,7 +244,7 @@ def suggest(iid: int, user: User = Depends(auth.current_user), db: Session = Dep
         raise HTTPException(422, "A news item is not answered")
     runtime.refresh(db)
     try:
-        r = ai.run("reply", it.text)
+        r = ai.run("reply", it.text, brand=library.brand_rules(db))
     except Exception:
         raise HTTPException(502, "The assistant did not answer")
     audit.log(db, user, "ai.reply", "inbox", it.id, None, {"chars": len(it.text), "stub": r["stub"]})

@@ -187,6 +187,32 @@ choices below are the builder's and are open to change.
 - Not tested against real services: Graph mail for the weekly summary. The assigned role must be given to the real
   person in Administration → Users after install.
 
+### Personal folders, brand guidelines, SHSO (general) (v1.15, 18/12/2026)
+
+Owner's answers on 18/12/2026: folders are personal but the files stay shared; a folder may hold any library file; the
+guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" and add "ΟΚΥπΥ (γενικά)".
+
+- **Folders** (`folders`, `folder_items`, migration 0017, `app/routers/library.py`): owned by one user, up to 4 levels,
+  200 per user. They only group files; visibility, consent and deletion of files are untouched. `GET /api/assets`
+  takes `folder=` and returns `folders` (the caller's own) per file.
+- **Brand guidelines**: library files with `assets.guide`; the rules text is the app setting `_brand_rules` (max 4,000
+  characters), read with `post.view`, written by a full `post.approve` or `admin.settings`. `ai.system()` appends it
+  for draft, translate, shorten, hashtags, check, reply and the two image actions, never for tone or report summaries.
+  Shortcut taken: the assistant does not read the uploaded PDF, only the rules text.
+- **Enquiry from an e-mail, draft reply** (asked 18/12/2026). `app/mailfile.py` reads `.msg` (classic Outlook) and
+  `.eml` with the standard library only; the `.msg` reader is hand-written so that no package is added to the server
+  install. `POST /api/spokes/mail` returns the fields and stores nothing; attachments are never opened; of a reply
+  chain only the newest message is kept. `POST /api/spokes/draft` calls the assistant with `ai.PRESS`, a prompt that
+  carries the owner's Greek writing rules (native Greek, SHSO terms, monotonic spelling, plain document style, no
+  machine-sounding phrasing), grounded on matching `qa_items`, recent `statements` and the brand rules. Gaps are
+  written as `[να συμπληρωθεί: …]`. The journalist's name and address are not sent. `enquiries.draft` holds the draft
+  (migration 0017). eSocial sends no reply. Checked on six real Outlook files; `.msg` has no committed test because
+  real mail may not be committed.
+- **Unit `shso`** "ΟΚΥπΥ (γενικά)": added by the reference seed, listed first, shared with every hospital like
+  `central` (`rules.SHARED_UNITS`).
+- **Briefing**: `GET /api/spokes/summary` also returns `items` (up to 300), so a click on a tone box lists them.
+
+
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
 1. **Approved, then "Mark as published".** v1 has no network connections, so an approved post stays
@@ -303,8 +329,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.14.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.14.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.14.xlsx` | 133 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.14.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.15.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.15.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.15.xlsx` | 147 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.15.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

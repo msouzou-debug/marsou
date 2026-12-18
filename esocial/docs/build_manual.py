@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.14", "18/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.15", "18/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -255,7 +255,7 @@ def greek():
     STEPS(["Στη σύνταξη πατήστε «Ανέβασμα από τη συσκευή», ή στη βιβλιοθήκη «Ανέβασμα αρχείου».",
            "Πατήστε «Επιλογή αρχείων» και διαλέξτε ένα ή περισσότερα αρχεία, ή σύρετε αρχεία και φακέλους μέσα στο πλαίσιο με τη διακεκομμένη γραμμή. Με το «Προσθήκη κι άλλων αρχείων» προσθέτετε και άλλα χωρίς να χαθούν τα προηγούμενα. Τα αρχεία εμφανίζονται σε αριθμημένη λίστα, και με το «Αφαίρεση» βγάζετε όποιο δεν θέλετε.",
            "Γράψτε τίτλο και περιγραφή στα ελληνικά. Η περιγραφή είναι υποχρεωτική, γιατί τη διαβάζουν όσοι δεν βλέπουν την εικόνα. Η αγγλική περιγραφή είναι προαιρετική.",
-           "Επιλέξτε νοσοκομείο και, αν θέλετε, ετικέτες για την αναζήτηση.",
+           "Στο «Αφορά» επιλέξτε νοσοκομείο, ή «ΟΚΥπΥ (γενικά)» για ό,τι αφορά όλο τον Οργανισμό. Αν θέλετε, γράψτε ετικέτες για την αναζήτηση.",
            "Δηλώστε αν εικονίζονται πρόσωπα που αναγνωρίζονται. Αν ναι, ανεβάστε το υπογεγραμμένο έντυπο συγκατάθεσης και ορίστε έως πότε ισχύει. Αν είναι προσωπικό του ΟΚΥπΥ, σημειώστε το δεύτερο κουτί και δεν χρειάζεται έντυπο (δείτε πιο κάτω).",
            "Στα βίντεο σημειώστε ότι οι υπότιτλοι είναι ενσωματωμένοι ή ανεβάστε αρχείο .srt ή .vtt.",
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη»."])
@@ -275,8 +275,14 @@ def greek():
     NOTE("Η κάρτα έχει την ίδια συγκατάθεση με τη φωτογραφία της. Αν η φωτογραφία διαγραφεί, διαγράφεται και η κάρτα. Τα στοιχεία της κάρτας δεν αλλάζουν μετά την αποθήκευση: φτιάξτε νέα και διαγράψτε την παλιά. Το σχέδιο πλησιάζει τις κάρτες του γραφίστα, δεν είναι ίδιο. Για κάτι διαφορετικό, ανεβάστε έτοιμη εικόνα.")
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
+    H2("Οι φάκελοί μου")
+    P("Κάθε χρήστης φτιάχνει δικούς του φακέλους και υποφακέλους στη βιβλιοθήκη, έως τέσσερα επίπεδα. Πατήστε «Νέος φάκελος», δώστε όνομα και, με ανοιχτό τον φάκελο, «Υποφάκελος» για να φτιάξετε άλλον μέσα του. Για να βάλετε ένα αρχείο σε φάκελο, πατήστε «Φάκελοι» στο αρχείο και σημειώστε πού θέλετε να μπει. Ό,τι ανεβάζετε με ανοιχτό φάκελο μπαίνει και σε αυτόν.")
+    NOTE("Τους φακέλους σας τους βλέπετε μόνο εσείς. Τα αρχεία μένουν στην κοινή βιβλιοθήκη, με την περιγραφή και τη συγκατάθεσή τους, και τα βλέπουν όλοι όπως πριν. Το ίδιο αρχείο μπορεί να βρίσκεται σε φακέλους διαφορετικών χρηστών. Η διαγραφή ενός φακέλου δεν διαγράφει αρχεία.")
+    H2("Οδηγός ταυτότητας του ΟΚΥπΥ")
+    P("Ο οδηγός ταυτότητας (brand guidelines) ανεβαίνει στη βιβλιοθήκη όπως κάθε αρχείο, με το σημάδι «Οδηγός ταυτότητας του ΟΚΥπΥ». Το κουμπί «Οδηγός ταυτότητας ΟΚΥπΥ», στη βιβλιοθήκη και στη «Νέα ανάρτηση», ανοίγει τα έγγραφα και τους κανόνες για το κείμενο.")
+    P("Ο βοηθός σύνταξης δεν διαβάζει τα έγγραφα. Ακολουθεί τους κανόνες που γράφει ο υπεύθυνος έγκρισης ή ο διαχειριστής στο ίδιο παράθυρο, έως 4.000 χαρακτήρες: ύφος, λέξεις που χρησιμοποιούμε ή αποφεύγουμε, ετικέτες, υπογραφή. Τους ακολουθεί όταν γράφει, μεταφράζει, συντομεύει ή ελέγχει μια ανάρτηση και όταν προτείνει απάντηση σε σχόλιο.")
     P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
-    SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με την κατάσταση της συγκατάθεσης")
+    SHOT("library_el.png", "Εικόνα 4. Βιβλιοθήκη πολυμέσων με τους φακέλους του χρήστη και την κατάσταση της συγκατάθεσης")
     NOTE("Αρχείο με συγκατάθεση που έληξε ή λείπει δεν μπαίνει σε ανάρτηση. Αν ανακληθεί μια συγκατάθεση, ο υπεύθυνος έγκρισης ή ο διαχειριστής διαγράφει το αρχείο. Οι αναρτήσεις που δεν έχουν δημοσιευτεί το χάνουν και επιστρέφουν στον συντάκτη.")
 
     H1("6. Ημερολόγιο")
@@ -376,7 +382,7 @@ def greek():
     P("Η οθόνη «Εκπρόσωπος Τύπου» μαζεύει ό,τι χρειάζεται όποιος μιλά στα μέσα για τον ΟΚΥπΥ. Έχει τέσσερις καρτέλες. Τη βλέπουν ο Εκπρόσωπος Τύπου, οι συντάκτες, οι υπεύθυνοι έγκρισης, οι χειριστές εισερχομένων και, χωρίς δικαίωμα αλλαγής, οι χρήστες μόνο για ανάγνωση.")
     SHOT("spokes_el.png", "Εικόνα 15. Η οθόνη του Εκπροσώπου Τύπου: ενημέρωση επτά ημερών")
     H2("Ενημέρωση")
-    P("Δείχνει πόσες αναφορές και ειδήσεις ήρθαν τις τελευταίες 24 ώρες, 7 ή 30 ημέρες, πόσες ήταν αρνητικές, ουδέτερες και θετικές, και τη διαφορά από την αμέσως προηγούμενη περίοδο. Από κάτω φαίνονται τα θέματα και οι πηγές με τις περισσότερες αναφορές, οι αρνητικές αναφορές μία προς μία και οι δηλώσεις της περιόδου. Το πλαίσιο «Ανοιχτά ερωτήματα δημοσιογράφων» γράφει πόσα είναι εκπρόθεσμα και πόσα λήγουν σε 24 ώρες.")
+    P("Δείχνει πόσες αναφορές και ειδήσεις ήρθαν τις τελευταίες 24 ώρες, 7 ή 30 ημέρες, πόσες ήταν αρνητικές, ουδέτερες και θετικές, και τη διαφορά από την αμέσως προηγούμενη περίοδο. Από κάτω φαίνονται τα θέματα και οι πηγές με τις περισσότερες αναφορές, οι αναφορές του πλαισίου που έχετε πατήσει (στην αρχή οι αρνητικές) και οι δηλώσεις της περιόδου. Το πλαίσιο «Ανοιχτά ερωτήματα δημοσιογράφων» γράφει πόσα είναι εκπρόθεσμα και πόσα λήγουν σε 24 ώρες. Πατήστε ένα πλαίσιο, π.χ. «Αρνητικές» ή «Ουδέτερες», για να δείτε από κάτω τις αναφορές που μετρά.")
     H2("Τι στέλνεται με email")
     P("Όταν ο διαχειριστής γράψει στις «Ρυθμίσεις συνδέσεων» το όνομα και το email του Εκπροσώπου Τύπου, το eSocial παρακολουθεί και το όνομά του στις ειδήσεις. Του στέλνει κάθε πρωί τις αναφορές των τελευταίων 24 ωρών, με τις αρνητικές πρώτες και με τα ανοιχτά ερωτήματα δημοσιογράφων στο τέλος. Τον ειδοποιεί επίσης μόλις ο βοηθός κρίνει μια αναφορά αρνητική, μία φορά για την καθεμία. Η ημερήσια ενημέρωση και η ειδοποίηση ενεργοποιούνται χωριστά.")
     P("Η «Εβδομαδιαία σύνοψη για τη Διοίκηση» φεύγει κάθε Δευτέρα, μετά την ώρα της ημερήσιας ενημέρωσης, στις διευθύνσεις που έχει ορίσει ο διαχειριστής. Συγκρίνει την εβδομάδα με την προηγούμενη: αναφορές, τόνος, θέματα, πηγές, δηλώσεις και ερωτήματα δημοσιογράφων. Με το «Προβολή εβδομαδιαίας σύνοψης» τη διαβάζετε πριν φύγει. Τα κουμπιά «Αποστολή … τώρα» στέλνουν αμέσως.")
@@ -386,6 +392,11 @@ def greek():
     P("Για κάθε θέμα, π.χ. λίστες αναμονής ή ΤΑΕΠ, γράφονται οι ερωτήσεις που κάνουν τα μέσα και η απάντηση που έχει συμφωνηθεί. Πριν από συνέντευξη ανοίξτε το φύλλο του θέματος. Το «Αντιγραφή φύλλου» αντιγράφει όλες τις ερωτήσεις και απαντήσεις του θέματος, για να τις επικολλήσετε σε email ή έγγραφο. Κάτω από κάθε απάντηση φαίνεται πότε άλλαξε τελευταία φορά και από ποιον.")
     H2("Ερωτήματα δημοσιογράφων")
     P("Κάθε ερώτημα καταγράφεται με θέμα, μέσο, δημοσιογράφο, τι ρωτά και προθεσμία απάντησης. Τα ανοιχτά ταξινομούνται με την προθεσμία, και όσα την έχουν περάσει σημειώνονται «Εκπρόθεσμο». Όταν απαντηθεί, πατήστε «Απαντήθηκε» και γράψτε τι απαντήθηκε. Όσα δεν θα απαντηθούν κλείνουν ως «Χωρίς απάντηση». Την καρτέλα τη βλέπουν μόνο όσοι μπορούν να γράψουν σε αυτήν, όχι οι χρήστες μόνο για ανάγνωση.")
+    H2("Από email του Outlook και πρόχειρη απάντηση")
+    P("Όταν το ερώτημα έρχεται με email, δεν χρειάζεται να το πληκτρολογήσετε. Πατήστε «Νέο ερώτημα» και σύρετε το μήνυμα από το Outlook στο γαλάζιο πλαίσιο της φόρμας, ή πατήστε «Από email του Outlook (.msg, .eml)» και επιλέξτε το αρχείο. Αν το Outlook δεν αφήνει το μήνυμα να συρθεί απευθείας στον browser, σύρετέ το πρώτα στην επιφάνεια εργασίας ή αποθηκεύστε το με «Αρχείο > Αποθήκευση ως». Η φόρμα συμπληρώνεται μόνη της: δημοσιογράφος, μέσο, διεύθυνση, θέμα, τι ρωτά και η ημερομηνία του email. Από αλυσίδα απαντήσεων κρατιέται μόνο το τελευταίο μήνυμα. Τα συνημμένα δεν διαβάζονται. Ελέγξτε τα πεδία και βάλτε προθεσμία πριν αποθηκεύσετε.")
+    P("Μετά ο βοηθός γράφει «Πρόχειρη απάντηση». Χρησιμοποιεί μόνο ό,τι υπάρχει στις «Ερωτήσεις και απαντήσεις» και στις «Δηλώσεις» για το θέμα, και τους κανόνες του Οδηγού ταυτότητας. Όπου δεν βρίσκει στοιχείο, αφήνει σημείωση μέσα σε αγκύλες, π.χ. [να συμπληρωθεί: αριθμός κλινών], και στο τέλος γράφει τι πρέπει να ελεγχθεί. Το κουμπί «Πρόχειρη απάντηση από τον βοηθό» γράφει νέο πρόχειρο όποτε το ζητήσετε, και για ερώτημα που πληκτρολογήσατε. Στον βοηθό πηγαίνουν το θέμα και το κείμενο της ερώτησης, όχι το όνομα ή η διεύθυνση του αποστολέα.")
+    P("Το eSocial δεν στέλνει την απάντηση. Διορθώστε το πρόχειρο, πατήστε «Αντιγραφή πρόχειρου» και επικολλήστε το στην απάντησή σας στο Outlook. Όταν φύγει, το «Στάλθηκε έτσι: καταχώριση ως απάντηση» το περνά στο «Τι απαντήθηκε» και κλείνει το ερώτημα. Το ίδιο πλαίσιο υπάρχει και στη «Νέα ερώτηση» των ερωτήσεων και απαντήσεων: από το email συμπληρώνονται το θέμα και η ερώτηση, και το πρόχειρο μπαίνει στην απάντηση για να το ελέγξετε πριν αποθηκευτεί ως συμφωνημένη θέση.")
+    NOTE("Το πρόχειρο είναι βοήθημα. Ο βοηθός δεν γνωρίζει στοιχεία που δεν έχουν γραφτεί στο eSocial και μπορεί να κάνει λάθη· κάθε απάντηση τη διαβάζει και την εγκρίνει άνθρωπος πριν σταλεί. Αν το email αναφέρει ασθενή με το όνομά του, σβήστε το από το «Τι ρωτά» πριν ζητήσετε πρόχειρο.")
     NOTE("Η ειδοποίηση για αρνητικές αναφορές και ο τόνος στηρίζονται στην εκτίμηση του βοηθού, που κάνει και λάθη. Μην γράφετε στοιχεία ασθενών σε δηλώσεις, απαντήσεις ή ερωτήματα. Το όνομα και τα στοιχεία επικοινωνίας του δημοσιογράφου σβήνονται μόνα τους όταν περάσουν οι μήνες διατήρησης από το κλείσιμο του ερωτήματος· το ερώτημα και η απάντηση μένουν.")
 
     H1("13. Ιδέες")
@@ -501,7 +512,7 @@ def english():
     STEPS(["In the editor click “Upload from this device”, or in the library “Upload file”.",
            "Click “Choose files” and pick one or more files, or drag files and folders into the dashed box. “Add more files” adds others without losing the earlier ones. The files appear in a numbered list, and “Remove” takes out any you do not want.",
            "Give a title and a Greek description. The description is required, because people who cannot see the image rely on it. An English description is optional.",
-           "Choose the hospital and, if you like, tags for searching.",
+           "Under “Belongs to” choose the hospital, or “SHSO (general)” for anything about the whole organisation. Add tags for searching if you like.",
            "Say whether identifiable people appear. If they do, upload the signed consent form and set the date it is valid until. If they are SHSO staff, tick the second box and no form is needed (see below).",
            "For videos, tick that captions are built in, or upload a .srt or .vtt file.",
            "Click “Save to library”."])
@@ -521,8 +532,14 @@ def english():
     NOTE("The card carries the same consent as its photo. If the photo is deleted, so is the card. A saved card cannot be edited: make a new one and delete the old. The design is close to the designer's cards, not identical. For anything different, upload a finished image.")
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
+    H2("My folders")
+    P("Every user makes their own folders and subfolders in the library, up to four levels deep. Click “New folder”, give it a name and, with the folder open, “Subfolder” to make another inside it. To put a file in a folder, click “Folders” on the file and tick where it should go. Anything you upload while a folder is open goes into it as well.")
+    NOTE("Only you see your folders. The files stay in the shared library, with their description and consent, and everyone sees them as before. The same file can sit in different users' folders. Deleting a folder deletes no files.")
+    H2("SHSO brand guidelines")
+    P("The brand guidelines are uploaded to the library like any file, with the “SHSO brand guidelines” tick. The “SHSO brand guidelines” button, in the library and in “New post”, opens the documents and the rules for text.")
+    P("The writing assistant does not read the documents. It follows the rules that an approver or the administrator writes in the same window, up to 4,000 characters: tone, words we use or avoid, hashtags, sign-off. It follows them when it writes, translates, shortens or checks a post and when it drafts a reply to a comment.")
     P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
-    SHOT("library_en.png", "Figure 4. The media library with the state of each consent")
+    SHOT("library_en.png", "Figure 4. The media library with the user's folders and the state of each consent")
     NOTE("A file whose consent has expired or is missing cannot go into a post. If consent is withdrawn, an approver or the administrator deletes the file. Posts that have not been published lose it and go back to the editor.")
 
     H1("6. Calendar")
@@ -622,7 +639,7 @@ def english():
     P("The “Spokesperson” screen holds what the person who speaks to the media for SHSO needs. It has four tabs. The spokesperson, editors, approvers and inbox agents use it; read-only users see it without being able to change anything.")
     SHOT("spokes_en.png", "Figure 15. The spokesperson's screen: seven-day briefing")
     H2("Briefing")
-    P("Shows how many mentions and news items came in over the last 24 hours, 7 or 30 days, how many were negative, neutral and positive, and the change from the period just before. Below are the subjects and sources mentioned most, the negative items one by one, and the statements made in the period. The “Open journalist enquiries” box says how many are overdue and how many fall due within 24 hours.")
+    P("Shows how many mentions and news items came in over the last 24 hours, 7 or 30 days, how many were negative, neutral and positive, and the change from the period just before. Below are the subjects and sources mentioned most, the items of the box you clicked (the negative ones to begin with), and the statements made in the period. The “Open journalist enquiries” box says how many are overdue and how many fall due within 24 hours. Click a box, for example “Negative” or “Neutral”, to list the items it counts underneath.")
     H2("What is sent by e-mail")
     P("Once the administrator enters the spokesperson's name and e-mail in “Connection settings”, eSocial also watches the news for the name. Each morning it sends the spokesperson the mentions of the last 24 hours, negative ones first, with the open journalist enquiries at the end. It also alerts them as soon as the assistant rates an item negative, once per item. The daily brief and the alert are switched on separately.")
     P("The “Weekly summary for management” goes out every Monday, after the daily brief's hour, to the addresses the administrator has set. It compares the week with the one before: mentions, tone, subjects, sources, statements and journalist enquiries. “Show the weekly summary” lets you read it before it goes. The “Send … now” buttons send straight away.")
@@ -632,6 +649,11 @@ def english():
     P("For each subject, for example waiting lists or A&E, the sheet holds the questions the media ask and the agreed answer. Open the subject's sheet before an interview. “Copy sheet” copies all the subject's questions and answers, to paste into an e-mail or a document. Under each answer you can see when it last changed and who changed it.")
     H2("Journalists' enquiries")
     P("Each enquiry is logged with subject, outlet, journalist, what they ask and the deadline for the answer. Open ones are sorted by deadline and those past it are marked “Overdue”. When it has been answered, click “Answered” and write what was said. Those that will not be answered are closed as “Declined”. Only people who can write to the tab see it; read-only users do not.")
+    H2("From an Outlook e-mail, and the draft reply")
+    P("When the enquiry arrives by e-mail there is no need to type it in. Click “New enquiry” and drag the message from Outlook onto the light-blue box in the form, or click “From an Outlook e-mail (.msg, .eml)” and choose the file. If Outlook will not let you drag the message straight into the browser, drag it to the desktop first or save it with File > Save As. The form fills itself in: journalist, outlet, address, subject, what is asked and the date of the e-mail. From a chain of replies only the latest message is kept. Attachments are not read. Check the fields and set a deadline before saving.")
+    P("The assistant then writes a “Draft reply”. It uses only what is in “Questions and answers” and “Statements” on the subject, and the rules of the brand guidelines. Where it finds no fact it leaves a note in square brackets, for example [να συμπληρωθεί: αριθμός κλινών], and at the end it lists what needs checking. The “Draft reply from the assistant” button writes a new draft whenever you ask, also for an enquiry you typed in. The subject and the text of the question go to the assistant, not the sender's name or address.")
+    P("eSocial does not send the reply. Correct the draft, click “Copy the draft” and paste it into your reply in Outlook. Once it has gone, “Sent as is: record as the answer” moves it to “What was answered” and closes the enquiry. The same box is in “New question” on the questions and answers sheet: the e-mail fills in the subject and the question, and the draft goes into the answer for you to check before it is saved as an agreed position.")
+    NOTE("The draft is an aid. The assistant does not know facts that have not been written in eSocial and it can be wrong; a person reads and approves every reply before it is sent. If the e-mail names a patient, delete the name from “What is asked” before asking for a draft.")
     NOTE("The alert on negative mentions and the tone rest on the assistant's estimate, which is sometimes wrong. Do not write patient details in statements, answers or enquiries. The journalist's name and contact details are erased by themselves once the retention months have passed since the enquiry was closed; the question and the answer stay.")
 
     H1("13. Ideas")

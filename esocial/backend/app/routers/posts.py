@@ -78,7 +78,7 @@ def _apply(db: Session, post: Post, body: PostIn, user: User) -> tuple[bool, dic
         lib = auth.grant(user, "lib.view")
         for i in ids:
             a = found.get(i)
-            if not a or not (lib.full or a.unit_key in lib.units | {"central"}):
+            if not a or not (lib.full or a.unit_key in lib.units | rules.SHARED_UNITS):
                 raise HTTPException(422, "Unknown file")
         post.asset_links = [PostAsset(asset_id=i, position=n) for n, i in enumerate(ids)]
     db.flush()

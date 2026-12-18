@@ -186,6 +186,7 @@ class Asset(Base):
     captions: Mapped[bool] = mapped_column(Boolean, default=False)
     captions_key: Mapped[Optional[str]] = mapped_column(String(300))
     brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # brand kit: approved logos, frames, templates
+    guide: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # a brand guidelines document
     # copy in the format the networks take (MP4 or JPG); the original file is always kept
     rendition_key: Mapped[Optional[str]] = mapped_column(String(300))
     rendition_mime: Mapped[Optional[str]] = mapped_column(String(120))
@@ -499,6 +500,7 @@ class Enquiry(Base):
     deadline: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(10), default="open")  # open|answered|declined
     answer: Mapped[str] = mapped_column(Text, default="")
+    draft: Mapped[str] = mapped_column(Text, default="", server_default="")  # the reply being prepared; "answer" is what was sent
     closed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     closed_by: Mapped[str] = mapped_column(String(200), default="")
     created_by: Mapped[str] = mapped_column(String(200), default="")
@@ -544,3 +546,20 @@ class InboxItem(Base):
     tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried (asked, no usable answer)
     alerted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)  # when the spokesperson was told about a negative item
     assignee: Mapped[Optional[User]] = relationship(lazy="joined")
+
+
+class Folder(Base):
+    """A user's own folder in the library. It only groups files for its owner: the files stay shared, with their consent."""
+
+    __tablename__ = "folders"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("folders.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class FolderItem(Base):
+    __tablename__ = "folder_items"
+    folder_id: Mapped[int] = mapped_column(ForeignKey("folders.id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True)

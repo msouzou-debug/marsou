@@ -1,6 +1,17 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.15", "date": "2026-12-18",
+     "el": ["Βιβλιοθήκη: δικοί σας φάκελοι και υποφάκελοι. Τους βλέπετε μόνο εσείς· τα αρχεία μένουν κοινά.",
+            "«Οδηγός ταυτότητας ΟΚΥπΥ»: τα έγγραφα του οδηγού και οι κανόνες που ακολουθεί ο βοηθός σύνταξης.",
+            "Νέα επιλογή «ΟΚΥπΥ (γενικά)» για ό,τι αφορά όλο τον Οργανισμό.",
+            "Εκπρόσωπος Τύπου: πατήστε ένα πλαίσιο τόνου για να δείτε τις αναφορές του.",
+            "Ερωτήματα δημοσιογράφων και ερωτήσεις: σύρετε το email από το Outlook και η φόρμα συμπληρώνεται. Ο βοηθός γράφει πρόχειρη απάντηση για έλεγχο."],
+     "en": ["Library: your own folders and subfolders. Only you see them; the files stay shared.",
+            "“SHSO brand guidelines”: the guideline documents and the rules the writing assistant follows.",
+            "New choice “SHSO (general)” for anything about the whole organisation.",
+            "Spokesperson: click a tone box to list its items.",
+            "Journalists' enquiries and questions: drag the e-mail from Outlook and the form fills in. The assistant writes a draft reply for checking."]},
     {"v": "1.14", "date": "2026-12-18",
      "el": ["«Δημιουργία κάρτας» στη βιβλιοθήκη και στη νέα ανάρτηση: κάρτα προφίλ γιατρού ή νέου εξοπλισμού, 1080 × 1080, από φωτογραφία της βιβλιοθήκης.",
             "Νέος ρόλος «Εκπρόσωπος Τύπου» και δική του οθόνη στο μενού. Οι δηλώσεις μεταφέρθηκαν εκεί.",

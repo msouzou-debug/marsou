@@ -20,7 +20,7 @@ from .storage import new_key, store
 
 # The nine SHSO hospitals, the ambulance service and primary care. A contributor's Entra group
 # is ESOCIAL-CONTRIB-<KEY>, e.g. ESOCIAL-CONTRIB-LCA.
-UNITS = [("central", "Κεντρικά", "Head office"), ("nic", "ΓΝ Λευκωσίας", "Nicosia GH"), ("mak", "Μακάρειο Νοσοκομείο", "Makarios Hospital"),
+UNITS = [("central", "Κεντρικά", "Head office"), ("shso", "ΟΚΥπΥ (γενικά)", "SHSO (general)"), ("nic", "ΓΝ Λευκωσίας", "Nicosia GH"), ("mak", "Μακάρειο Νοσοκομείο", "Makarios Hospital"),
          ("lim", "ΓΝ Λεμεσού", "Limassol GH"), ("lca", "ΓΝ Λάρνακας", "Larnaca GH"), ("pafos", "ΓΝ Πάφου", "Paphos GH"),
          ("fam", "ΓΝ Αμμοχώστου", "Famagusta GH"), ("tro", "Νοσοκομείο Τροόδους", "Troodos Hospital"),
          ("pol", "Νοσοκομείο Πόλεως Χρυσοχούς", "Polis Chrysochous Hospital"), ("ath", "Νοσοκομείο Αθαλάσσας", "Athalassa Hospital"),

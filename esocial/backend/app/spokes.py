@@ -45,13 +45,14 @@ def summary(db: Session, days: int = 7, at: datetime | None = None) -> dict:
     at = at or now()
     start, prev = at - timedelta(days=days), at - timedelta(days=2 * days)
     cur, old = _count(db, start, at), _count(db, prev, start)
-    neg = [r for r in cur.pop("rows") if r.tone == "neg"]
+    rows = sorted(cur.pop("rows"), key=lambda r: r.received_at, reverse=True)
+    neg = [r for r in rows if r.tone == "neg"]
     old.pop("rows")
     sts = db.scalars(select(Statement).where(Statement.said_on >= start.astimezone(TZ).date()).order_by(Statement.said_on.desc(), Statement.id.desc())).all()
     enq = enquiry_counts(db, start, at, at)
     enq.pop("rows")
     return {"days": days, "from": start, "to": at, "now": cur, "before": {"total": old["total"], "tone": old["tone"]},
-            "negative": sorted(neg, key=lambda r: r.received_at, reverse=True)[:20], "statements": sts, "enquiries": enq}
+            "negative": neg[:20], "items": rows[:300], "statements": sts, "enquiries": enq}
 
 
 def enquiry_lines(db: Session, at: datetime | None = None) -> str:

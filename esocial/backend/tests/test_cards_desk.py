@@ -93,6 +93,9 @@ def test_spokesperson_role(login):
     assert login(LCA).get("/api/spokes/summary").status_code == 403
     d = vw.get("/api/spokes/summary?days=7").json()
     assert d["enquiries"] is None and not d["can_edit"] and d["now"]["total"] >= 0 and set(d["now"]["tone"]) == {"neg", "neu", "pos", ""}
+    # the items behind each box: their count per tone matches the number in the box
+    assert len(d["items"]) == min(d["now"]["total"], 300)
+    assert all(sum(1 for r in d["items"] if r["tone"] == k) == n for k, n in d["now"]["tone"].items()) or d["now"]["total"] > 300
     assert sp.get("/api/spokes/summary?days=7").json()["enquiries"]["open"] >= 0 and vw.get("/api/spokes/summary?days=3").status_code == 422
     assert sp.delete(f"/api/statements/{s.json()['id']}").status_code == 204 and ed.get("/api/meta").status_code == 200
 

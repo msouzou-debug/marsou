@@ -2,16 +2,17 @@
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, inbox, spokes
+from .. import ai, audit, auth, inbox, mailfile, spokes
+from . import library
 from ..common import iso
 from ..config import settings
 from ..db import get_db, now
-from ..models import Enquiry, QaItem, User
+from ..models import Enquiry, QaItem, Statement, User
 
 router = APIRouter(prefix="/api", tags=["spokes"])
 view, edit = auth.require("spokes.view"), auth.require("spokes.edit")
@@ -25,6 +26,8 @@ def summary(days: int = 1, user: User = Depends(view), db: Session = Depends(get
     can = bool(auth.grant(user, "spokes.edit"))
     return {"days": days, "from": iso(s["from"]), "to": iso(s["to"]), "now": s["now"], "before": s["before"],
             "negative": [{"id": r.id, "kind": r.kind, "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in s["negative"]],
+            # every item of the period, so that a click on a tone box lists what is behind the number
+            "items": [{"id": r.id, "kind": r.kind, "tone": r.tone or "", "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in s["items"]],
             "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet} for x in s["statements"][:10]],
             "enquiries": s["enquiries"] if can else None, "can_edit": can,
             "spokesperson": {"name": settings.spokesperson_name, "email": bool(settings.spokesperson_email), "brief": settings.brief_daily, "hour": settings.brief_hour,
@@ -106,11 +109,13 @@ class EnquiryIn(BaseModel):
     deadline: Optional[datetime] = None
     status: str = "open"
     answer: str = Field("", max_length=6000)
+    draft: str = Field("", max_length=8000)
+    received_at: Optional[datetime] = None   # from an imported e-mail; otherwise the time of logging
 
 
 def _enq(e: Enquiry, at: datetime) -> dict:
     return {"id": e.id, "received_at": iso(e.received_at), "journalist": e.journalist, "outlet": e.outlet, "contact": e.contact, "topic": e.topic,
-            "question": e.question, "deadline": iso(e.deadline) if e.deadline else None, "status": e.status, "answer": e.answer,
+            "question": e.question, "deadline": iso(e.deadline) if e.deadline else None, "status": e.status, "answer": e.answer, "draft": e.draft or "",
             "closed_at": iso(e.closed_at) if e.closed_at else None, "closed_by": e.closed_by, "created_by": e.created_by,
             "overdue": bool(e.status == "open" and e.deadline and e.deadline < at)}
 
@@ -123,7 +128,7 @@ def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
     if body.deadline and body.deadline.tzinfo is None:
         raise HTTPException(422, "The deadline needs a time zone")
     was = e.status
-    for k in ("journalist", "outlet", "contact", "topic", "question", "answer"):
+    for k in ("journalist", "outlet", "contact", "topic", "question", "answer", "draft"):
         setattr(e, k, getattr(body, k).strip())
     e.deadline, e.status = body.deadline, body.status
     if body.status != "open" and was in (None, "open"):
@@ -151,7 +156,8 @@ def enquiries(status: str = "open", q: str = "", user: User = Depends(edit), db:
 
 @router.post("/enquiries", status_code=201)
 def enquiry_add(body: EnquiryIn, user: User = Depends(edit), db: Session = Depends(get_db)):
-    e = Enquiry(created_by=user.email, received_at=now())
+    got = body.received_at if body.received_at and body.received_at.tzinfo and body.received_at <= now() else None
+    e = Enquiry(created_by=user.email, received_at=got or now())
     _enq_fill(e, body, user)
     db.add(e)
     db.flush()
@@ -177,3 +183,89 @@ def enquiry_delete(eid: int, user: User = Depends(edit), db: Session = Depends(g
         raise HTTPException(404, "Not found")
     audit.log(db, user, "enquiry.delete", "enquiry", e.id, {"topic": e.topic, "outlet": e.outlet, "status": e.status}, None)
     db.delete(e)
+
+
+# ---------------- from a saved e-mail, and a draft reply ----------------
+FREE_MAIL = ("gmail.", "yahoo.", "hotmail.", "outlook.", "live.", "icloud.", "cytanet.", "primehome.", "proton", "msn.", "aol.")
+MAX_MAIL = 25 * 1024 * 1024
+
+
+class DraftIn(BaseModel):
+    topic: str = Field(min_length=2, max_length=200)
+    question: str = Field(min_length=3, max_length=6000)
+
+
+def _subject(s: str) -> str:
+    """The subject without the RE: and FW: that mail programs pile up in front."""
+    import re
+    return re.sub(r"^(\s*(re|fw|fwd|απ|πρθ|σχετ)\s*:\s*)+", "", s, flags=re.I).strip()
+
+
+def _newest(body: str) -> str:
+    """The message itself, without the older messages a reply carries below it."""
+    import re
+    m = re.search(r"^\s*(-{3,}\s*(original message|αρχικό μήνυμα)\s*-{3,}|(from|από|απο)\s*:.*\n\s*(sent|date|στάλθηκε|ημερομηνία|εστάλη)\s*:)", body, flags=re.I | re.M)
+    top = body[:m.start()].strip() if m else ""
+    return top if len(top) >= 20 else body
+
+
+def _ask(body: str) -> str:
+    """The first line that is a question, for the one-line question of the questions and answers sheet."""
+    import re
+    for line in body.splitlines():
+        line = re.sub(r"^\s*(\d+[.)]|[-•*])\s*", "", line).strip()
+        if len(line) >= 8 and line[-1] in ";?\u037e":
+            return line[:1000]
+    return ""
+
+
+@router.post("/spokes/mail")
+async def from_mail(file: UploadFile = File(...), user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Reads a saved e-mail (.msg from classic Outlook, or .eml) and returns the fields for a new enquiry or question.
+    Nothing is stored: the person checks the form and saves. Attachments are not read."""
+    data = await file.read(MAX_MAIL + 1)
+    if len(data) > MAX_MAIL:
+        raise HTTPException(413, "The e-mail is larger than 25 MB")
+    try:
+        m = mailfile.parse(data)
+    except mailfile.NotMail:
+        raise HTTPException(422, "NOT_MAIL")
+    body = _newest(m["body"])
+    addr = m["from_email"]
+    domain = addr.split("@", 1)[1].lower() if "@" in addr else ""
+    audit.log(db, user, "spokes.mail", "spokes", None, None, {"bytes": len(data), "chars": len(body)})   # no names, no text
+    return {"journalist": m["from_name"][:200], "contact": addr[:200], "outlet": "" if not domain or domain.startswith(FREE_MAIL) else domain[:200],
+            "topic": (_subject(m["subject"]) or m["subject"])[:200], "question": body[:4000], "cut": len(body) > 4000, "ask": _ask(body),
+            "received_at": iso(m["date"]) if m["date"] else None}
+
+
+def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
+    """What has been agreed or said on this subject: the material a draft reply may use."""
+    words = {w for w in inbox.fold(topic + " " + question).split() if len(w) > 3}
+    tp = inbox.fold(topic)
+
+    def near(*texts: str) -> int:
+        hay = inbox.fold(" ".join(texts))
+        return (5 if tp and (tp in hay or inbox.fold(texts[0]) in tp) else 0) + sum(1 for w in words if w in hay)
+
+    qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem))), key=lambda x: -x[0])
+    qa = [r for n, r in qa if n >= 2][:8]
+    sts = sorted(((near(s.topic, s.text), s) for s in db.scalars(select(Statement).order_by(Statement.said_on.desc()).limit(300))), key=lambda x: -x[0])
+    sts = [s for n, s in sts if n >= 2][:5]
+    parts = ["AGREED ANSWERS (questions and answers sheet):"] + ([f"- Θέμα: {r.topic}\n  Ερώτηση: {r.question}\n  Απάντηση: {r.answer}" for r in qa] or ["- none"])
+    parts += ["", "EARLIER STATEMENTS of the organisation:"] + ([f"- {s.said_on.strftime('%d/%m/%Y')}, {s.topic}: {s.text[:1200]}" for s in sts] or ["- none"])
+    return "\n".join(parts), len(qa), len(sts), (qa[0].answer if qa else "")
+
+
+@router.post("/spokes/draft")
+def draft_reply(body: DraftIn, user: User = Depends(edit), db: Session = Depends(get_db)):
+    """A draft reply to a journalist, built only on the agreed answers and earlier statements on the subject.
+    The journalist's name and contact details are never sent to the assistant, only the subject and the question."""
+    facts, n_qa, n_st, best = _facts(db, body.topic, body.question)
+    prompt = f"SUBJECT: {body.topic.strip()}\n\nTHE JOURNALIST'S QUESTION:\n{body.question.strip()}\n\n{facts}\n\nWrite the draft reply now."
+    try:
+        out = ai.run("press_reply", prompt, brand=library.brand_rules(db), facts=best)
+    except Exception:
+        raise HTTPException(502, "The writing assistant is not available right now")
+    audit.log(db, user, "ai.press_reply", "assistant", None, None, {"chars": len(body.question), "stub": out["stub"], "qa": n_qa, "statements": n_st})
+    return {"text": out["text"], "stub": out["stub"], "qa": n_qa, "statements": n_st}

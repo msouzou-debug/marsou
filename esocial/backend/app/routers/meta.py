@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import ai, audit, auth, rules, runtime
+from . import library
 from ..common import TZ, asset_out, iso, post_out, post_units, today, visible_accounts
 from ..config import settings
 from ..db import get_db
@@ -26,7 +27,7 @@ def meta(user: User = Depends(auth.current_user), db: Session = Depends(get_db))
         "me": auth.user_out(user),
         "nets": rules.NETS, "formats": rules.FORMATS, "compat": rules.COMPAT, "best": rules.BEST, "statuses": rules.STATUSES,
         "perms": rules.PERMS, "rkeys": rules.RKEYS, "rnames": rules.RNAMES,
-        "units": [{"key": u.key, "name_el": u.name_el, "name_en": u.name_en} for u in db.scalars(select(Unit).order_by(Unit.key))],
+        "units": [{"key": u.key, "name_el": u.name_el, "name_en": u.name_en} for u in sorted(db.scalars(select(Unit)), key=lambda u: ({"shso": 0, "central": 1}.get(u.key, 2), u.key))],
         "accounts": [{"id": a.id, "network": a.network, "name_el": a.name_el, "name_en": a.name_en or a.name_el, "unit": a.unit_key,
                       "url": a.url, "active": a.active, "status": a.status}
                      for a in db.scalars(select(Account).order_by(Account.id))],
@@ -49,7 +50,7 @@ def overview(user: User = Depends(auth.require("post.view")), db: Session = Depe
     lib = auth.grant(user, "lib.view")
     attention = []
     for a in db.scalars(select(Asset).where(Asset.deleted_at.is_(None), Asset.has_people)):
-        if lib.full or a.unit_key in lib.units | {"central"}:
+        if lib.full or a.unit_key in lib.units | rules.SHARED_UNITS:
             c = rules.consent_state(True, a.consent.valid_to if a.consent else None, t, a.staff)
             if c["k"] in ("expired", "none", "soon"):
                 attention.append({"kind": "consent", "level": "warn" if c["k"] == "soon" else "err", "asset_id": a.id,
@@ -92,7 +93,7 @@ def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: S
         found = {a.id: a for a in db.scalars(select(Asset).where(Asset.id.in_(body.asset_ids or [0]), Asset.deleted_at.is_(None)))}
         for i in dict.fromkeys(body.asset_ids):
             a = found.get(i)
-            if not a or not (lib.full or a.unit_key in lib.units | {"central"}):
+            if not a or not (lib.full or a.unit_key in lib.units | rules.SHARED_UNITS):
                 raise HTTPException(422, "Unknown file")
             if a.kind != "image":
                 continue
@@ -105,7 +106,7 @@ def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: S
     elif not body.text.strip():
         raise HTTPException(422, "Write some text first")
     try:
-        out = ai.run(body.action, body.text, images=images, target=body.target, limit=body.limit, lang=body.lang)
+        out = ai.run(body.action, body.text, images=images, brand=library.brand_rules(db), target=body.target, limit=body.limit, lang=body.lang)
     except Exception:
         raise HTTPException(502, "The writing assistant is not available right now")
     audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"], "images": len(images), "skipped_people": skipped})

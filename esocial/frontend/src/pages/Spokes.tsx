@@ -15,18 +15,20 @@ function Briefing({ onTab }: { onTab: (t: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [week, setWeek] = useState<any>(null);
   const [st, setSt] = useState<any>(null);
+  const [tone, setTone] = useState("neg");   // which box is open: "all", or a tone ("" = not rated)
   const load = () => api.get(`/spokes/summary?days=${days}`).then(setD).catch(err);
   useEffect(() => { load(); }, [days]);
   if (!d) return <p role="status">…</p>;
   const sp = d.spokesperson, hh = String(sp.hour).padStart(2, "0") + ":00", per = days === 1 ? L("24 ώρες", "24 hours") : L(`${days} ημέρες`, `${days} days`);
+  const list = d.items.filter((r: any) => tone === "all" || r.tone === tone);
   const send = (path: string, ask: string, ok: (r: any) => string) => { if (!confirm(ask)) return; setBusy(true); api.post(path).then((r: any) => toast(ok(r))).catch(err).finally(() => setBusy(false)); };
   return <div className="stack">
     <div className="card stack">
       <div className="row"><b>{L(`Τι γράφεται για τον ΟΚΥπΥ: τελευταίες ${per}`, `What is being said about SHSO: last ${per}`)}</b><span className="sp" />
         <div className="seg" role="group" aria-label={L("Περίοδος", "Period")}>{[[1, L("24 ώρες", "24 hours")], [7, L("7 ημέρες", "7 days")], [30, L("30 ημέρες", "30 days")]].map(([n, lab]: any) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{lab}</button>)}</div></div>
       <div className="kpis">
-        <div className="kpi"><span className="small muted">{L("Αναφορές και ειδήσεις", "Mentions and news")}</span><b>{d.now.total}</b><span className="small muted">{L("προηγούμενη περίοδος", "period before")}: {d.before.total} ({diff(d.now.total, d.before.total)})</span></div>
-        {TONE.map(([k, el, en, col]) => <div className="kpi" key={k}><span className="small muted">{L(el, en)}</span><b style={{ color: col }}>{d.now.tone[k]}</b><span className="small muted">{L("πριν", "before")}: {d.before.tone[k]} ({diff(d.now.tone[k], d.before.tone[k])})</span></div>)}
+        <button type="button" className="kpi pick" aria-pressed={tone === "all"} onClick={() => setTone("all")}><span className="small muted">{L("Αναφορές και ειδήσεις", "Mentions and news")}</span><b>{d.now.total}</b><span className="small muted">{L("προηγούμενη περίοδος", "period before")}: {d.before.total} ({diff(d.now.total, d.before.total)})</span></button>
+        {TONE.map(([k, el, en, col]) => <button type="button" className="kpi pick" key={k} aria-pressed={tone === k} onClick={() => setTone(k)}><span className="small muted">{L(el, en)}</span><b style={{ color: col }}>{d.now.tone[k]}</b><span className="small muted">{L("πριν", "before")}: {d.before.tone[k]} ({diff(d.now.tone[k], d.before.tone[k])})</span></button>)}
         {d.enquiries && <button type="button" className="kpi" style={{ cursor: "pointer", textAlign: "left", font: "inherit" }} onClick={() => onTab("enq")}><span className="small muted">{L("Ανοιχτά ερωτήματα δημοσιογράφων", "Open journalist enquiries")}</span><b style={{ color: d.enquiries.overdue ? "#B3261E" : undefined }}>{d.enquiries.open}</b>
           <span className="small muted">{L(`εκπρόθεσμα ${d.enquiries.overdue}, λήγουν σε 24 ώρες ${d.enquiries.due_24h}`, `overdue ${d.enquiries.overdue}, due within 24 hours ${d.enquiries.due_24h}`)}</span></button>}
       </div>
@@ -35,9 +37,10 @@ function Briefing({ onTab }: { onTab: (t: string) => void }) {
       <p className="small muted" style={{ margin: 0 }}>{L("Ο τόνος είναι εκτίμηση του βοηθού και δείχνει τάση· δεν είναι μέτρηση.", "The tone is the assistant's estimate and shows a trend; it is not a measurement.")}</p>
     </div>
     <div className="card stack">
-      <b>{L("Αρνητικές αναφορές της περιόδου", "Negative items in this period")} ({d.negative.length})</b>
-      {d.negative.length === 0 && <Empty>{L("Καμία αρνητική αναφορά.", "No negative items.")}</Empty>}
-      {d.negative.map((r: any) => <div key={r.id} className="prev"><div className="small muted">{fmtDT(r.received_at)}{r.author && " · " + r.author}</div><div className="txt" style={{ margin: "4px 0" }}>{r.text}</div>
+      <b>{tone === "all" ? L("Όλες οι αναφορές της περιόδου", "All items in this period") : tone === "" ? L("Αναφορές της περιόδου χωρίς εκτίμηση", "Items in this period that are not rated") : L(`${TONE.find(t => t[0] === tone)![1]} αναφορές της περιόδου`, `${TONE.find(t => t[0] === tone)![2]} items in this period`)} ({list.length})</b>
+      <span className="small muted">{L("Πατήστε ένα πλαίσιο πιο πάνω για να δείτε τις αναφορές του.", "Click a box above to see its items.")}{d.items.length >= 300 && " " + L("Φαίνονται οι 300 πιο πρόσφατες.", "The 300 most recent are shown.")}</span>
+      {list.length === 0 && <Empty>{L("Καμία αναφορά εδώ.", "No items here.")}</Empty>}
+      {list.map((r: any) => <div key={r.id} className="prev"><div className="small muted">{fmtDT(r.received_at)}{r.author && " · " + r.author}</div><div className="txt" style={{ margin: "4px 0" }}>{r.text}</div>
         <div className="row" style={{ gap: 6 }}>{r.url && <a className="btn sm" href={r.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα", "Open")}</a>}<a className="btn sm" href={`#/listen/${r.id}`}>{L("Στην Παρακολούθηση αναφορών", "In Listening")}</a>
           {d.can_edit && <button className="btn sm" onClick={() => setSt({ said_on: today(), channel: "press", topic: "", text: "", url: "", inbox_item_id: r.id })}>{L("Καταγραφή δήλωσης", "Record a statement")}</button>}</div></div>)}
     </div>
@@ -94,12 +97,48 @@ function Qa() {
           {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div></div>)}
     </section>)}
     {edit && <Modal wide title={edit.id ? L("Αλλαγή ερώτησης", "Edit question") : L("Νέα ερώτηση", "New question")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
+      <MailTools topic={edit.topic} question={edit.question} onMail={m => setEdit((x: any) => ({ ...x, topic: m.topic, question: (m.ask || m.topic).slice(0, 1000) }))}
+        written={!!edit.answer?.trim()}
+        onDraft={t => setEdit((x: any) => x && { ...x, answer: t.slice(0, 6000) })} />
       <Field label={L("Θέμα", "Subject")}><input className="w" type="text" list="qa-topics" value={edit.topic} onChange={e => setEdit({ ...edit, topic: e.target.value })} required minLength={2} maxLength={200} />
         <datalist id="qa-topics">{d.topics.map((t: string) => <option key={t} value={t} />)}</datalist></Field>
       <Field label={L("Ερώτηση", "Question")}><input className="w" type="text" value={edit.question} onChange={e => setEdit({ ...edit, question: e.target.value })} required minLength={3} maxLength={1000} /></Field>
-      <Field label={L("Απάντηση", "Answer")} opt={L("η θέση του Οργανισμού, όπως έχει συμφωνηθεί", "the Organisation's position, as agreed")}><textarea lang="el" value={edit.answer} onChange={e => setEdit({ ...edit, answer: e.target.value })} required minLength={3} maxLength={6000} style={{ minHeight: 140 }} /></Field>
+      <Field label={L("Απάντηση", "Answer")} opt={L("η θέση του Οργανισμού, όπως έχει συμφωνηθεί. Πρόχειρο του βοηθού αποθηκεύεται μόνο αφού ελεγχθεί.", "the Organisation's position, as agreed. An assistant's draft is saved only after it has been checked.")}><textarea lang="el" value={edit.answer} onChange={e => setEdit({ ...edit, answer: e.target.value })} required minLength={3} maxLength={6000} style={{ minHeight: 140 }} /></Field>
       <div className="row"><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
     </form></Modal>}
+  </div>;
+}
+
+/** Fills the form from a saved Outlook e-mail and asks the assistant for a draft reply. Nothing is sent anywhere by eSocial:
+ *  a person checks the draft and answers from Outlook. */
+function MailTools({ topic, question, written, onMail, onDraft }: { topic: string; question: string; written: boolean; onMail: (m: any) => void; onDraft: (text: string) => void }) {
+  const { L, err, toast } = useApp();
+  const [busy, setBusy] = useState("");
+  const [over, setOver] = useState(false);
+  const [note, setNote] = useState("");
+  const draft = (t: string, q: string) => {
+    if (written && !confirm(L("Να αντικατασταθεί το κείμενο που έχει ήδη γραφτεί με νέο πρόχειρο;", "Replace the text already written with a new draft?"))) { setBusy(""); return; }
+    setBusy("draft");
+    api.post("/spokes/draft", { topic: t, question: q.slice(0, 6000) }).then((r: any) => { if (!r.stub) onDraft(r.text);
+      setNote(r.stub ? L("Ο βοηθός γραφής δεν έχει συνδεθεί ακόμη, γι' αυτό δεν γράφτηκε πρόχειρο. Η φόρμα συμπληρώθηκε κανονικά.", "The writing assistant is not connected yet, so no draft was written. The form was filled in as usual.")
+        : r.qa + r.statements === 0 ? L("Δεν βρέθηκε συμφωνημένη απάντηση ή δήλωση για το θέμα. Το πρόχειρο έχει κενά που πρέπει να συμπληρώσετε.", "No agreed answer or statement was found on this subject. The draft has gaps for you to fill in.")
+        : L(`Το πρόχειρο στηρίχτηκε σε ${r.qa} συμφωνημένες απαντήσεις και ${r.statements} δηλώσεις.`, `The draft was built on ${r.qa} agreed answers and ${r.statements} statements.`)); }).catch(err).finally(() => setBusy("")); };
+  const read = (f?: File | null) => { if (!f) return;
+    if (!/\.(msg|eml)$/i.test(f.name)) { toast(L("Χρειάζεται αρχείο email: .msg από το Outlook ή .eml.", "An e-mail file is needed: .msg from Outlook, or .eml.")); return; }
+    const fd = new FormData(); fd.append("file", f); setBusy("mail"); setNote("");
+    api.post("/spokes/mail", fd).then((m: any) => { onMail(m); if (m.cut) toast(L("Το email ήταν μακρύ· κρατήθηκαν οι πρώτοι 4.000 χαρακτήρες.", "The e-mail was long; the first 4,000 characters were kept."));
+      if (m.topic.trim().length >= 2 && m.question.trim().length >= 3) draft(m.topic, m.question); else setBusy(""); })
+      .catch((e: any) => { setBusy(""); e?.message === "NOT_MAIL" ? toast(L("Το αρχείο δεν διαβάζεται ως email. Στο Outlook: σύρετε το μήνυμα στην επιφάνεια εργασίας ή «Αρχείο > Αποθήκευση ως» και ανεβάστε το .msg.", "The file cannot be read as an e-mail. In Outlook: drag the message to the desktop, or File > Save As, and upload the .msg.")) : err(e); }); };
+  const ready = topic.trim().length >= 2 && question.trim().length >= 3;
+  return <div className={"box info stack" + (over ? " over" : "")} style={{ gap: 8, outline: over ? "2px dashed #0A5AA0" : undefined }}
+    onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
+    <div className="row" style={{ gap: 8 }}>
+      <label className="btn sm" style={{ cursor: "pointer" }}>{busy === "mail" ? "…" : L("Από email του Outlook (.msg, .eml)", "From an Outlook e-mail (.msg, .eml)")}
+        <input type="file" accept=".msg,.eml" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={!!busy} onChange={e => { read(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      <button type="button" className="btn sm" disabled={!ready || !!busy} onClick={() => draft(topic, question)}>{busy === "draft" ? L("Γράφεται…", "Writing…") : L("Πρόχειρη απάντηση από τον βοηθό", "Draft reply from the assistant")}</button>
+    </div>
+    <span className="small muted">{L("Σύρετε εδώ το μήνυμα από το Outlook ή επιλέξτε το αρχείο. Η φόρμα συμπληρώνεται μόνη της και ο βοηθός γράφει πρόχειρη απάντηση από τις συμφωνημένες απαντήσεις και τις δηλώσεις του Οργανισμού. Στον βοηθό πηγαίνουν μόνο το θέμα και το κείμενο της ερώτησης, όχι το όνομα ή η διεύθυνση του αποστολέα. Τα συνημμένα δεν διαβάζονται. Το eSocial δεν στέλνει τίποτα: ελέγχετε το πρόχειρο και απαντάτε από το Outlook.", "Drag the message here from Outlook, or choose the file. The form fills itself in and the assistant writes a draft reply from the Organisation's agreed answers and statements. Only the subject and the text of the question go to the assistant, not the sender's name or address. Attachments are not read. eSocial sends nothing: you check the draft and reply from Outlook.")}</span>
+    {note && <span className="small" role="status"><b>{note}</b></span>}
   </div>;
 }
 
@@ -116,7 +155,7 @@ function Enquiries() {
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, q]);
   if (!d) return <p role="status">…</p>;
   const save = (e: any) => { e.preventDefault();
-    const body = { journalist: edit.journalist || "", outlet: edit.outlet || "", contact: edit.contact || "", topic: edit.topic, question: edit.question, deadline: edit.deadline ? new Date(edit.deadline).toISOString() : null, status: edit.status || "open", answer: edit.answer || "" };
+    const body = { journalist: edit.journalist || "", outlet: edit.outlet || "", contact: edit.contact || "", topic: edit.topic, question: edit.question, deadline: edit.deadline ? new Date(edit.deadline).toISOString() : null, status: edit.status || "open", answer: edit.answer || "", draft: edit.draft || "", received_at: edit.id ? null : edit.received_at || null };
     (edit.id ? api.put(`/enquiries/${edit.id}`, body) : api.post("/enquiries", body)).then(() => { setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); }).catch(err); };
   const del = (x: any) => { if (confirm(L(`Διαγραφή του ερωτήματος για «${x.topic}»;`, `Delete the enquiry on “${x.topic}”?`))) api.del(`/enquiries/${x.id}`).then(load).catch(err); };
   const open = (x: any) => setEdit({ ...x, deadline: toLocalInput(x.deadline) });
@@ -130,7 +169,7 @@ function Enquiries() {
     {d.items.length === 0 && <div className="card"><Empty>{L("Κανένα ερώτημα εδώ.", "No enquiries here.")}</Empty></div>}
     {d.items.map((x: any) => <article key={x.id} className="card stack" style={x.overdue ? { borderLeft: "4px solid #B3261E" } : undefined}>
       <div className="row"><b>{x.topic}</b><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span>
-        {x.overdue && <span className="neg small"><b>{L("Εκπρόθεσμο", "Overdue")}</b></span>}<span className="sp" />
+        {x.overdue && <span className="neg small"><b>{L("Εκπρόθεσμο", "Overdue")}</b></span>}{x.status === "open" && x.draft && <span className="small muted">{L("υπάρχει πρόχειρη απάντηση", "a draft reply is waiting")}</span>}<span className="sp" />
         <span className="small muted">{x.deadline ? L("Προθεσμία ", "Due ") + fmtDT(x.deadline) : L("Χωρίς προθεσμία", "No deadline")}</span></div>
       <div className="small muted">{[x.journalist, x.outlet, x.contact].filter(Boolean).join(" · ") || L("Χωρίς στοιχεία δημοσιογράφου", "No journalist details")} · {L("ήρθε", "received")} {fmtDT(x.received_at)}</div>
       <div style={{ whiteSpace: "pre-wrap" }}>{x.question}</div>
@@ -139,6 +178,10 @@ function Enquiries() {
         <button className="btn sm" onClick={() => open(x)}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></div>
     </article>)}
     {edit && <Modal wide title={edit.id ? L("Ερώτημα δημοσιογράφου", "Journalist's enquiry") : L("Νέο ερώτημα δημοσιογράφου", "New journalist's enquiry")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
+      <MailTools topic={edit.topic} question={edit.question} onMail={m => setEdit((x: any) => ({ ...x, journalist: m.journalist, outlet: m.outlet, contact: m.contact, topic: m.topic, question: m.question, received_at: m.received_at }))}
+        written={!!edit.draft?.trim()}
+        onDraft={t => setEdit((x: any) => x && { ...x, draft: t.slice(0, 8000) })} />
+      {!edit.id && edit.received_at && <span className="small muted">{L("Ημερομηνία του email", "Date of the e-mail")}: {fmtDT(edit.received_at)}</span>}
       <div className="row"><Field label={L("Δημοσιογράφος", "Journalist")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.journalist || ""} onChange={e => setEdit({ ...edit, journalist: e.target.value })} maxLength={200} /></Field>
         <Field label={L("Μέσο", "Outlet")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.outlet || ""} onChange={e => setEdit({ ...edit, outlet: e.target.value })} maxLength={200} /></Field>
         <Field label={L("Τηλέφωνο ή email", "Phone or e-mail")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.contact || ""} onChange={e => setEdit({ ...edit, contact: e.target.value })} maxLength={200} /></Field></div>
@@ -146,6 +189,10 @@ function Enquiries() {
         <Field label={L("Προθεσμία απάντησης", "Answer due by")} opt={L("προαιρετικό", "optional")}><input type="datetime-local" value={edit.deadline || ""} onChange={e => setEdit({ ...edit, deadline: e.target.value })} /></Field>
         <Field label={L("Κατάσταση", "Status")}><select value={edit.status || "open"} onChange={e => setEdit({ ...edit, status: e.target.value })}>{Object.keys(EST).map(k => <option key={k} value={k}>{L(EST[k][0], EST[k][1])}</option>)}</select></Field></div>
       <Field label={L("Τι ρωτά", "What is asked")}><textarea value={edit.question} onChange={e => setEdit({ ...edit, question: e.target.value })} required minLength={3} maxLength={4000} style={{ minHeight: 90 }} /></Field>
+      <Field label={L("Πρόχειρη απάντηση", "Draft reply")} opt={L("για έλεγχο· δεν έχει σταλεί", "to be checked; not sent")}><textarea lang="el" value={edit.draft || ""} onChange={e => setEdit({ ...edit, draft: e.target.value })} maxLength={8000} style={{ minHeight: 200 }} /></Field>
+      {edit.draft?.trim() && <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="btn sm" onClick={() => navigator.clipboard?.writeText(edit.draft).then(() => toast(L("Το πρόχειρο αντιγράφηκε. Επικολλήστε το στην απάντησή σας στο Outlook.", "The draft was copied. Paste it into your reply in Outlook.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))}>{L("Αντιγραφή πρόχειρου", "Copy the draft")}</button>
+        <button type="button" className="btn sm" onClick={() => setEdit({ ...edit, answer: edit.draft.split("ΣΗΜΕΙΩΣΗ ΓΙΑ ΤΟ ΓΡΑΦΕΙΟ ΤΥΠΟΥ")[0].trim().slice(0, 6000), status: "answered" })}>{L("Στάλθηκε έτσι: καταχώριση ως απάντηση", "Sent as is: record as the answer")}</button></div>}
       <Field label={L("Τι απαντήθηκε", "What was answered")} opt={edit.status === "answered" ? undefined : L("συμπληρώνεται όταν απαντηθεί", "filled in once answered")}><textarea lang="el" value={edit.answer || ""} onChange={e => setEdit({ ...edit, answer: e.target.value })} required={edit.status === "answered"} maxLength={6000} style={{ minHeight: 90 }} /></Field>
       <p className="small muted" style={{ margin: 0 }}>{L("Μην γράφετε στοιχεία ασθενών. Το όνομα και τα στοιχεία επικοινωνίας του δημοσιογράφου σβήνονται μόνα τους όταν περάσει ο χρόνος διατήρησης από το κλείσιμο.", "Do not write patient details. The journalist's name and contact details are erased by themselves once the retention period has passed since closing.")}</p>
       <div className="row"><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>

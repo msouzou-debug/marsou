@@ -6,6 +6,7 @@ import { Empty, Field, Modal, Pill, Thumb } from "../ui";
 import { DecisionBar, History } from "./Approvals";
 import { Templates } from "./Admin";
 import { CardMaker } from "./Cards";
+import { BrandGuide } from "./LibraryExtras";
 import { ConsentLine, UploadForm } from "./Library";
 
 const blank = () => ({ id: null as number | null, text_el: "", text_en: "", accounts: [] as number[], asset_ids: [] as number[], formats: {} as Record<string, string>,
@@ -20,7 +21,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const [tpls, setTpls] = useState<any[]>([]);
   const [blockers, setBlockers] = useState<any[]>([]);
   const [tab, setTab] = useState("");
-  const [modal, setModal] = useState<"" | "pick" | "upload" | "card">("");
+  const [modal, setModal] = useState<"" | "pick" | "upload" | "card" | "brand">("");
   const [ai, setAi] = useState<any>(null);
   const [topic, setTopic] = useState("");
   const [note, setNote] = useState("");
@@ -180,7 +181,8 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         </div>)}
         {!ro && <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn" onClick={() => setModal("pick")}>{L("Από τη βιβλιοθήκη", "From the library")}</button>
           {can("lib.upload") && <button type="button" className="btn" onClick={() => setModal("upload")}>{L("Ανέβασμα από τη συσκευή", "Upload from this device")}</button>}
-          {can("lib.upload") && <button type="button" className="btn" onClick={() => setModal("card")}>{L("Δημιουργία κάρτας", "Make a card")}</button>}</div>}
+          {can("lib.upload") && <button type="button" className="btn" onClick={() => setModal("card")}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
+          <button type="button" className="btn" onClick={() => setModal("brand")}>{L("Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines")}</button></div>}
 
         <div className="f" style={{ fontWeight: "bold", margin: "16px 0 2px" }}>{L("Έλεγχοι πριν από την υποβολή", "Checks before you submit")}</div>
         {CHECKS.map(([k, el, en]) => <label key={k} className="check"><input type="checkbox" checked={!!d.checks[k]} onChange={e => set({ checks: { ...d.checks, [k]: e.target.checked } })} /><span>{L(el, en)}</span></label>)}
@@ -264,6 +266,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     </Modal>}
     {modal === "upload" && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal("")}>
       <UploadForm onCancel={() => setModal("")} onDone={list => { setAssets(x => [...list, ...x]); set({ asset_ids: [...d.asset_ids, ...list.map((a: any) => a.id)] }); setModal(""); }} /></Modal>}
+    {modal === "brand" && <BrandGuide onClose={() => setModal("")} />}
     {modal === "card" && <CardMaker onClose={() => setModal("")} onDone={a => { setAssets(x => [a, ...x]); set({ asset_ids: [...d.asset_ids, a.id] }); setModal(""); toast(L("Η κάρτα μπήκε στην ανάρτηση.", "The card was added to the post.")); }} />}
     {tplBox && <Modal wide title={L("Πρότυπα αναρτήσεων", "Post templates")} onClose={() => { setTplBox(null); loadTpls(); }}>
       <Templates start={tplBox === "save" ? { text_el: d.text_el, text_en: d.text_en } : undefined} onChange={loadTpls} /></Modal>}

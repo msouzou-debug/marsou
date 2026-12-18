@@ -1,0 +1,193 @@
+"""Reads one saved e-mail: an Outlook .msg (classic Outlook: drag the message to a folder, or File > Save As) or an .eml.
+
+Only the subject, the sender, the date and the plain text are taken. Attachments are never opened.
+The .msg reader is written here, with the standard library only, so that the server needs no new package:
+a .msg is a compound file (the old Office container) whose top-level streams hold the message's properties.
+"""
+import email
+import email.policy
+import html
+import re
+import struct
+from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr, parsedate_to_datetime
+
+MAX_BYTES = 25 * 1024 * 1024
+CFB = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+END, FREE = 0xFFFFFFFE, 0xFFFFFFFF
+
+
+class NotMail(ValueError):
+    pass
+
+
+def _streams(data: bytes) -> dict[str, bytes]:
+    """The streams that sit directly under the root of a compound file, by name."""
+    if len(data) < 512 or data[:8] != CFB:
+        raise NotMail("not a compound file")
+    ss, mss = 1 << struct.unpack_from("<H", data, 0x1E)[0], 1 << struct.unpack_from("<H", data, 0x20)[0]
+    n_fat, dir_start = struct.unpack_from("<I", data, 0x2C)[0], struct.unpack_from("<I", data, 0x30)[0]
+    cutoff, mini_start = struct.unpack_from("<I", data, 0x38)[0], struct.unpack_from("<I", data, 0x3C)[0]
+    difat_start, n_difat = struct.unpack_from("<I", data, 0x44)[0], struct.unpack_from("<I", data, 0x48)[0]
+    if ss not in (512, 4096) or mss != 64:
+        raise NotMail("unexpected sector size")
+
+    def sector(n: int) -> bytes:
+        o = (n + 1) * ss
+        if o + ss > len(data) + ss - 1 and o >= len(data):
+            raise NotMail("sector outside the file")
+        return data[o:o + ss]
+
+    difat = list(struct.unpack_from("<109I", data, 0x4C))
+    nxt, guard = difat_start, 0
+    while nxt not in (END, FREE) and guard < n_difat + 2:
+        s = sector(nxt)
+        vals = struct.unpack("<%dI" % (ss // 4), s.ljust(ss, b"\xff"))
+        difat += vals[:-1]
+        nxt, guard = vals[-1], guard + 1
+    fat: list[int] = []
+    for n in [d for d in difat if d not in (END, FREE)][:n_fat]:
+        fat += struct.unpack("<%dI" % (ss // 4), sector(n).ljust(ss, b"\xff"))
+
+    def chain(start: int, table: list[int], limit: int) -> list[int]:
+        out, n = [], start
+        while n not in (END, FREE) and n < len(table) and len(out) <= limit:
+            out.append(n)
+            n = table[n]
+        return out
+
+    def big(start: int, size: int) -> bytes:
+        return b"".join(sector(n) for n in chain(start, fat, len(data) // ss + 1))[:size]
+
+    directory = b"".join(sector(n) for n in chain(dir_start, fat, len(data) // ss + 1))
+    ents = []
+    for i in range(0, len(directory) - 127, 128):
+        e = directory[i:i + 128]
+        nlen = struct.unpack_from("<H", e, 0x40)[0]
+        ents.append({"name": e[:max(0, min(nlen, 64) - 2)].decode("utf-16-le", "replace"), "type": e[0x42],
+                     "left": struct.unpack_from("<I", e, 0x44)[0], "right": struct.unpack_from("<I", e, 0x48)[0], "child": struct.unpack_from("<I", e, 0x4C)[0],
+                     "start": struct.unpack_from("<I", e, 0x74)[0], "size": struct.unpack_from("<Q", e, 0x78)[0] & 0xFFFFFFFF})
+    if not ents or ents[0]["type"] != 5:
+        raise NotMail("no root entry")
+    mini = big(ents[0]["start"], ents[0]["size"])
+    minifat: list[int] = []
+    for n in chain(mini_start, fat, len(data) // ss + 1):
+        minifat += struct.unpack("<%dI" % (ss // 4), sector(n).ljust(ss, b"\xff"))
+
+    def small(start: int, size: int) -> bytes:
+        return b"".join(mini[n * mss:(n + 1) * mss] for n in chain(start, minifat, len(mini) // mss + 1))[:size]
+
+    out: dict[str, bytes] = {}
+    todo, seen = [ents[0]["child"]], set()
+    while todo:   # the root's children form a binary tree linked by left and right
+        i = todo.pop()
+        if i in (END, FREE) or i >= len(ents) or i in seen:
+            continue
+        seen.add(i)
+        e = ents[i]
+        todo += [e["left"], e["right"]]
+        if e["type"] == 2 and e["size"] <= MAX_BYTES:
+            out[e["name"]] = small(e["start"], e["size"]) if e["size"] < cutoff else big(e["start"], e["size"])
+    return out
+
+
+def _msg(data: bytes) -> dict:
+    st = _streams(data)
+
+    def text(pid: str) -> str:
+        if f"__substg1.0_{pid}001F" in st:
+            return st[f"__substg1.0_{pid}001F"].decode("utf-16-le", "replace").rstrip("\x00")
+        if f"__substg1.0_{pid}001E" in st:
+            raw = st[f"__substg1.0_{pid}001E"].rstrip(b"\x00")
+            for enc in ("utf-8", "cp1253"):
+                try:
+                    return raw.decode(enc)
+                except UnicodeDecodeError:
+                    pass
+            return raw.decode("latin-1")
+        return ""
+
+    if not any(k.startswith("__substg1.0_") for k in st):
+        raise NotMail("not an Outlook message")
+    headers = email.message_from_string(text("007D"), policy=email.policy.default) if text("007D") else None
+    name = text("0C1A") or text("0042")
+    addr = next((a for a in (text("5D01"), text("5D02"), text("0C1F"), text("0065")) if "@" in a), "")
+    if headers is not None and (not addr or not name):
+        hn, ha = parseaddr(str(headers.get("From", "")))
+        name, addr = name or hn, addr or ha
+    when = None
+    props = st.get("__properties_version1.0", b"")
+    for off in range(32, len(props) - 15, 16):   # 0E06 delivery time, 0039 time sent: FILETIME, 100 ns since 1601
+        ptype, pid = struct.unpack_from("<HH", props, off)
+        if ptype == 0x0040 and pid in (0x0E06, 0x0039):
+            ft = struct.unpack_from("<Q", props, off + 8)[0]
+            if ft:
+                try:
+                    when = datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=ft // 10)
+                except OverflowError:
+                    pass
+                if pid == 0x0E06:
+                    break
+    if when is None and headers is not None and headers.get("Date"):
+        try:
+            when = parsedate_to_datetime(str(headers["Date"]))
+        except (TypeError, ValueError):
+            pass
+    body = text("1000")
+    if not body.strip() and "__substg1.0_10130102" in st:
+        body = _plain(st["__substg1.0_10130102"].decode("utf-8", "replace"))
+    return {"subject": text("0037"), "from_name": name, "from_email": addr, "date": when, "body": body}
+
+
+def _plain(markup: str) -> str:
+    markup = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", markup)
+    markup = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</tr>|</li>", "\n", markup)
+    return html.unescape(re.sub(r"<[^>]+>", "", markup))
+
+
+def _eml(data: bytes) -> dict:
+    m = email.message_from_bytes(data, policy=email.policy.default)
+    if not (m.get("From") or m.get("Subject")):
+        raise NotMail("not an e-mail")
+    name, addr = parseaddr(str(m.get("From", "")))
+    part = m.get_body(preferencelist=("plain", "html"))
+    body = ""
+    if part is not None:
+        try:
+            body = part.get_content()
+        except (LookupError, UnicodeDecodeError):
+            body = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        if part.get_content_type() == "text/html":
+            body = _plain(body)
+    when = None
+    try:
+        when = parsedate_to_datetime(str(m["Date"])) if m.get("Date") else None
+    except (TypeError, ValueError):
+        pass
+    return {"subject": str(m.get("Subject", "")), "from_name": name, "from_email": addr, "date": when, "body": body}
+
+
+def clean(s: str, limit: int) -> str:
+    s = "".join(ch for ch in (s or "").replace("\r\n", "\n").replace("\r", "\n") if ch == "\n" or ch == "\t" or ord(ch) >= 32)
+    s = re.sub(r"[ \t\u00a0]+", " ", s)
+    s = re.sub(r" ?\n ?", "\n", s)
+    return re.sub(r"\n{3,}", "\n\n", s).strip()[:limit]
+
+
+def parse(data: bytes) -> dict:
+    """Subject, sender, date and text of a saved e-mail. Raises NotMail for anything else."""
+    if len(data) > MAX_BYTES:
+        raise NotMail("too large")
+    try:
+        d = _msg(data) if data[:8] == CFB else _eml(data)
+    except NotMail:
+        raise
+    except Exception as e:   # a damaged file must never take the request down
+        raise NotMail(str(e)[:100])
+    if d["date"] is not None and d["date"].tzinfo is None:
+        d["date"] = d["date"].replace(tzinfo=timezone.utc)
+    d["subject"], d["body"] = clean(d["subject"], 300).replace("\n", " "), clean(d["body"], 20000)
+    d["from_name"], d["from_email"] = clean(d["from_name"], 200).replace("\n", " ").strip("'\" "), clean(d["from_email"], 200)
+    if not (d["subject"] or d["body"]):
+        raise NotMail("empty message")
+    return d
