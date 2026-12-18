@@ -39,6 +39,14 @@ PROMPTS = {
              "Rate the tone of each one towards the provider. Answer one line per text and nothing else, in the form "
              "'number: positive', 'number: neutral' or 'number: negative'. A plain question or factual news is neutral. "
              "A complaint or criticism is negative. Thanks or praise is positive.\n\n{text}"),
+    "tone_enquiry": ("Each numbered text below is a question a journalist sent to the press office of a public healthcare provider. "
+                     "Rate the tone of each one towards the provider. Answer one line per text and nothing else, in the form "
+                     "'number: positive', 'number: neutral' or 'number: negative'. A plain request for information, figures or a comment is neutral. "
+                     "A question that carries an accusation, a complaint or criticism is negative. A request about good news or an achievement is positive.\n\n{text}"),
+    "tone_statement": ("Each numbered text below is a statement or press release issued by a public healthcare provider. "
+                       "Rate what kind of news each one is for the provider. Answer one line per text and nothing else, in the form "
+                       "'number: positive', 'number: neutral' or 'number: negative'. Good news, a new service, an achievement or thanks is positive. "
+                       "Plain information or a routine announcement is neutral. An answer to criticism, a complaint, an incident or bad news is negative.\n\n{text}"),
     # the two below are sent together with the post's images, and only when the user asks for it
     "caption": ("The attached images belong to one social media post. Read the text in them and write a short "
                 "Greek caption (two or three sentences) that introduces the post. Do not copy the text out in full. "
@@ -101,7 +109,7 @@ def _stub(action: str, text: str, **kw) -> str:
     if action == "press_reply":
         return ("[Δοκιμαστική απάντηση: ο βοηθός δεν έχει συνδεθεί]\n\nΑγαπητέ/ή κύριε/κυρία,\n\n" + (kw.get("facts") or "[να συμπληρωθεί: η θέση του Οργανισμού]")
                 + "\n\nΜε εκτίμηση,\nΓραφείο Τύπου ΟΚΥπΥ\n\nΣΗΜΕΙΩΣΗ ΓΙΑ ΤΟ ΓΡΑΦΕΙΟ ΤΥΠΟΥ: δοκιμαστικό κείμενο, να γραφτεί από την αρχή.")
-    if action == "tone":
+    if action.startswith("tone"):
         return ""  # no rating without the assistant: a keyword guess would mislead
     if action == "caption":
         return f"[Δοκιμαστική απάντηση] Ο βοηθός θα διάβαζε {kw.get('n_images', 0)} εικόνες και θα πρότεινε κείμενο."

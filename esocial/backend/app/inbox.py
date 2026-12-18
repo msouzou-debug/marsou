@@ -224,11 +224,18 @@ def rate(db: Session, batch: int = 20) -> int:
     if not (settings.tone_auto and settings.gateway_url):
         return 0
     rows = db.scalars(select(InboxItem).where(InboxItem.tone == "", InboxItem.tone_by == "").order_by(InboxItem.id.desc()).limit(batch)).unique().all()
-    if not rows:
+    return rate_rows(db, rows, "tone", lambda r: r.text)
+
+
+def rate_rows(db: Session, rows: list, action: str, text_of) -> int:
+    """One call to the assistant for the rows given; each row has `tone` and `tone_by`. Used for the inbox, enquiries and statements."""
+    from . import ai
+
+    if not rows or not (settings.tone_auto and settings.gateway_url):
         return 0
-    text = "\n".join(str(i) + ". " + re.sub(r"\s+", " ", r.text)[:600] for i, r in enumerate(rows, 1))
+    text = "\n".join(str(i) + ". " + re.sub(r"\s+", " ", text_of(r))[:600] for i, r in enumerate(rows, 1))
     try:
-        answer = ai.run("tone", text)["text"]
+        answer = ai.run(action, text)["text"]
     except Exception as e:  # the assistant is down: try again on a later tick
         log.warning("tone rating failed: %s", type(e).__name__)
         return 0

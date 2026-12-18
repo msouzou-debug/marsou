@@ -119,6 +119,16 @@ def send_weekly(db: Session, at: datetime | None = None, force: bool = False) ->
     return len(to)
 
 
+def rate(db: Session, batch: int = 20) -> int:
+    """The assistant rates the tone of enquiries and statements nobody has rated. Only the subject and the text are sent,
+    never the journalist's name, outlet or contact details. A tone set by a person is left alone."""
+    n = 0
+    for model, action, text_of in ((Enquiry, "tone_enquiry", lambda r: r.topic + ". " + r.question), (Statement, "tone_statement", lambda r: r.topic + ". " + r.text)):
+        rows = db.scalars(select(model).where(model.tone == "", model.tone_by == "").order_by(model.id.desc()).limit(batch)).all()
+        n += inbox.rate_rows(db, rows, action, text_of)
+    return n
+
+
 def purge(db: Session) -> int:
     """A journalist's name and contact details are blanked once the enquiry has been closed for the retention period."""
     limit = now() - timedelta(days=30 * settings.inbox_keep_months)

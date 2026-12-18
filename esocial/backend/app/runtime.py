@@ -49,6 +49,8 @@ FIELDS: dict[str, tuple] = {
     "alert_negative": ("alert_negative", "bool", "inbox"),
     "weekly_summary": ("weekly_summary", "bool", "inbox"),
     "weekly_summary_to": ("weekly_summary_to", "str", "inbox"),
+    "keydate_remind": ("keydate_remind", "bool", "calendar"),
+    "keydate_days": ("keydate_days", "str", "calendar"),
     "earchive_url": ("earchive_url", "str", "archive"),
     "earchive_token": ("earchive_token", "secret", "archive"),
     "earchive_category": ("earchive_category", "str", "archive"),
@@ -64,7 +66,7 @@ FIELDS: dict[str, tuple] = {
     "ad_ca_file": ("ad_ca_file", "str", "signin"),
     "ad_domain": ("ad_domain", "str", "signin"),
 }
-GROUPS = ["mail", "assistant", "networks", "inbox", "archive", "signin"]
+GROUPS = ["mail", "assistant", "networks", "inbox", "calendar", "archive", "signin"]
 _BASE = {k: getattr(settings, f[0]) for k, f in FIELDS.items()}  # what the settings file (or the default) says
 _BASE_GATEWAY_URL = settings.gateway_url
 _applied: set[str] = set()
@@ -111,6 +113,8 @@ def check(key: str, value) -> str:
         raise ValueError("patient_rights_email: one e-mail address, or empty")
     if key == "weekly_summary_to" and any(not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", a.strip()) for a in text.split(",") if a.strip()):
         raise ValueError("weekly_summary_to: e-mail addresses separated by commas")
+    if key == "keydate_days" and not re.fullmatch(r"\s*\d{1,2}(\s*,\s*\d{1,2}){0,3}\s*", text):
+        raise ValueError("keydate_days: up to four numbers of days separated by commas, for example 7,2")
     if key == "listen_feeds" and any(not u.startswith("https://") for u in text.split()):
         raise ValueError("listen_feeds: addresses that start with https://, separated by a space")
     if key in ("earchive_url", "ai_proxy", "net_proxy") and text and not text.startswith(("http://", "https://")):

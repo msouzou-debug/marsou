@@ -84,6 +84,7 @@ class Post(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     submitted_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
     reminded_version: Mapped[Optional[int]] = mapped_column(Integer)  # 24-hour reminder already sent for this version
+    health_day_id: Mapped[Optional[int]] = mapped_column(ForeignKey("health_days.id", ondelete="SET NULL"), nullable=True)  # the calendar date this post is for
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
 
@@ -475,6 +476,8 @@ class Statement(Base):
     file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")    # the statement as issued (Word or PDF), kept with the record
     file_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
     file_mime: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, what kind of news the statement is for SHSO
+    tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried
     created_by: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
@@ -508,6 +511,8 @@ class Enquiry(Base):
     closed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     closed_by: Mapped[str] = mapped_column(String(200), default="")
     created_by: Mapped[str] = mapped_column(String(200), default="")
+    tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, of the question towards SHSO
+    tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried
 
 
 class AppSetting(Base):

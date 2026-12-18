@@ -82,6 +82,9 @@ class Settings:
         self.brief_daily = _bool("BRIEF_DAILY", "0")
         self.brief_hour = int(os.getenv("BRIEF_HOUR", "8"))  # Cyprus time
         self.alert_negative = _bool("ALERT_NEGATIVE", "0")
+        # Key calendar dates (the health days): remind editors and approvers that a post is due, this many days ahead.
+        self.keydate_remind = _bool("KEYDATE_REMIND", "1")
+        self.keydate_days = os.getenv("KEYDATE_DAYS", "7,2")
         self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
         self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις")  # filters on the listening screen

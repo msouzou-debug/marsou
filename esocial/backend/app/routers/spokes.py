@@ -112,13 +112,22 @@ class EnquiryIn(BaseModel):
     answer: str = Field("", max_length=6000)
     draft: str = Field("", max_length=8000)
     received_at: Optional[datetime] = None   # from an imported e-mail; otherwise the time of logging
+    tone: Optional[str] = Field(None, pattern="^(pos|neu|neg|)$")   # None: leave as it is
 
 
 def _enq(e: Enquiry, at: datetime) -> dict:
     return {"id": e.id, "received_at": iso(e.received_at), "journalist": e.journalist, "outlet": e.outlet, "contact": e.contact, "topic": e.topic,
-            "question": e.question, "deadline": iso(e.deadline) if e.deadline else None, "status": e.status, "answer": e.answer, "draft": e.draft or "",
+            "question": e.question, "tone": e.tone or "", "tone_by": e.tone_by or "", "deadline": iso(e.deadline) if e.deadline else None, "status": e.status, "answer": e.answer, "draft": e.draft or "",
             "closed_at": iso(e.closed_at) if e.closed_at else None, "closed_by": e.closed_by, "created_by": e.created_by,
             "overdue": bool(e.status == "open" and e.deadline and e.deadline < at)}
+
+
+def set_tone(r, tone: Optional[str], text_changed: bool):
+    """A tone picked by a person stays. Clearing it, or changing the text of a record the assistant rated, sends it to be rated again."""
+    if tone is not None and tone != (r.tone or ""):
+        r.tone, r.tone_by = tone, "user" if tone else ""
+    elif text_changed and r.tone_by in ("ai", "tried"):
+        r.tone, r.tone_by = "", ""
 
 
 def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
@@ -129,6 +138,7 @@ def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
     if body.deadline and body.deadline.tzinfo is None:
         raise HTTPException(422, "The deadline needs a time zone")
     was = e.status
+    set_tone(e, body.tone, body.question.strip() != (e.question or ""))
     for k in ("journalist", "outlet", "contact", "topic", "question", "answer", "draft"):
         setattr(e, k, getattr(body, k).strip())
     e.deadline, e.status = body.deadline, body.status
@@ -139,11 +149,13 @@ def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
 
 
 @router.get("/enquiries")
-def enquiries(status: str = "open", q: str = "", user: User = Depends(edit), db: Session = Depends(get_db)):
+def enquiries(status: str = "open", q: str = "", tone: str = "", user: User = Depends(edit), db: Session = Depends(get_db)):
     """Journalists' names and contact details are here, so only those who work the desk see the log."""
     sel = select(Enquiry)
     if status in ("open", "answered", "declined"):
         sel = sel.where(Enquiry.status == status)
+    if tone in ("pos", "neu", "neg", "none"):
+        sel = sel.where(Enquiry.tone == ("" if tone == "none" else tone))
     rows = db.scalars(sel.order_by(Enquiry.received_at.desc()).limit(500)).all()
     if status == "open":
         rows.sort(key=lambda e: (e.deadline is None, e.deadline or e.received_at))

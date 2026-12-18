@@ -78,7 +78,7 @@ def post_out(db: Session, post: Post, user: User, detail: bool = False) -> dict:
         "id": post.id, "text_el": post.text_el, "text_en": post.text_en, "accounts": [a.id for a in post.accounts],
         "formats": post.formats or {}, "checks": post.checks or {}, "sensitive": post.sensitive,
         "scheduled_at": iso(post.scheduled_at), "status": post.status, "version": post.version,
-        "owner": {"id": post.owner.id, "name": post.owner.name}, "campaign_id": post.campaign_id,
+        "owner": {"id": post.owner.id, "name": post.owner.name}, "campaign_id": post.campaign_id, "health_day_id": post.health_day_id,
         "asset_ids": [l.asset_id for l in post.asset_links],
         "can": {
             "edit": open_ and can("post.edit"),

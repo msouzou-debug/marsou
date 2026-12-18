@@ -268,3 +268,13 @@ details.fold>summary::before{content:"▸";color:#0A5AA0;font-size:1.1em;width:1
 details.fold[open]>summary::before{content:"▾"}
 details.fold>summary:hover b{text-decoration:underline}
 details.prev.fold{padding:10px 12px}
+
+/* lists where a click on a row opens the record below it */
+table.t.rows tr td{background:none}
+table.t.rows tr.pick{cursor:pointer}
+table.t.rows tr.pick:hover td,table.t.rows tr.pick[data-open] td{background:var(--blue-soft)}
+table.t.rows tr.detail td{background:#fff;border-left:4px solid var(--blue-deep);padding:12px 14px}
+.rowbtn{background:none;border:0;padding:0;font:inherit;font-weight:bold;color:var(--blue-ink);text-align:left;cursor:pointer}
+.rowbtn:hover{text-decoration:underline}
+.rowbtn::before{content:"▸ "}.rowbtn[aria-expanded="true"]::before{content:"▾ "}
+@media(max-width:760px){table.t.rows.resp tr.detail td{display:block;text-align:left}table.t.rows.resp tr.detail td::before{content:none}}

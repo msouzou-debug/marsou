@@ -218,6 +218,14 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   seed, marker `_qa_starter`) are stored with `qa_items.template` and are never fed to a draft reply; saving an answer
   with no `[να συμπληρωθεί` left clears the flag. Statements take a Word or PDF: `POST /api/statements/read` fills the
   form, `PUT/GET/DELETE /api/statements/{id}/file` keeps the document under `desk/statements/` in storage. Migration 0018.
+- **v1.17 (18/12/2026), owner's requests.** Enquiries and statements are tables (From / Who spoke, date, subject,
+  tone) with a tone filter; `tone` and `tone_by` on both, rated by the worker (`spokes.rate`, prompts `tone_enquiry`
+  and `tone_statement`, only subject and text are sent) and overruled by a user (`routers/spokes.set_tone`). The card
+  maker is no longer a menu line: it is the primary button of the attachments step in New post. Key calendar dates
+  (`app/keydays.py`): health days within the longest lead time (`KEYDATE_DAYS`, default `7,2`) with no post linked to
+  them (`posts.health_day_id`, the tick under the date) show under "Needs attention"; one e-mail a day after 08:00 to
+  active editors and approvers on the exact lead days (marker `_keydays_day`); `POST /api/health-days/{id}/proposal`
+  returns a first text (assistant draft, or a starter line with a gap). Migration 0019.
 - **Unit `shso`** "ΟΚΥπΥ (γενικά)": added by the reference seed, listed first, shared with every hospital like
   `central` (`rules.SHARED_UNITS`).
 - **Briefing**: `GET /api/spokes/summary` also returns `items` (up to 300), so a click on a tone box lists them.
@@ -339,8 +347,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.16.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.16.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.16.xlsx` | 155 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.16.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.17.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.17.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.17.xlsx` | 161 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.17.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

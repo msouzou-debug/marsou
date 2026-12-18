@@ -23,6 +23,25 @@ const READY: Record<string, [string, string]> = {
 
 export const CHAN: Record<string, [string, string]> = { tv: ["Τηλεόραση", "Television"], radio: ["Ραδιόφωνο", "Radio"], press: ["Έντυπος Τύπος", "Print press"], online: ["Ειδησεογραφική ιστοσελίδα", "News website"],
   social: ["Κοινωνικά δίκτυα", "Social media"], release: ["Δελτίο Τύπου", "Press release"], other: ["Άλλο", "Other"] };
+/** The tone of one record, as a label. A star marks the assistant's estimate. */
+export function TonePill({ r }: { r: any }) {
+  const { L } = useApp();
+  const t = TONE[r.tone || ""];
+  if (!r.tone) return <span className="small muted">{L(t[0], t[1])}</span>;
+  return <span className="pill" style={{ borderColor: t[2], color: r.tone === "neu" ? "var(--text)" : t[2], background: "var(--white)" }} title={r.tone_by === "ai" ? L("Εκτίμηση του βοηθού", "Rated by the assistant") : L("Ορίστηκε από χρήστη", "Set by a user")}>{L(t[0], t[1])}{r.tone_by === "ai" && <span aria-hidden="true"> *</span>}</span>;
+}
+/** Tone on a form: left at "not rated", the assistant rates the record within a minute of saving, when it is connected. */
+export function ToneField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { L } = useApp();
+  return <Field label={L("Τόνος", "Tone")} opt={L("κενό: τον εκτιμά ο βοηθός", "blank: the assistant rates it")}><select value={value || ""} onChange={e => onChange(e.target.value)}>{["", "pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}</select></Field>;
+}
+/** The tone filter above a list. */
+export function ToneFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { L } = useApp();
+  return <label className="small">{L("Τόνος", "Tone")} <select value={value} onChange={e => onChange(e.target.value)}><option value="">{L("Όλοι", "All")}</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}<option value="none">{L(TONE[""][0], TONE[""][1])}</option></select></label>;
+}
+export const TONE_NOTE: [string, string] = ["Κάντε κλικ σε μια γραμμή για να δείτε το περιεχόμενο. Ο τόνος με αστερίσκο (*) είναι εκτίμηση του βοηθού· τον αλλάζετε από την «Αλλαγή».", "Click a row to see the content. A tone with a star (*) is the assistant's estimate; change it from “Edit”."];
+
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /** What the Organisation said, where and when. Kept so the next answer on the same subject agrees with the last one. */
@@ -47,7 +66,7 @@ export function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => 
       .catch((e: any) => { const w = WHY[e?.message]; if (["NO_TEXT", "NO_PDF_READER"].includes(e?.message)) setDoc(file); w ? toast(L(w[0], w[1])) : err(e); }).finally(() => setBusy(false)); };
   const save = (e: any) => {
     e.preventDefault();
-    const body = { said_on: f.said_on, channel: f.channel, outlet: f.outlet || "", topic: f.topic, text: f.text, url: f.url || "", speaker: f.speaker || "", inbox_item_id: f.inbox_item_id || null };
+    const body = { said_on: f.said_on, channel: f.channel, outlet: f.outlet || "", topic: f.topic, text: f.text, url: f.url || "", speaker: f.speaker || "", inbox_item_id: f.inbox_item_id || null, tone: f.tone || "" };
     (f.id ? api.put(`/statements/${f.id}`, body) : api.post("/statements", body)).then(async (s: any) => {
       if (doc) { const fd = new FormData(); fd.append("file", doc); await api.put(`/statements/${s.id}/file`, fd).catch(err); }
       toast(L("Η δήλωση καταγράφηκε.", "The statement is recorded.")); onDone(); }).catch(err);
@@ -66,6 +85,7 @@ export function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => 
     <div className="row">
       <Field label={L("Θέμα", "Subject")}><input type="text" value={f.topic} onChange={set("topic")} required minLength={2} maxLength={200} /></Field>
       <Field label={L("Ποιος μίλησε", "Who spoke")} opt={L("κενό: ο Εκπρόσωπος Τύπου", "blank: the spokesperson")}><input type="text" value={f.speaker || ""} onChange={set("speaker")} maxLength={200} /></Field>
+      <ToneField value={f.tone} onChange={v => setF({ ...f, tone: v })} />
     </div>
     <Field label={L("Τι ειπώθηκε", "What was said")} opt={L("η θέση του Οργανισμού, όπως δόθηκε", "the Organisation's position, as given")}><textarea lang="el" value={f.text} onChange={set("text")} required minLength={5} maxLength={6000} style={{ minHeight: 120 }} /></Field>
     <Field label={L("Σύνδεσμος", "Link")} opt={L("προαιρετικό", "optional")}><input className="w" type="url" value={f.url || ""} onChange={set("url")} placeholder="https://" maxLength={500} /></Field>
@@ -79,27 +99,35 @@ export function Statements() {
   const [d, setD] = useState<any>(null);
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<any>(null);
-  const load = () => api.get(`/statements?q=${encodeURIComponent(q)}`).then(setD).catch(err);
-  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [q]);
+  const [tone, setTone] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+  const load = () => api.get(`/statements?tone=${tone}&q=${encodeURIComponent(q)}`).then(setD).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [q, tone]);
   if (!d) return <p role="status">…</p>;
   const del = (s: any) => { if (confirm(L(`Διαγραφή της δήλωσης για «${s.topic}»;`, `Delete the statement on “${s.topic}”?`))) api.del(`/statements/${s.id}`).then(load).catch(err); };
   return <div className="stack">
     <div className="card stack">
       <p className="muted" style={{ margin: 0 }}>{L("Οι δηλώσεις του Οργανισμού στα μέσα: τι ειπώθηκε, πού και πότε. Πριν από νέα δήλωση για το ίδιο θέμα, δείτε τι έχει ήδη ειπωθεί.", "The Organisation's statements to the media: what was said, where and when. Before a new statement on the same subject, check what has already been said.")}</p>
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, κείμενο, μέσο", "Search subject, text, outlet")} aria-label={L("Αναζήτηση στις δηλώσεις", "Search the statements")} />
+        <ToneFilter value={tone} onChange={setTone} />
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ said_on: today(), channel: "press", topic: "", text: "" })}>+ {L("Καταγραφή δήλωσης", "Record a statement")}</button>}</div>
     </div>
-    {d.items.length === 0 && <div className="card"><Empty>{q ? L("Καμία δήλωση με αυτή την αναζήτηση.", "No statement matches this search.") : L("Δεν έχει καταγραφεί ακόμη δήλωση.", "No statement has been recorded yet.")}</Empty></div>}
-    {d.items.map((s: any) => <details key={s.id} className="card fold" open={!!q || undefined}>
-      <summary><span className="small muted" style={{ minWidth: 84 }}>{fmtDay(s.said_on)}</span><b>{s.topic}</b><span className="pill draft">{L(...(CHAN[s.channel] || CHAN.other))}</span>{s.file_name && <span className="small muted">{L("με έγγραφο", "with document")}</span>}<span className="sp" />
-        <span className="muted small">{[s.outlet, s.speaker].filter(Boolean).join(" · ")}</span></summary>
-      <div className="stack" style={{ marginTop: 10 }}>
-      <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
-      <div className="row">{s.file_name && <a className="btn sm" href={`/api/statements/${s.id}/file`} download>{L("Έγγραφο: ", "Document: ")}{s.file_name}</a>}{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
-        {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
-        <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
-      </div>
-    </details>)}
+    {d.items.length === 0 && <div className="card"><Empty>{q || tone ? L("Καμία δήλωση με αυτή την αναζήτηση.", "No statement matches this search.") : L("Δεν έχει καταγραφεί ακόμη δήλωση.", "No statement has been recorded yet.")}</Empty></div>}
+    {d.items.length > 0 && <div className="card stack"><table className="t resp rows">
+      <thead><tr><th>{L("Ποιος μίλησε", "Who spoke")}</th><th>{L("Ημερομηνία", "Date")}</th><th>{L("Θέμα", "Subject")}</th><th>{L("Τόνος", "Tone")}</th></tr></thead>
+      <tbody>{d.items.map((s: any) => { const on = open === s.id || !!q; return [
+        <tr key={s.id} className="pick" data-open={on || undefined} onClick={() => setOpen(open === s.id ? null : s.id)}>
+          <td data-l={L("Ποιος μίλησε", "Who spoke")}><span>{s.speaker || "–"}<br /><span className="small muted">{[L(...(CHAN[s.channel] || CHAN.other)), s.outlet].filter(Boolean).join(" · ")}</span></span></td>
+          <td data-l={L("Ημερομηνία", "Date")} style={{ whiteSpace: "nowrap" }}>{fmtDay(s.said_on)}</td>
+          <td data-l={L("Θέμα", "Subject")}><span><button type="button" className="rowbtn" aria-expanded={on} onClick={e => { e.stopPropagation(); setOpen(open === s.id ? null : s.id); }}>{s.topic}</button>{s.file_name && <span className="small muted"> · {L("με έγγραφο", "with document")}</span>}</span></td>
+          <td data-l={L("Τόνος", "Tone")}><TonePill r={s} /></td></tr>,
+        on && <tr key={s.id + "d"} className="detail"><td colSpan={4}><div className="stack">
+          <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
+          <div className="row">{s.file_name && <a className="btn sm" href={`/api/statements/${s.id}/file`} download>{L("Έγγραφο: ", "Document: ")}{s.file_name}</a>}{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
+            {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
+            <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
+        </div></td></tr>]; })}</tbody></table>
+      <p className="small muted" style={{ margin: 0 }}>{L(...TONE_NOTE)}</p></div>}
     {edit && <StatementForm st={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); }} />}
   </div>;
 }

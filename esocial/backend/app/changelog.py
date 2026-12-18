@@ -1,6 +1,17 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.17", "date": "2026-12-18",
+     "el": ["Ερωτήματα δημοσιογράφων και δηλώσεις: πίνακας με ποιος, πότε, θέμα και τόνο. Πατήστε μια γραμμή για το περιεχόμενο· φίλτρο ανά τόνο.",
+            "Τόνος σε ερωτήματα και δηλώσεις: τον εκτιμά ο βοηθός και τον αλλάζει ο χρήστης.",
+            "Η «Δημιουργία κάρτας» είναι βήμα της νέας ανάρτησης, στα «Συνημμένα», και δεν είναι πια γραμμή στο μενού.",
+            "Υπενθύμιση για ημέρες του ημερολογίου χωρίς ανάρτηση: γραμμή στην Επισκόπηση και email 7 και 2 ημέρες πριν.",
+            "«Προτεινόμενη ανάρτηση»: ανοίγει πρόχειρο με την ημερομηνία της ημέρας και ένα πρώτο κείμενο."],
+     "en": ["Journalists' enquiries and statements: a table with who, when, subject and tone. Click a row for the content; filter by tone.",
+            "Tone on enquiries and statements: rated by the assistant, changed by the user.",
+            "“Make a card” is a step of the new post, under “Attachments”, and no longer a menu line.",
+            "Reminder for calendar dates with no post: a line on the Overview and an e-mail 7 and 2 days before.",
+            "“Proposed post”: opens a draft with the day's date and a first text."]},
     {"v": "1.16", "date": "2026-12-18",
      "el": ["Βιβλιοθήκη: κοινοί φάκελοι ανά είδος (Φωτογραφίες, Βίντεο, Έγγραφα, Κάρτες), «Λογότυπα και γραφιστικά» και «Οδηγός ταυτότητας ΟΚΥπΥ».",
             "«Δημιουργία κάρτας» στο αριστερό μενού, κάτω από τη «Νέα ανάρτηση».",

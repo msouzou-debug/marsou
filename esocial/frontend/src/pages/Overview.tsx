@@ -36,6 +36,7 @@ export function Overview() {
         {o.attention.length === 0 && o.gaps.length === 0 && <div className="box ok">{L("Όλα εντάξει.", "All clear.")}</div>}
         {o.attention.map((a: any, i: number) => <div key={i} className={"box " + a.level}>
           {a.kind === "consent" ? <><b>{L(a.name_el, a.name_en)}</b>: {L(a.el, a.en)}. <a href="#/library">{L("Βιβλιοθήκη", "Library")}</a></>
+            : a.kind === "keyday" ? <>{L(a.el, a.en)}. {can("post.edit") && <button type="button" className="btn sm" onClick={() => { try { sessionStorage.setItem("esocial_keyday", JSON.stringify({ id: a.day.id, date: a.day.date })); } catch { /* the post opens empty */ } location.hash = "#/compose/new"; }}>{L("Προτεινόμενη ανάρτηση", "Proposed post")}</button>}</>
             : <>{L(a.el, a.en)}. <a href={`#/compose/${a.post_id}`}>{L("Προβολή", "View")}</a></>}
         </div>)}
         {o.gaps.length > 0 && <div className="box info">{L("Ημέρες χωρίς καμία ανάρτηση: ", "Days with no post: ")}{o.gaps.map((d: string) => fmtDay(d).slice(0, 5)).join(", ")}</div>}

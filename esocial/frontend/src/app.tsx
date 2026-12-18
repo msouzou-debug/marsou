@@ -8,7 +8,6 @@ import { Calendar } from "./pages/Calendar";
 import { Compose } from "./pages/Compose";
 import { Approvals } from "./pages/Approvals";
 import { Library } from "./pages/Library";
-import { CardPage } from "./pages/Cards";
 import { Campaigns } from "./pages/Campaigns";
 import { Ideas } from "./pages/Ideas";
 import { Admin } from "./pages/Admin";
@@ -163,7 +162,6 @@ export function App() {
     ["overview", L("Επισκόπηση", "Overview"), "overview", true],
     ["calendar", L("Ημερολόγιο", "Calendar"), "calendar", true],
     ["compose", L("Νέα ανάρτηση", "New post"), "compose", can("post.edit")],
-    ["card", L("Δημιουργία κάρτας", "Make a card"), "card", can("lib.upload")],
     ["approvals", L("Εγκρίσεις", "Approvals"), "approvals", true],
     ["inbox", L("Εισερχόμενα", "Inbox"), "inbox", can("inbox.view")],
     ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view")],
@@ -178,7 +176,7 @@ export function App() {
   const nav = NAV.filter(n => n[3]);
   const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
-  const Page = { overview: Overview, calendar: Calendar, compose: Compose, card: CardPage, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, spokes: Spokes, admin: Admin, help: Help }[route.view] as any || Overview;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, spokes: Spokes, admin: Admin, help: Help }[route.view] as any || Overview;
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">

@@ -280,7 +280,7 @@ def brief_now(user: User = Depends(auth.require("spokes.edit")), db: Session = D
 
 def _st_out(s: Statement) -> dict:
     return {"id": s.id, "said_on": s.said_on.isoformat(), "channel": s.channel, "outlet": s.outlet, "topic": s.topic, "text": s.text,
-            "url": s.url, "speaker": s.speaker, "inbox_item_id": s.inbox_item_id, "file_name": s.file_name or "", "created_by": s.created_by, "created_at": iso(s.created_at)}
+            "url": s.url, "speaker": s.speaker, "tone": s.tone or "", "tone_by": s.tone_by or "", "inbox_item_id": s.inbox_item_id, "file_name": s.file_name or "", "created_by": s.created_by, "created_at": iso(s.created_at)}
 
 
 class StatementIn(BaseModel):
@@ -292,6 +292,7 @@ class StatementIn(BaseModel):
     url: str = Field("", max_length=500, pattern=r"^(https?://\S+)?$")
     speaker: str = Field("", max_length=200)
     inbox_item_id: Optional[int] = None
+    tone: Optional[str] = Field(None, pattern="^(pos|neu|neg|)$")   # None: leave as it is
 
 
 def _st_fill(db: Session, s: Statement, body: StatementIn):
@@ -301,14 +302,19 @@ def _st_fill(db: Session, s: Statement, body: StatementIn):
         raise HTTPException(422, "The date is in the future")
     if body.inbox_item_id and not db.get(InboxItem, body.inbox_item_id):
         raise HTTPException(422, "Unknown item")
-    for k, v in body.model_dump().items():
+    from .spokes import set_tone
+    set_tone(s, body.tone, body.text.strip() != (s.text or ""))
+    for k, v in body.model_dump(exclude={"tone"}).items():
         setattr(s, k, v.strip() if isinstance(v, str) else v)
     s.speaker = s.speaker or settings.spokesperson_name
 
 
 @router.get("/statements")
-def statements(q: str = "", user: User = Depends(auth.require("spokes.view")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Statement).order_by(Statement.said_on.desc(), Statement.id.desc()).limit(500)).all()
+def statements(q: str = "", tone: str = "", user: User = Depends(auth.require("spokes.view")), db: Session = Depends(get_db)):
+    sel = select(Statement)
+    if tone in ("pos", "neu", "neg", "none"):
+        sel = sel.where(Statement.tone == ("" if tone == "none" else tone))
+    rows = db.scalars(sel.order_by(Statement.said_on.desc(), Statement.id.desc()).limit(500)).all()
     if q.strip():
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.text, r.outlet, r.speaker)))]

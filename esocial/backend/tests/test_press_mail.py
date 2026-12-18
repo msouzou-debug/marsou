@@ -171,3 +171,45 @@ def test_statement_from_a_document(login):
     assert next(x for x in vw.get("/api/statements").json()["items"] if x["id"] == s["id"])["file_name"]
     assert sp.delete(f"/api/statements/{s['id']}/file").status_code == 204 and vw.get(f"/api/statements/{s['id']}/file").status_code == 404
     assert sp.delete(f"/api/statements/{s['id']}").status_code == 204
+
+
+def test_tone_on_enquiries_and_statements(login, db, monkeypatch):
+    from datetime import date
+
+    from app import ai, spokes
+    from app.config import settings
+
+    sp = login(SPOKES)
+    e = sp.post("/api/enquiries", json={"journalist": "Α. Δοκιμαστής", "outlet": "Εφημερίδα Χ", "topic": "Αναμονή στα ΤΑΕΠ", "question": "Γιατί οι ασθενείς περιμένουν ώρες;"}).json()
+    s = sp.post("/api/statements", json={"said_on": date.today().isoformat(), "topic": "Νέος τομογράφος", "text": "Ο νέος αξονικός τομογράφος λειτουργεί από σήμερα."}).json()
+    assert e["tone"] == "" and s["tone"] == "" and spokes.rate(db) == 0   # nothing is rated while the assistant is not connected
+    sent = []
+
+    def fake(action, text, **kw):
+        sent.append((action, text))
+        return {"text": "1: negative" if action == "tone_enquiry" else "1: positive", "stub": False}
+
+    monkeypatch.setattr(settings, "gateway_url", "https://gateway.test")
+    monkeypatch.setattr(ai, "run", fake)
+    assert spokes.rate(db) == 2 and {a for a, _ in sent} == {"tone_enquiry", "tone_statement"}
+    assert not any("Δοκιμαστής" in t or "Εφημερίδα Χ" in t for _, t in sent)   # who asked is not sent
+    db.commit()
+    got = sp.get("/api/enquiries?tone=neg").json()["items"]
+    assert [x["id"] for x in got] == [e["id"]] and got[0]["tone_by"] == "ai" and not sp.get("/api/enquiries?tone=pos").json()["items"]
+    st = [x for x in sp.get("/api/statements?tone=pos").json()["items"] if x["id"] == s["id"]]
+    assert st and st[0]["tone_by"] == "ai"
+    # a person's choice wins and is not rated again; saving without a tone leaves it alone
+    body = {"topic": "Αναμονή στα ΤΑΕΠ", "question": "Γιατί οι ασθενείς περιμένουν ώρες;"}
+    u = sp.put(f"/api/enquiries/{e['id']}", json=body | {"tone": "neu"}).json()
+    assert (u["tone"], u["tone_by"]) == ("neu", "user") and spokes.rate(db) == 0
+    db.commit()
+    assert sp.put(f"/api/enquiries/{e['id']}", json=body | {"question": "Άλλη διατύπωση της ερώτησης;"}).json()["tone"] == "neu"
+    assert sp.put(f"/api/enquiries/{e['id']}", json=body | {"tone": "bad"}).status_code == 422
+    # a statement the assistant rated goes back to be rated when its text changes; clearing a tone does the same
+    sb = {"said_on": date.today().isoformat(), "topic": "Νέος τομογράφος", "text": "Ο τομογράφος τέθηκε εκτός λειτουργίας λόγω βλάβης."}
+    c = sp.put(f"/api/statements/{s['id']}", json=sb).json()
+    assert (c["tone"], c["tone_by"]) == ("", "")
+    assert sp.put(f"/api/enquiries/{e['id']}", json=body | {"tone": ""}).json()["tone_by"] == ""
+    assert spokes.rate(db) == 2
+    db.commit()
+    assert sp.delete(f"/api/enquiries/{e['id']}").status_code == 204 and sp.delete(f"/api/statements/{s['id']}").status_code == 204

@@ -10,7 +10,7 @@ import { BrandGuide } from "./LibraryExtras";
 import { ConsentLine, UploadForm } from "./Library";
 
 const blank = () => ({ id: null as number | null, text_el: "", text_en: "", accounts: [] as number[], asset_ids: [] as number[], formats: {} as Record<string, string>,
-  checks: {} as Record<string, boolean>, sensitive: false, scheduled_at: null as string | null, campaign_id: null as number | null, status: "draft" });
+  checks: {} as Record<string, boolean>, sensitive: false, scheduled_at: null as string | null, campaign_id: null as number | null, health_day_id: null as number | null, status: "draft" });
 
 export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const { L, B, meta, err, toast, can } = useApp();
@@ -36,12 +36,16 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const ro = isNew ? !can("post.edit") : !post?.can.edit;
   const set = (patch: any) => { dirty.current = true; setD((x: any) => ({ ...x, ...patch })); };
 
-  const fromServer = (p: any) => { setPost(p); dirty.current = false; setD({ id: p.id, text_el: p.text_el, text_en: p.text_en, accounts: p.accounts, asset_ids: p.asset_ids, formats: p.formats, checks: p.checks, sensitive: p.sensitive, scheduled_at: p.scheduled_at, campaign_id: p.campaign_id, status: p.status }); };
+  const fromServer = (p: any) => { setPost(p); dirty.current = false; setD({ id: p.id, text_el: p.text_el, text_en: p.text_en, accounts: p.accounts, asset_ids: p.asset_ids, formats: p.formats, checks: p.checks, sensitive: p.sensitive, scheduled_at: p.scheduled_at, campaign_id: p.campaign_id, health_day_id: p.health_day_id ?? null, status: p.status }); };
   const loadAssets = () => api.get("/assets").then(setAssets).catch(err);
   useEffect(() => {
     loadAssets();
     loadTpls();
-    if (isNew) try { const c = Number(sessionStorage.getItem("esocial_card")); sessionStorage.removeItem("esocial_card"); if (c) setD((x: any) => ({ ...x, asset_ids: [c] })); } catch { /* no card was handed over */ }
+    // from the Overview's reminder for a calendar date: the date, the link to it and a first text to check
+    if (isNew) try { const k = JSON.parse(sessionStorage.getItem("esocial_keyday") || "null"); sessionStorage.removeItem("esocial_keyday");
+      if (k?.id) { setD((x: any) => ({ ...x, health_day_id: k.id, scheduled_at: new Date(k.date + "T10:00").toISOString() })); dirty.current = true;
+        api.post(`/health-days/${k.id}/proposal`, {}).then((r: any) => { setD((x: any) => x.text_el.trim() ? x : { ...x, text_el: r.text });
+          toast(r.stub ? L("Η ημερομηνία ορίστηκε. Ο βοηθός δεν είναι συνδεδεμένος: συμπληρώστε το κείμενο στις αγκύλες.", "The date is set. The assistant is not connected: complete the text in the brackets.") : L("Ο βοηθός πρότεινε κείμενο για την ημέρα. Ελέγξτε το πριν το υποβάλετε.", "The assistant proposed a text for the day. Check it before you submit.")); }).catch(err); } } catch { /* no reminder was handed over */ }
     if (can("camp.view")) api.get("/campaigns").then((cs: any[]) => {
       setCamps(cs);
       if (isNew && arg2) { const c = cs.find(x => String(x.id) === arg2); if (c) setD((x: any) => ({ ...x, campaign_id: c.id, accounts: c.accounts.filter((id: number) => myAccounts.some((a: any) => a.id === id)) })); }
@@ -61,11 +65,14 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const files = d.asset_ids.map((id: number) => assets.find(a => a.id === id)).filter(Boolean);
   const lims = d.accounts.map((id: number) => meta.nets[acc(id).network].lim), minLim = lims.length ? Math.min(...lims) : 0;
   const camp = camps.find(c => c.id === d.campaign_id);
+  // the calendar date this post is for: the one it is linked to, else one that falls on the post's day
+  const sd = d.scheduled_at ? new Date(d.scheduled_at) : null;
+  const keyDay = meta.health_days.find((h: any) => h.id === d.health_day_id) || (sd && meta.health_days.find((h: any) => h.month === sd.getMonth() + 1 && h.day === sd.getDate())) || null;
   const curTab = nets.includes(tab) ? tab : nets[0];
   const allBlockers = [...(d.scheduled_at ? [] : [{ el: "Ορίστε ημερομηνία και ώρα.", en: "Set a date and time." }]), ...blockers];
   const manual = nets.filter(n => { const f = d.formats[n] || meta.formats[n][0][0]; return (meta.formats[n].find((z: any) => z[0] === f) || [])[2] === "manual"; });
 
-  const payload = () => ({ text_el: d.text_el, text_en: d.text_en, accounts: d.accounts, asset_ids: d.asset_ids, formats: d.formats, checks: d.checks, sensitive: d.sensitive, scheduled_at: d.scheduled_at, campaign_id: d.campaign_id });
+  const payload = () => ({ text_el: d.text_el, text_en: d.text_en, accounts: d.accounts, asset_ids: d.asset_ids, formats: d.formats, checks: d.checks, sensitive: d.sensitive, scheduled_at: d.scheduled_at, campaign_id: d.campaign_id, health_day_id: d.health_day_id });
   const save = async (thenSubmit = false) => {
     setBusy(true);
     try {
@@ -161,6 +168,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
 
         <div className="row" style={{ alignItems: "flex-end" }}>
           <Field label={L("Ημερομηνία και ώρα", "Date and time")}><input type="datetime-local" value={toLocalInput(d.scheduled_at)} onChange={e => set({ scheduled_at: e.target.value ? new Date(e.target.value).toISOString() : null })} /></Field>
+          {keyDay && <label className="check" style={{ flexBasis: "100%" }}><input type="checkbox" disabled={ro} checked={d.health_day_id === keyDay.id} onChange={e => set({ health_day_id: e.target.checked ? keyDay.id : null })} /><span>{L("Η ανάρτηση είναι για: ", "This post is for: ")}<b>{B(keyDay)}</b> <span className="small muted">{L("(με το τικ σταματά η υπενθύμιση για την ημέρα)", "(the tick stops the reminder for this date)")}</span></span></label>}
           <button type="button" className="btn" onClick={bestTime}>{L("Καλύτερη ώρα", "Best time")}</button>
           {camps.length > 0 && <Field label={L("Εκστρατεία", "Campaign")}><select value={d.campaign_id || ""} onChange={e => set({ campaign_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">—</option>{camps.map(c => <option key={c.id} value={c.id}>{B(c)}</option>)}</select></Field>}
@@ -182,7 +190,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         </div>)}
         {!ro && <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn" onClick={() => setModal("pick")}>{L("Από τη βιβλιοθήκη", "From the library")}</button>
           {can("lib.upload") && <button type="button" className="btn" onClick={() => setModal("upload")}>{L("Ανέβασμα από τη συσκευή", "Upload from this device")}</button>}
-          {can("lib.upload") && <button type="button" className="btn" onClick={() => setModal("card")}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
+          {can("lib.upload") && <button type="button" className="btn p" onClick={() => setModal("card")}>{L("Δημιουργία κάρτας", "Make a card")}</button>}
           <button type="button" className="btn" onClick={() => setModal("brand")}>{L("Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines")}</button></div>}
 
         <div className="f" style={{ fontWeight: "bold", margin: "16px 0 2px" }}>{L("Έλεγχοι πριν από την υποβολή", "Checks before you submit")}</div>

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, rules, runtime
+from .. import ai, audit, auth, keydays, rules, runtime
 from . import library
 from ..common import TZ, asset_out, iso, post_out, post_units, today, visible_accounts
 from ..config import settings
@@ -63,6 +63,11 @@ def overview(user: User = Depends(auth.require("post.view")), db: Session = Depe
             attention.append({"kind": "due", "level": "warn", "post_id": p.id,
                               "el": f"Η ανάρτηση #{p.id} βγαίνει σε λιγότερο από 24 ώρες και δεν έχει εγκριθεί",
                               "en": f"Post #{p.id} is due within 24 hours and is not approved"})
+    for k in keydays.upcoming(db, t) if settings.keydate_remind else []:
+        d = f"{k['date'][8:10]}/{k['date'][5:7]}"
+        attention.append({"kind": "keyday", "level": "warn" if k["days"] <= 2 else "info", "day": k,
+                          "el": f"{keydays.when(k['days'])} ({d}): {k['name_el']}. Δεν έχει προγραμματιστεί ανάρτηση",
+                          "en": f"{keydays.when(k['days'], False)} ({d}): {k['name_en'] or k['name_el']}. No post is planned"})
     busy = {p.scheduled_at.astimezone(TZ).date() for p in week}
     gaps = [(t + timedelta(days=i)).isoformat() for i in range(7) if t + timedelta(days=i) not in busy]
     return {
@@ -111,6 +116,20 @@ def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: S
         raise HTTPException(502, "The writing assistant is not available right now")
     audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"], "images": len(images), "skipped_people": skipped})
     return {**out, "images": len(images), "skipped_people": skipped}
+
+
+@router.post("/health-days/{hid}/proposal")
+def keyday_proposal(hid: int, user: User = Depends(auth.require("post.edit")), db: Session = Depends(get_db)):
+    """A first text for the post of a calendar date. Nothing is saved; the editor checks it on the new post's screen."""
+    h = db.get(HealthDay, hid)
+    if not h:
+        raise HTTPException(404, "Not found")
+    try:
+        out = keydays.proposal(db, h, library.brand_rules(db))
+    except Exception:
+        raise HTTPException(502, "The writing assistant is not available right now")
+    audit.log(db, user, "keydate.proposal", "health_day", h.id, None, {"stub": out["stub"]})
+    return out
 
 
 # ---------------- administration ----------------
