@@ -4,6 +4,7 @@ import { go } from "../app";
 import { fmtDT, fsz, KIND, toLocalInput, useApp } from "../ctx";
 import { Empty, Field, Modal, Pill, Thumb } from "../ui";
 import { DecisionBar, History } from "./Approvals";
+import { Templates } from "./Admin";
 import { ConsentLine, UploadForm } from "./Library";
 
 const blank = () => ({ id: null as number | null, text_el: "", text_en: "", accounts: [] as number[], asset_ids: [] as number[], formats: {} as Record<string, string>,
@@ -23,6 +24,8 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const [topic, setTopic] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tplBox, setTplBox] = useState<null | "manage" | "save">(null);
+  const loadTpls = () => api.get("/templates").then((t: any[]) => setTpls(t.filter(x => x.active))).catch(() => { });
   const dirty = useRef(false);
 
   const isNew = !arg || arg === "new";
@@ -35,7 +38,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const loadAssets = () => api.get("/assets").then(setAssets).catch(err);
   useEffect(() => {
     loadAssets();
-    api.get("/templates").then((t: any[]) => setTpls(t.filter(x => x.active))).catch(() => { });
+    loadTpls();
     if (can("camp.view")) api.get("/campaigns").then((cs: any[]) => {
       setCamps(cs);
       if (isNew && arg2) { const c = cs.find(x => String(x.id) === arg2); if (c) setD((x: any) => ({ ...x, campaign_id: c.id, accounts: c.accounts.filter((id: number) => myAccounts.some((a: any) => a.id === id)) })); }
@@ -144,6 +147,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
             if ((d.text_el.trim() || d.text_en.trim()) && !confirm(L("Το κείμενο που έχετε γράψει θα αντικατασταθεί. Συνέχεια;", "The text you have written will be replaced. Continue?"))) return;
             set({ text_el: t.text_el, text_en: t.text_en || "" }); }}>
             <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
+        {editPerm?.full && <div className="row" style={{ marginTop: 4, gap: 6 }}>
+          <button type="button" className="btn sm" onClick={() => setTplBox("manage")}>{L("Πρότυπα: νέο ή αλλαγή", "Templates: new or edit")}</button>
+          {d.text_el.trim().length >= 5 && <button type="button" className="btn sm" onClick={() => setTplBox("save")}>{L("Αποθήκευση του κειμένου ως πρότυπο", "Save this text as a template")}</button>}</div>}
         <Field label={L("Κείμενο στα ελληνικά", "Greek text")}><textarea lang="el" value={d.text_el} onChange={e => set({ text_el: e.target.value })} style={{ minHeight: 130 }} aria-describedby="cnt" /></Field>
         {!ro && <div className="row" style={{ justifyContent: "flex-end", marginTop: 4 }}><button type="button" className="btn sm" onClick={shortLink}>{L("Σύντομος σύνδεσμος", "Short link")}</button></div>}
         <div id="cnt" className={"small " + (minLim && d.text_el.length > minLim ? "neg" : "muted")} style={{ textAlign: "right" }}>
@@ -256,5 +262,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     </Modal>}
     {modal === "upload" && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal("")}>
       <UploadForm onCancel={() => setModal("")} onDone={list => { setAssets(x => [...list, ...x]); set({ asset_ids: [...d.asset_ids, ...list.map((a: any) => a.id)] }); setModal(""); }} /></Modal>}
+    {tplBox && <Modal wide title={L("Πρότυπα αναρτήσεων", "Post templates")} onClose={() => { setTplBox(null); loadTpls(); }}>
+      <Templates start={tplBox === "save" ? { text_el: d.text_el, text_en: d.text_en } : undefined} onChange={loadTpls} /></Modal>}
   </div>;
 }

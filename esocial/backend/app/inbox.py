@@ -18,11 +18,14 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
+from urllib.parse import quote
+
 import httpx
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import audit, netstats
+from .common import TZ
 from .config import settings
 from .db import now
 from .models import Account, AppSetting, InboxItem
@@ -39,7 +42,22 @@ def fold(text: str) -> str:
 
 
 def keywords() -> list[str]:
-    return [k for k in (fold(x.strip()) for x in settings.listen_keywords.split(",")) if len(k) >= 3]
+    words = settings.listen_keywords.split(",") + [settings.spokesperson_name]
+    return list(dict.fromkeys(k for k in (fold(x.strip()) for x in words) if len(k) >= 3))
+
+
+def topics() -> list[str]:
+    """Words the listening screen can filter by. They do not bring items in; they sort what the keywords brought."""
+    return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:20]
+
+
+def feed_list() -> list[str]:
+    """The configured feeds, plus a Google News search for the spokesperson's name when one is set."""
+    out = settings.listen_feeds.split()
+    name = settings.spokesperson_name.strip()
+    if name:
+        out.append("https://news.google.com/rss/search?q=" + quote('"' + name + '"') + "&hl=el&gl=CY&ceid=CY:el")
+    return list(dict.fromkeys(out))
 
 
 def matches(text: str, kws: list[str]) -> bool:
@@ -115,7 +133,7 @@ def parse_feed(data: bytes) -> list[dict]:
 def collect_feeds(db: Session) -> dict:
     kws, added, errors = keywords(), 0, []
     proxy = settings.net_proxy or settings.ai_proxy or None
-    for feed in settings.listen_feeds.split():
+    for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
         try:
             r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": "eSocial"})
@@ -235,7 +253,7 @@ def collect(db: Session, feeds: bool = True, meta: bool = True) -> dict:
     prev = last_run(db) or {}
     out = {"at": now().isoformat(), "feeds": prev.get("feeds"), "meta": prev.get("meta")}
     if feeds:
-        out["feeds"] = collect_feeds(db) if settings.listen_feeds.strip() else None
+        out["feeds"] = collect_feeds(db) if feed_list() else None
     if meta:
         out["meta"] = collect_meta(db) if settings.meta_collect else None
     row = db.get(AppSetting, RUN_KEY)
@@ -254,3 +272,67 @@ def purge(db: Session) -> int:
     if n:
         audit.log(db, None, "inbox.purge", "inbox", None, None, {"deleted": n, "months": settings.inbox_keep_months}, actor="eSocial")
     return n
+
+
+# ---------------- the spokesperson: daily brief and alert on a negative item ----------------
+TONE_EL = {"pos": "θετικός", "neu": "ουδέτερος", "neg": "αρνητικός", "": "χωρίς βαθμολόγηση"}
+BRIEF_KEY = "_brief_day"
+
+
+def _lines(rows) -> str:
+    out = []
+    for r in rows:
+        when = r.received_at.astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+        src = r.author or r.network or ""
+        out.append(f"- [{TONE_EL.get(r.tone, '')}] {when}, {src}\n  {re.sub(chr(10), ' ', r.text)[:300]}\n  {r.url}")
+    return "\n".join(out)
+
+
+def send_brief(db: Session, at: datetime | None = None, force: bool = False) -> int | None:
+    """One e-mail a day, at or after the set hour (Cyprus time): mentions and news of the last 24 hours, negative first.
+    Returns the number of items sent, or None when it is not time, already sent today, or switched off."""
+    from . import mailer
+
+    at = at or now()
+    local = at.astimezone(TZ)
+    if not force and not (settings.brief_daily and settings.spokesperson_email and local.hour >= settings.brief_hour):
+        return None
+    if not settings.spokesperson_email:
+        return None
+    mark = db.get(AppSetting, BRIEF_KEY)
+    day = local.date().isoformat()
+    if not force and mark and mark.value == day:
+        return None
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.received_at >= at - timedelta(hours=24))
+                      .order_by(InboxItem.received_at.desc()).limit(200)).all()
+    rows.sort(key=lambda r: {"neg": 0, "": 1, "neu": 2, "pos": 3}.get(r.tone, 1))
+    n = {k: sum(1 for r in rows if r.tone == k) for k in ("neg", "neu", "pos")}
+    head = (f"Τις τελευταίες 24 ώρες: {len(rows)} αναφορές και ειδήσεις για τον ΟΚΥπΥ. "
+            f"Αρνητικές {n['neg']}, ουδέτερες {n['neu']}, θετικές {n['pos']}.")
+    body = head + ("\n\n" + _lines(rows) if rows else "\n\nΔεν βρέθηκε τίποτα νέο.") + f"\n\nΌλες οι αναφορές: {settings.public_url}/#/listen"
+    mailer.send(db, settings.spokesperson_email, f"eSocial: ενημέρωση για τα μέσα, {local.strftime('%d/%m/%Y')}", body)
+    if not force:
+        if mark:
+            mark.value, mark.updated_at = day, now()
+        else:
+            db.add(AppSetting(key=BRIEF_KEY, value=day, updated_by="eSocial"))
+    db.flush()
+    return len(rows)
+
+
+def send_alerts(db: Session) -> int:
+    """Tells the spokesperson once about each mention or news item rated negative in the last two days."""
+    from . import mailer
+
+    if not (settings.alert_negative and settings.spokesperson_email):
+        return 0
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.tone == "neg", InboxItem.alerted_at.is_(None),
+                                              InboxItem.received_at >= now() - timedelta(days=2)).order_by(InboxItem.received_at).limit(30)).all()
+    if not rows:
+        return 0
+    subject = "eSocial: αρνητική αναφορά για τον ΟΚΥπΥ" if len(rows) == 1 else f"eSocial: {len(rows)} αρνητικές αναφορές για τον ΟΚΥπΥ"
+    mailer.send(db, settings.spokesperson_email, subject, _lines(rows) + f"\n\nΔείτε τες στο eSocial: {settings.public_url}/#/listen")
+    for r in rows:
+        r.alerted_at = now()
+    db.flush()
+    return len(rows)

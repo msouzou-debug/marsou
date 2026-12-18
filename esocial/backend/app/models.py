@@ -180,6 +180,9 @@ class Asset(Base):
     alt_el: Mapped[str] = mapped_column(Text, default="")
     alt_en: Mapped[str] = mapped_column(Text, default="")
     has_people: Mapped[bool] = mapped_column(Boolean, default=False)
+    # SHSO staff (e.g. a doctor's profile): Marketing holds the consent, no form is attached. Who ticked it is kept.
+    staff: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    staff_by: Mapped[str] = mapped_column(String(200), default="", server_default="")
     captions: Mapped[bool] = mapped_column(Boolean, default=False)
     captions_key: Mapped[Optional[str]] = mapped_column(String(300))
     brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # brand kit: approved logos, frames, templates
@@ -454,6 +457,22 @@ class ArchiveOutbox(Base):
     sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
 
 
+class Statement(Base):
+    """What the spokesperson said, where and when, so the agreed wording can be found and used again."""
+    __tablename__ = "statements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    said_on: Mapped[date] = mapped_column(Date, index=True)
+    channel: Mapped[str] = mapped_column(String(10), default="press")  # tv|radio|press|online|social|release|other
+    outlet: Mapped[str] = mapped_column(String(200), default="")
+    topic: Mapped[str] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(String(500), default="")
+    speaker: Mapped[str] = mapped_column(String(200), default="")
+    inbox_item_id: Mapped[Optional[int]] = mapped_column(ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
 class AppSetting(Base):
     """A connection setting saved from the Settings screen. It wins over the settings file. Secrets are encrypted."""
 
@@ -492,4 +511,5 @@ class InboxItem(Base):
     answered_by: Mapped[Optional[str]] = mapped_column(String(200))
     tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, towards SHSO
     tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried (asked, no usable answer)
+    alerted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)  # when the spokesperson was told about a negative item
     assignee: Mapped[Optional[User]] = relationship(lazy="joined")

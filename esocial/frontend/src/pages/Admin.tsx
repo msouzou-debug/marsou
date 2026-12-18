@@ -140,18 +140,19 @@ function Accounts() {
   </>;
 }
 
-function Templates() {
+/** Kept by whoever writes posts (editors and approvers) and by the administrator. `start` opens the form with a text to save as a new template. */
+export function Templates({ start, onChange }: { start?: { text_el: string; text_en: string }; onChange?: () => void }) {
   const { L, B, err, toast } = useApp();
   const [rows, setRows] = useState<any[]>([]);
-  const [edit, setEdit] = useState<any>(null);
-  const load = () => api.get("/templates").then(setRows).catch(err);
+  const [edit, setEdit] = useState<any>(start ? { id: null, name_el: "", name_en: "", ...start, active: true } : null);
+  const load = () => api.get("/templates").then(r => { setRows(r); onChange?.(); }).catch(err);
   useEffect(() => { load(); }, []);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const body = { name_el: edit.name_el, name_en: edit.name_en === edit.name_el ? "" : edit.name_en || "", text_el: edit.text_el, text_en: edit.text_en || "", active: edit.active };
-    try { edit.id ? await api.put(`/admin/templates/${edit.id}`, body) : await api.post("/admin/templates", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (x) { err(x); }
+    try { edit.id ? await api.put(`/templates/${edit.id}`, body) : await api.post("/templates", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (x) { err(x); }
   };
-  const del = async (t: any) => { if (!confirm(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/admin/templates/${t.id}`); load(); } catch (x) { err(x); } };
+  const del = async (t: any) => { if (!confirm(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/templates/${t.id}`); load(); } catch (x) { err(x); } };
   return <>
     <div className="row" style={{ marginBottom: 8 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται. Ό,τι είναι σε αγκύλες [ ] το συμπληρώνει ο συντάκτης· η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες.",
       "Ready texts for recurring posts. The editor fills in whatever is in square brackets [ ]; a post can't be submitted while any brackets remain.")}</p>
@@ -162,7 +163,7 @@ function Templates() {
     {edit && <Modal wide title={edit.id ? edit.name_el : L("Νέο πρότυπο", "New template")} onClose={() => setEdit(null)}><form onSubmit={save}>
       <div className="row"><Field label={L("Όνομα", "Name")}><input type="text" value={edit.name_el} onChange={e => setEdit({ ...edit, name_el: e.target.value })} required minLength={2} /></Field>
         <Field label={L("Όνομα στα αγγλικά", "Name in English")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.name_en || ""} onChange={e => setEdit({ ...edit, name_en: e.target.value })} /></Field></div>
-      <Field label={L("Κείμενο στα ελληνικά", "Greek text")}><textarea lang="el" value={edit.text_el} onChange={e => setEdit({ ...edit, text_el: e.target.value })} required minLength={5} /></Field>
+      <Field label={L("Κείμενο στα ελληνικά", "Greek text")} opt={L("βάλτε σε αγκύλες ό,τι αλλάζει κάθε φορά, π.χ. [ονοματεπώνυμο]", "put whatever changes each time in square brackets, e.g. [name]")}><textarea lang="el" value={edit.text_el} onChange={e => setEdit({ ...edit, text_el: e.target.value })} required minLength={5} style={{ minHeight: 160 }} /></Field>
       <Field label={L("Κείμενο στα αγγλικά", "English text")} opt={L("προαιρετικό", "optional")}><textarea lang="en" value={edit.text_en || ""} onChange={e => setEdit({ ...edit, text_en: e.target.value })} style={{ minHeight: 80 }} /></Field>
       <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /><span>{L("Σε χρήση: εμφανίζεται στη νέα ανάρτηση", "In use: offered in a new post")}</span></label>
       <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>

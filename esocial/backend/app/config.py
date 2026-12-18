@@ -76,6 +76,13 @@ class Settings:
         self.tone_auto = _bool("TONE_AUTO", "1")  # the assistant rates the tone of new items; only the text is sent
         self.inbox_keep_months = int(os.getenv("INBOX_KEEP_MONTHS", "12"))  # answered and closed items are deleted after this
         self.listen_keywords = os.getenv("LISTEN_KEYWORDS", "ΟΚΥπΥ, OKYPY, SHSO, Οργανισμός Κρατικών Υπηρεσιών Υγείας")
+        # The spokesperson: daily media brief, alert on a negative item, own name watched in the news.
+        self.spokesperson_name = os.getenv("SPOKESPERSON_NAME", "")
+        self.spokesperson_email = os.getenv("SPOKESPERSON_EMAIL", "")
+        self.brief_daily = _bool("BRIEF_DAILY", "0")
+        self.brief_hour = int(os.getenv("BRIEF_HOUR", "8"))  # Cyprus time
+        self.alert_negative = _bool("ALERT_NEGATIVE", "0")
+        self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις")  # filters on the listening screen
         self.listen_feeds = os.getenv("LISTEN_FEEDS", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el&gl=CY&ceid=CY:el")
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")

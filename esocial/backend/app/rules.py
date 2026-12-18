@@ -146,10 +146,12 @@ def _dmy(d: date) -> str:
     return d.strftime("%d/%m/%Y")
 
 
-def consent_state(has_people: bool, valid_to: date | None, today: date) -> dict:
-    """na | none | expired | soon (30 days or less) | ok"""
+def consent_state(has_people: bool, valid_to: date | None, today: date, staff: bool = False) -> dict:
+    """na | staff | none | expired | soon (30 days or less) | ok"""
     if not has_people:
         return {"k": "na", "el": "Δεν εικονίζονται πρόσωπα", "en": "No identifiable people"}
+    if staff and (valid_to is None or valid_to < today):  # a form still in force is shown as it is; the tick covers the rest
+        return {"k": "staff", "el": "Προσωπικό ΟΚΥπΥ· η συγκατάθεση τηρείται στο Μάρκετινγκ", "en": "SHSO staff; consent is held by Marketing"}
     if valid_to is None:
         return {"k": "none", "el": "Δεν υπάρχει συγκατάθεση", "en": "No consent on file"}
     days = (valid_to - today).days
@@ -181,7 +183,7 @@ def blockers(text_el: str, nets_per_account: list[str], files: list[dict], forma
     if len((text_el or "").strip()) < 10:
         add("Γράψτε το κείμενο στα ελληνικά.", "Write the Greek text.")
     for a in files:
-        c = consent_state(a["has_people"], a.get("valid_to"), today)
+        c = consent_state(a["has_people"], a.get("valid_to"), today, a.get("staff", False))
         nm = "«" + a["name"] + "»"
         if c["k"] in ("expired", "none"):
             add(f"{nm}: δεν μπορεί να χρησιμοποιηθεί. {c['el']}.", f"{nm}: can't be used. {c['en']}.")

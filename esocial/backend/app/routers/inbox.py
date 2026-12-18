@@ -3,7 +3,7 @@
 The reply is written on the network. eSocial keeps who handles each item, its status, the referral to the Patient
 Rights Office and internal notes. The assistant only suggests a reply; nothing is ever sent from here.
 """
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,7 +15,7 @@ from .. import ai, audit, auth, inbox, mailer, rules, runtime
 from ..common import TZ, iso, today
 from ..config import settings
 from ..db import get_db, now
-from ..models import Account, InboxItem, User, UserRole
+from ..models import Account, InboxItem, Statement, User, UserRole
 
 router = APIRouter(prefix="/api", tags=["inbox"])
 STATUSES = ("new", "progress", "answered", "referred", "closed")
@@ -59,7 +59,7 @@ def _get(db: Session, user: User, iid: int, perm: str | None = None) -> InboxIte
 
 
 @router.get("/inbox")
-def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", tone: str = "", user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", tone: str = "", topic: str = "", user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
     listen = view == "listen"
     base = _visible(db, user, listen)
     if base is None:
@@ -80,9 +80,15 @@ def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q:
     if q.strip():
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(r.text + " " + r.author)]
+    if topic.strip():
+        needle = inbox.fold(topic.strip())
+        rows = [r for r in rows if needle in inbox.fold(r.text)]
     res = {"items": [out(r, user) for r in rows], "counts": counts, "can_add": bool(auth.grant(user, "inbox.reply"))}
     if listen:
-        res.update(run=inbox.last_run(db), keywords=settings.listen_keywords, meta_collect=settings.meta_collect)
+        res.update(run=inbox.last_run(db), keywords=", ".join(x for x in (settings.listen_keywords, settings.spokesperson_name.strip()) if x),
+                   meta_collect=settings.meta_collect, topics=inbox.topics(),
+                   spokesperson={"name": settings.spokesperson_name, "email": bool(settings.spokesperson_email), "brief": settings.brief_daily,
+                                 "hour": settings.brief_hour, "alert": settings.alert_negative})
     return res
 
 
@@ -250,3 +256,91 @@ def collect_now(user: User = Depends(auth.require("inbox.assign")), db: Session 
     res = inbox.collect(db)
     audit.log(db, user, "inbox.collect", "inbox", None, None, {k: (v or {}).get("added") for k, v in res.items() if k != "at"})
     return res
+
+
+# ---------------- the spokesperson ----------------
+CHANNELS = ("tv", "radio", "press", "online", "social", "release", "other")
+
+
+@router.post("/inbox/brief")
+def brief_now(user: User = Depends(auth.require("inbox.assign")), db: Session = Depends(get_db)):
+    """Sends the media brief now, as a test or on a busy day. The daily one still goes out at its hour."""
+    if not settings.spokesperson_email:
+        raise HTTPException(409, "No spokesperson e-mail is set in the settings")
+    n = inbox.send_brief(db, force=True)
+    audit.log(db, user, "listen.brief", "inbox", None, None, {"items": n})
+    return {"items": n}
+
+
+def _st_out(s: Statement) -> dict:
+    return {"id": s.id, "said_on": s.said_on.isoformat(), "channel": s.channel, "outlet": s.outlet, "topic": s.topic, "text": s.text,
+            "url": s.url, "speaker": s.speaker, "inbox_item_id": s.inbox_item_id, "created_by": s.created_by, "created_at": iso(s.created_at)}
+
+
+class StatementIn(BaseModel):
+    said_on: date
+    channel: str = "press"
+    outlet: str = Field("", max_length=200)
+    topic: str = Field(min_length=2, max_length=200)
+    text: str = Field(min_length=5, max_length=6000)
+    url: str = Field("", max_length=500, pattern=r"^(https?://\S+)?$")
+    speaker: str = Field("", max_length=200)
+    inbox_item_id: Optional[int] = None
+
+
+def _st_fill(db: Session, s: Statement, body: StatementIn):
+    if body.channel not in CHANNELS:
+        raise HTTPException(422, "Unknown channel")
+    if body.said_on > today():
+        raise HTTPException(422, "The date is in the future")
+    if body.inbox_item_id and not db.get(InboxItem, body.inbox_item_id):
+        raise HTTPException(422, "Unknown item")
+    for k, v in body.model_dump().items():
+        setattr(s, k, v.strip() if isinstance(v, str) else v)
+    s.speaker = s.speaker or settings.spokesperson_name
+
+
+@router.get("/statements")
+def statements(q: str = "", user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Statement).order_by(Statement.said_on.desc(), Statement.id.desc()).limit(500)).all()
+    if q.strip():
+        needle = inbox.fold(q.strip())
+        rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.text, r.outlet, r.speaker)))]
+    return {"items": [_st_out(r) for r in rows], "can_edit": bool(auth.grant(user, "inbox.reply").full), "channels": CHANNELS,
+            "speaker": settings.spokesperson_name}
+
+
+def _st_editor(user: User = Depends(auth.require("inbox.reply"))) -> User:
+    if not auth.grant(user, "inbox.reply").full:
+        raise HTTPException(403, "Missing permission")
+    return user
+
+
+@router.post("/statements", status_code=201)
+def add_statement(body: StatementIn, user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    s = Statement(created_by=user.email)
+    _st_fill(db, s, body)
+    db.add(s)
+    db.flush()
+    audit.log(db, user, "statement.create", "statement", s.id, None, body.model_dump(mode="json"))
+    return _st_out(s)
+
+
+@router.put("/statements/{sid}")
+def edit_statement(sid: int, body: StatementIn, user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    s = db.get(Statement, sid)
+    if not s:
+        raise HTTPException(404, "Not found")
+    before = _st_out(s)
+    _st_fill(db, s, body)
+    audit.log(db, user, "statement.update", "statement", s.id, before, body.model_dump(mode="json"))
+    return _st_out(s)
+
+
+@router.delete("/statements/{sid}", status_code=204)
+def delete_statement(sid: int, user: User = Depends(_st_editor), db: Session = Depends(get_db)):
+    s = db.get(Statement, sid)
+    if not s:
+        raise HTTPException(404, "Not found")
+    audit.log(db, user, "statement.delete", "statement", s.id, _st_out(s), None)
+    db.delete(s)

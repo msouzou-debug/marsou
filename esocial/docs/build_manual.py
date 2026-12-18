@@ -1,6 +1,6 @@
 """Builds the eSocial user manual (Greek part, then English part).
 
-    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.12.docx
+    python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.13.docx
 
 The output folder is the one the application serves under «Εγχειρίδια».
 
@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.12", "17/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.13", "18/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only"]}
@@ -240,6 +240,8 @@ def greek():
     P("Όταν η ανάρτηση παραπέμπει σε ιστοσελίδα, πατήστε «Σύντομος σύνδεσμος» και γράψτε τη διεύθυνση. Το eSocial προσθέτει στη διεύθυνση τα στοιχεία της εκστρατείας (utm), βάζει στο κείμενο έναν σύντομο σύνδεσμο και μετρά πόσες φορές πατήθηκε.")
     H2("Πρότυπα αναρτήσεων")
     P("Στο «Ξεκινήστε από πρότυπο» υπάρχουν έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται: θέσεις εργασίας, ανακοίνωση για υπηρεσία, αλλαγή ωραρίου Εξωτερικών Ιατρείων, εκδήλωση, αιμοδοσία και άλλα. Ό,τι βρίσκεται σε αγκύλες, π.χ. [ημερομηνία], το συμπληρώνετε εσείς. Η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες στο κείμενο.")
+    P("Τα πρότυπα τα κρατούν οι συντάκτες και οι υπεύθυνοι έγκρισης. Κάτω από το «Ξεκινήστε από πρότυπο», το «Πρότυπα: νέο ή αλλαγή» ανοίγει τη λίστα. Εκεί προσθέτετε πρότυπο, αλλάζετε το κείμενό του, το βγάζετε από τη χρήση ή το διαγράφετε. Το «Αποθήκευση του κειμένου ως πρότυπο» κρατά ό,τι έχετε γράψει στην ανάρτηση ως νέο πρότυπο: δώστε του όνομα και βάλτε σε αγκύλες ό,τι αλλάζει κάθε φορά.")
+    P("Για τις αναρτήσεις που βγαίνουν συχνά υπάρχουν δύο πρότυπα: «Προφίλ γιατρού» και «Νέος εξοπλισμός: Χτίζουμε σήμερα τη φροντίδα του αύριο». Το πρότυπο δίνει το κείμενο της ανάρτησης. Την κάρτα με τη φωτογραφία και τα λογότυπα τη φτιάχνει ο γραφίστας όπως και σήμερα, και την ανεβάζετε ως εικόνα.")
     H2("Ο βοηθός σύνταξης")
     P("Ο βοηθός γράφει πρόχειρο από μια σύντομη περιγραφή, μεταφράζει στα αγγλικά, συντομεύει το κείμενο, προτείνει hashtags και ελέγχει το κείμενο για ιατρικούς ισχυρισμούς και προσωπικά δεδομένα. Ο βοηθός μόνο προτείνει. Τίποτα δεν μπαίνει στην ανάρτηση αν δεν πατήσετε «Χρήση», και ό,τι γράφει το διαβάζετε πριν από την υποβολή.")
     P("Τα κουμπιά «Μετάφραση στα αγγλικά», «Πιο σύντομο», «Hashtags» και «Έλεγχος κειμένου» δουλεύουν πάνω σε ό,τι έχετε γράψει στο πεδίο «Κείμενο στα ελληνικά». Αν το πεδίο είναι κενό, ο βοηθός σάς ζητά να γράψετε πρώτα το κείμενο.")
@@ -250,13 +252,18 @@ def greek():
     H1("5. Πώς ανεβάζετε αρχεία και καταγράφετε τη συγκατάθεση")
     P("Κάθε αρχείο μπαίνει πρώτα στη βιβλιοθήκη, ώστε η περιγραφή και η συγκατάθεση να το ακολουθούν σε κάθε ανάρτηση. Το όριο είναι 4 GB ανά αρχείο.")
     STEPS(["Στη σύνταξη πατήστε «Ανέβασμα από τη συσκευή», ή στη βιβλιοθήκη «Ανέβασμα αρχείου».",
-           "Πατήστε «Επιλογή αρχείων» και διαλέξτε ένα ή περισσότερα αρχεία. Με το «Προσθήκη κι άλλων αρχείων» προσθέτετε και άλλα χωρίς να χαθούν τα προηγούμενα. Τα αρχεία εμφανίζονται σε αριθμημένη λίστα, και με το «Αφαίρεση» βγάζετε όποιο δεν θέλετε.",
+           "Πατήστε «Επιλογή αρχείων» και διαλέξτε ένα ή περισσότερα αρχεία, ή σύρετε αρχεία και φακέλους μέσα στο πλαίσιο με τη διακεκομμένη γραμμή. Με το «Προσθήκη κι άλλων αρχείων» προσθέτετε και άλλα χωρίς να χαθούν τα προηγούμενα. Τα αρχεία εμφανίζονται σε αριθμημένη λίστα, και με το «Αφαίρεση» βγάζετε όποιο δεν θέλετε.",
            "Γράψτε τίτλο και περιγραφή στα ελληνικά. Η περιγραφή είναι υποχρεωτική, γιατί τη διαβάζουν όσοι δεν βλέπουν την εικόνα. Η αγγλική περιγραφή είναι προαιρετική.",
            "Επιλέξτε νοσοκομείο και, αν θέλετε, ετικέτες για την αναζήτηση.",
-           "Δηλώστε αν εικονίζονται πρόσωπα που αναγνωρίζονται. Αν ναι, ανεβάστε το υπογεγραμμένο έντυπο συγκατάθεσης και ορίστε έως πότε ισχύει.",
+           "Δηλώστε αν εικονίζονται πρόσωπα που αναγνωρίζονται. Αν ναι, ανεβάστε το υπογεγραμμένο έντυπο συγκατάθεσης και ορίστε έως πότε ισχύει. Αν είναι προσωπικό του ΟΚΥπΥ, σημειώστε το δεύτερο κουτί και δεν χρειάζεται έντυπο (δείτε πιο κάτω).",
            "Στα βίντεο σημειώστε ότι οι υπότιτλοι είναι ενσωματωμένοι ή ανεβάστε αρχείο .srt ή .vtt.",
            "Πατήστε «Αποθήκευση στη βιβλιοθήκη»."])
-    P("Όταν ανεβάζετε πολλά αρχεία μαζί, για παράδειγμα τις εικόνες μιας ανάρτησης με περισσότερες από μία εικόνες, όλα παίρνουν την ίδια περιγραφή, το ίδιο νοσοκομείο και την ίδια δήλωση για πρόσωπα. Ο τίτλος αριθμείται μόνος του (1/3, 2/3, 3/3) και τα αρχεία μπαίνουν στην ανάρτηση με τη σειρά της λίστας. Αν κάποιο αρχείο χρειάζεται δική του περιγραφή ή συγκατάθεση, ανεβάστε το χωριστά. Αν ένα αρχείο δεν ανέβει, τα υπόλοιπα μένουν και το μήνυμα γράφει ποιο απέτυχε.")
+    P("Όταν ανεβάζετε πολλά αρχεία μαζί, για παράδειγμα τις εικόνες μιας ανάρτησης με περισσότερες από μία εικόνες, όλα παίρνουν την ίδια περιγραφή, το ίδιο νοσοκομείο και την ίδια δήλωση για πρόσωπα. Κάθε αρχείο παίρνει για τίτλο το όνομά του. Αν βγάλετε το σημάδι «Τίτλος κάθε αρχείου το όνομά του», γράφετε έναν τίτλο για όλα και αυτός αριθμείται μόνος του (1/3, 2/3, 3/3). Τα αρχεία μπαίνουν στην ανάρτηση με τη σειρά της λίστας. Αν κάποιο αρχείο χρειάζεται δική του περιγραφή ή συγκατάθεση, ανεβάστε το χωριστά. Αν ένα αρχείο δεν ανέβει, τα υπόλοιπα μένουν και το μήνυμα γράφει ποιο απέτυχε.")
+    H2("Σύρσιμο αρχείων και φακέλων")
+    P("Στη βιβλιοθήκη μπορείτε να σύρετε αρχεία ή ολόκληρους φακέλους από τον υπολογιστή πάνω στην οθόνη. Ανοίγει η φόρμα του ανεβάσματος με όλα τα αρχεία στη λίστα. Το eSocial διαβάζει και τους υποφακέλους. Το όνομα του φακέλου όπου βρισκόταν κάθε αρχείο γίνεται ετικέτα του, ώστε να τα βρίσκετε μαζί στην αναζήτηση. Σε κάθε δόση μπαίνουν έως 200 αρχεία.")
+    H2("Φωτογραφίες προσωπικού του ΟΚΥπΥ")
+    P("Για φωτογραφίες γιατρών και άλλου προσωπικού, όπως τα προφίλ γιατρών, σημειώστε «Εικονίζονται πρόσωπα» και μετά «Είναι προσωπικό του ΟΚΥπΥ». Το eSocial δεν ζητά έντυπο, γιατί η συγκατάθεση του προσωπικού τηρείται στο Μάρκετινγκ, και η ανάρτηση υποβάλλεται κανονικά. Στη βιβλιοθήκη το αρχείο γράφει «Προσωπικό ΟΚΥπΥ· η συγκατάθεση τηρείται στο Μάρκετινγκ». Το σημάδι μπαίνει και σε αρχείο που υπάρχει ήδη, από το «Αλλαγή».")
+    NOTE("Το σημάδι καταγράφεται στο ημερολόγιο ελέγχου με το όνομα όποιου το έβαλε. Αν στη φωτογραφία φαίνεται και ασθενής ή επισκέπτης, χρειάζεται το δικό του έντυπο: μην βάλετε το σημάδι.")
     P("Δίπλα σε κάθε συνημμένο της ανάρτησης φαίνεται σε ποια δίκτυα δημοσιεύεται κανονικά, σε ποια μπαίνει ως σύνδεσμος λήψης και σε ποια δεν υποστηρίζεται. Ένα PDF, για παράδειγμα, εμφανίζεται ως έγγραφο στο LinkedIn και ως σύνδεσμος στο Facebook.")
     P("Τα βίντεο που δεν είναι MP4 ή MOV μετατρέπονται σε MP4 και οι φωτογραφίες HEIC του iPhone σε JPG. Η μετατροπή γίνεται μόνη της μέσα σε λίγα λεπτά και το αρχικό αρχείο διατηρείται.")
     P("Τα εγκεκριμένα λογότυπα, πλαίσια και πρότυπα σημειώνονται ως «Γραφιστικό υλικό του ΟΚΥπΥ» όταν ανεβαίνουν. Το φίλτρο «Γραφιστικό υλικό» στη βιβλιοθήκη δείχνει μόνο αυτά.")
@@ -346,6 +353,12 @@ def greek():
     P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
     SHOT("listen_el.png", "Εικόνα 12. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
+    H2("Θέματα")
+    P("Κάτω από τη γραμμή της συλλογής υπάρχουν κουμπιά με θέματα, π.χ. ΓεΣΥ, ΤΑΕΠ, απεργία. Πατώντας ένα, μένουν στην οθόνη μόνο όσες αναφορές το περιέχουν. Τα θέματα δεν φέρνουν νέες αναφορές· ξεχωρίζουν όσες έχουν ήδη έρθει. Τα ορίζει ο διαχειριστής στις «Ρυθμίσεις συνδέσεων».")
+    H2("Εκπρόσωπος Τύπου")
+    P("Όταν ο διαχειριστής γράψει στις «Ρυθμίσεις συνδέσεων» το όνομα και το email του Εκπροσώπου Τύπου, το eSocial κάνει τρία πράγματα. Παρακολουθεί και το όνομά του, μαζί με τις υπόλοιπες λέξεις, και το ψάχνει στις ειδήσεις Google. Του στέλνει κάθε πρωί ένα email με τις αναφορές και τις ειδήσεις των τελευταίων 24 ωρών, με τις αρνητικές πρώτες. Και τον ειδοποιεί με email μόλις ο βοηθός κρίνει μια αναφορά ή είδηση αρνητική, μία φορά για την καθεμία. Η ημερήσια ενημέρωση και η ειδοποίηση ενεργοποιούνται χωριστά. Με το «Αποστολή ενημέρωσης τώρα» η ενημέρωση φεύγει αμέσως.")
+    P("Η καρτέλα «Δηλώσεις του Οργανισμού» κρατά τι ειπώθηκε στα μέσα: ημερομηνία, μέσο, θέμα, ποιος μίλησε και το κείμενο της θέσης. Μια δήλωση καταγράφεται από την καρτέλα ή από το «Καταγραφή δήλωσης» κάτω από την είδηση που την προκάλεσε. Πριν από νέα δήλωση για το ίδιο θέμα, ψάξτε τι έχει ήδη ειπωθεί. Τις δηλώσεις τις βλέπουν όσοι βλέπουν τα στατιστικά· τις γράφουν οι συντάκτες, οι υπεύθυνοι έγκρισης και όσοι χειρίζονται τα εισερχόμενα.")
+    NOTE("Η ειδοποίηση για αρνητικές αναφορές στηρίζεται στην εκτίμηση του βοηθού, που κάνει και λάθη. Χρειάζεται συνδεδεμένο βοηθό και αποστολή email. Στις δηλώσεις μην γράφετε στοιχεία ασθενών.")
     H2("Τόνος και τάσεις")
     P("Ο βοηθός εκτιμά τον τόνο κάθε νέου σχολίου, αναφοράς και είδησης απέναντι στον ΟΚΥπΥ: θετικός, ουδέτερος ή αρνητικός. Η εκτίμηση γίνεται μόνη της μέσα σε λίγα λεπτά και σημειώνεται με αστερίσκο. Στον βοηθό πηγαίνει μόνο το κείμενο, ποτέ το όνομα όποιου το έγραψε. Αν διαφωνείτε, αλλάξτε τον τόνο από το πεδίο «Τόνος»· η δική σας επιλογή δεν αλλάζει ξανά από τον βοηθό. Με το φίλτρο «Τόνος» βλέπετε, για παράδειγμα, μόνο τα αρνητικά.")
     P("Το κουμπί «Τάσεις», στα Εισερχόμενα και στην Παρακολούθηση αναφορών, ανοίγει ένα γράφημα με τον αριθμό ανά εβδομάδα και τόνο για 12, 26 ή 52 εβδομάδες. Από κάτω φαίνονται τα σύνολα ανά δίκτυο ή πηγή και ανά κατηγορία. Στα Εισερχόμενα γράφει και πόσα σχόλια απαντήθηκαν, τον διάμεσο χρόνο απάντησης και πόσα απαντήθηκαν μέσα σε 24 ώρες. Ο χρόνος μετριέται από την ώρα του σχολίου έως τη στιγμή που πατήθηκε το «Απαντήθηκε στο δίκτυο».")
@@ -364,7 +377,7 @@ def greek():
         ["Λογαριασμοί δικτύων", "Προσθέτετε ή αλλάζετε σελίδες και λογαριασμούς, με τη διεύθυνσή τους και το νοσοκομείο. Ένας λογαριασμός δεν διαγράφεται: απενεργοποιείται. Εδώ προσθέτετε και νοσοκομεία ή μονάδες."],
         ["Δικαιώματα ανά ρόλο", "Ο πίνακας του Παραρτήματος Α, όπως τον εφαρμόζει η εφαρμογή."],
         ["Έλεγχος πρόσβασης", "Κάθε τρίμηνο βγάζετε τη λίστα όσων έχουν πρόσβαση, με ρόλους και τελευταία σύνδεση. Το Μάρκετινγκ την ελέγχει και η επιβεβαίωση καταγράφεται με όνομα και ώρα. Η λίστα κατεβαίνει σε CSV."],
-        ["Πρότυπα αναρτήσεων", "Προσθέτετε, αλλάζετε ή βγάζετε από τη χρήση τα έτοιμα κείμενα."],
+        ["Πρότυπα αναρτήσεων", "Προσθέτετε, αλλάζετε ή βγάζετε από τη χρήση τα έτοιμα κείμενα. Οι συντάκτες και οι υπεύθυνοι έγκρισης κάνουν το ίδιο από τη «Νέα ανάρτηση»."],
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
@@ -451,6 +464,8 @@ def english():
     P("When a post points to a web page, click “Short link” and enter the address. eSocial adds the campaign's tags (utm) to the address, puts a short link into the text and counts how many times it is clicked.")
     H2("Post templates")
     P("“Start from a template” offers ready texts for recurring posts: vacancies, a service notice, a change in outpatient clinic hours, an event, blood donation and others. You fill in whatever is in square brackets, for example [date]. A post cannot be submitted while brackets remain in the text.")
+    P("Editors and approvers keep the templates. Under “Start from a template”, “Templates: new or edit” opens the list. There you add a template, change its text, take it out of use or delete it. “Save this text as a template” keeps what you have written in the post as a new template: give it a name and put whatever changes each time in square brackets.")
+    P("Two templates cover the posts that go out most often: “Doctor profile” and “Equipment update: Building tomorrow's care today”. A template gives the text of the post. The card with the photo and the logos is still made by the designer, and you upload it as an image.")
     H2("The writing assistant")
     P("The assistant writes a draft from a short description, translates into English, shortens the text, suggests hashtags and checks the text for medical claims and personal data. It only suggests. Nothing goes into the post unless you click “Use this”, and you read whatever it writes before you submit.")
     P("The buttons “Translate to English”, “Shorten”, “Hashtags” and “Check text” work on whatever you have written in the “Greek text” field. If the field is empty, the assistant asks you to write the text first.")
@@ -461,13 +476,18 @@ def english():
     H1("5. How to upload files and record consent")
     P("Every file goes into the library first, so that its description and consent follow it into every post. The limit is 4 GB per file.")
     STEPS(["In the editor click “Upload from this device”, or in the library “Upload file”.",
-           "Click “Choose files” and pick one or more files. “Add more files” adds others without losing the earlier ones. The files appear in a numbered list, and “Remove” takes out any you do not want.",
+           "Click “Choose files” and pick one or more files, or drag files and folders into the dashed box. “Add more files” adds others without losing the earlier ones. The files appear in a numbered list, and “Remove” takes out any you do not want.",
            "Give a title and a Greek description. The description is required, because people who cannot see the image rely on it. An English description is optional.",
            "Choose the hospital and, if you like, tags for searching.",
-           "Say whether identifiable people appear. If they do, upload the signed consent form and set the date it is valid until.",
+           "Say whether identifiable people appear. If they do, upload the signed consent form and set the date it is valid until. If they are SHSO staff, tick the second box and no form is needed (see below).",
            "For videos, tick that captions are built in, or upload a .srt or .vtt file.",
            "Click “Save to library”."])
-    P("When you upload several files together, the images of a multi-image post for example, they all get the same description, the same hospital and the same statement about people. The title is numbered for you (1/3, 2/3, 3/3) and the files go into the post in the order of the list. If a file needs its own description or consent, upload it separately. If one file fails, the others stay and the message names the one that failed.")
+    P("When you upload several files together, the images of a multi-image post for example, they all get the same description, the same hospital and the same statement about people. Each file takes its file name as its title. If you clear “Each file's title is its file name”, you type one title for all and it is numbered for you (1/3, 2/3, 3/3). The files go into the post in the order of the list. If a file needs its own description or consent, upload it separately. If one file fails, the others stay and the message names the one that failed.")
+    H2("Dragging files and folders")
+    P("In the library you can drag files or whole folders from your computer onto the screen. The upload form opens with every file in the list. eSocial reads subfolders too. The name of the folder each file sat in becomes its tag, so a search finds them together. Each batch takes up to 200 files.")
+    H2("Photos of SHSO staff")
+    P("For photos of doctors and other staff, such as doctor profiles, tick “Identifiable people appear” and then “They are SHSO staff”. eSocial asks for no form, because staff consent is held by Marketing, and the post can be submitted as usual. In the library the file reads “SHSO staff; consent is held by Marketing”. The tick can also be set on a file already in the library, through “Edit”.")
+    NOTE("The tick is written to the audit log under the name of whoever set it. If a patient or a visitor is also in the picture, their own form is needed: leave the tick off.")
     P("Next to each attachment in a post you see where it posts natively, where it goes out as a download link and where it is not supported. A PDF, for example, shows as a document on LinkedIn and as a link on Facebook.")
     P("Videos that are not MP4 or MOV are converted to MP4, and iPhone HEIC photos to JPG. This happens by itself within a few minutes, and the original file is kept.")
     P("Approved logos, frames and templates are marked as “SHSO brand kit” when they are uploaded. The “Brand kit” filter in the library shows only those.")
@@ -557,6 +577,12 @@ def english():
     P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
     SHOT("listen_en.png", "Figure 12. Listening with news items and mentions on networks")
+    H2("Subjects")
+    P("Under the collection line there are buttons with subjects, for example GeSY, A&E, strike. Click one and only the items that contain it stay on screen. Subjects bring in nothing new; they sort what has already come in. The administrator sets them in “Connection settings”.")
+    H2("The spokesperson")
+    P("Once the administrator enters the spokesperson's name and e-mail in “Connection settings”, eSocial does three things. It watches for the name along with the other keywords and searches Google News for it. It sends the spokesperson one e-mail each morning with the mentions and news of the last 24 hours, negative ones first. And it alerts them by e-mail as soon as the assistant rates a mention or a news item negative, once per item. The daily brief and the alert are switched on separately. “Send the brief now” sends it straight away.")
+    P("The “Our statements” tab keeps what was said to the media: date, channel, subject, who spoke and the text of the position. A statement is recorded from the tab, or with “Record a statement” under the news item that prompted it. Before a new statement on the same subject, search what has already been said. Everyone who sees the statistics can read the statements; editors, approvers and the people who handle the inbox write them.")
+    NOTE("The negative alert rests on the assistant's estimate, which gets some wrong. It needs the assistant connected and e-mail working. Do not write patient details in a statement.")
     H2("Tone and trends")
     P("The assistant rates the tone of each new comment, mention and news item towards SHSO: positive, neutral or negative. It happens by itself within a few minutes and is marked with an asterisk. Only the text goes to the assistant, never the name of whoever wrote it. If you disagree, change it in the “Tone” field; the assistant does not change your choice again. The “Tone” filter shows, for example, only the negative ones.")
     P("The “Trends” button, on the Inbox and on Listening, opens a chart of the number per week by tone for 12, 26 or 52 weeks. Below it are the totals by network or source and by category. On the Inbox it also says how many comments were answered, the median time to answer and how many were answered within 24 hours. The time runs from the comment's time to the moment “Answered on the network” was clicked.")
@@ -575,7 +601,7 @@ def english():
         ["Network accounts", "Add or change pages and accounts, with their address and hospital. An account is never deleted: it is switched off. Hospitals and units are added here too."],
         ["Rights by role", "The table in Annex A, as the application enforces it."],
         ["Access review", "Every quarter you produce the list of who has access, with roles and last sign-in. Marketing checks it and the confirmation is recorded with name and time. The list downloads as CSV."],
-        ["Post templates", "Add, change or retire the ready texts."],
+        ["Post templates", "Add, change or retire the ready texts. Editors and approvers do the same from “New post”."],
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])

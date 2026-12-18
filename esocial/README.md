@@ -19,6 +19,7 @@ and people sign in with a user name and password (eSocial's own for now, Active 
 | Approval workflow, version history, second approval for sensitive posts | Done, tested |
 | External approval by secure link + one-time code | **Removed** on 01/12/2026 (owner's decision) |
 | Media library with consent records, 4 GB limit, thumbnails | Done, tested |
+| Library drag and drop of files and folders (folder name becomes a tag); staff-photo tick that stands in for the consent form, logged with who set it | Done, tested (folder walk checked in the browser with faked entries only) |
 | Campaigns (target, budget, spend, cost per click, timeline), ideas | Done, tested |
 | Users, rights matrix, activity log export, health days | Done |
 | Bilingual UI (Greek default), phone layout at 375 px | Done |
@@ -28,7 +29,7 @@ and people sign in with a user name and password (eSocial's own for now, Active 
 | Video and HEIC conversion (original kept), video thumbnails | Done, tested |
 | 24-hour reminder for posts due and not approved (background worker) | Done, tested |
 | Calendar month, week and list views; filters by network, hospital, campaign, status, own posts | Done |
-| Post templates (nine generic ones, editable by the administrator); unfilled [brackets] block submission | Done, tested |
+| Post templates (nine generic ones plus doctor profile and equipment update; kept by editors, approvers and the administrator; "save this text as a template"); unfilled [brackets] block submission | Done, tested |
 | Reports by e-mail, weekly or monthly, to the Marketing team plus added addresses | Done, tested |
 | 60-day inactive-user flag | Done, tested |
 | Share link for a statistics report (expires, can be revoked, address shown once) | Done, tested |
@@ -154,6 +155,17 @@ is written on the network and eSocial only tracks it; listening is in-house and 
 - The two ready replies (clinical question, complaint) in `frontend/src/pages/Inbox.tsx` were drafted in the build and
   are not yet approved by Marketing.
 
+### Spokesperson (owner's decisions, 18/12/2026)
+
+- Settings (group "inbox"): `spokesperson_name`, `spokesperson_email`, `brief_daily`, `brief_hour`, `alert_negative`,
+  `listen_topics`. The name joins the listening keywords and adds a Google News search feed for it.
+- `inbox.send_brief` mails once a day after the set hour (Cyprus time, marker `_brief_day` in app settings);
+  `inbox.send_alerts` mails once per negative mention or news item (`inbox_items.alerted_at`). Both run in the worker's
+  inbox job. `POST /api/inbox/brief` sends the brief on demand (`inbox.assign`).
+- Statements log: table `statements` (migration 0015), `GET/POST /api/statements`, `PUT/DELETE /api/statements/{id}`.
+  Read with `stats.view`; write with a full `inbox.reply` grant.
+- Not tested against real services: Google News from the server (needs proxy access to news.google.com), Graph mail.
+
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
 
 1. **Approved, then "Mark as published".** v1 has no network connections, so an approved post stays
@@ -270,8 +282,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.12.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.12.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.12.xlsx` | 105 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.12.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.13.docx` / `.pdf` | User manual, Greek then English, 16 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.13.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.13.xlsx` | 120 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.13.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

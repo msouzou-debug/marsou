@@ -9,12 +9,44 @@ export function ConsentLine({ a }: { a: any }) {
   return <span className={cls + " small"} style={c.k === "soon" ? { color: "var(--warn)", fontWeight: "bold" } : undefined}>{L(c.el, c.en)}</span>;
 }
 
+export type Picked = { file: File; tag: string };
+const JUNK = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
+const MAX_DROP = 200;
+
+/** Files from a drop. A dropped folder is walked to the bottom; each file carries the name of the folder it sat in, which becomes a tag. */
+export async function droppedFiles(dt: DataTransfer): Promise<Picked[]> {
+  // the entries must be taken before the first await: the browser empties the list once the handler returns
+  const entries = Array.from(dt.items || []).filter(i => i.kind === "file").map(i => (i as any).webkitGetAsEntry?.() || null);
+  const plain = Array.from(dt.files || []);
+  if (!entries.some(Boolean)) return plain.filter(f => !JUNK.test(f.name)).map(file => ({ file, tag: "" }));
+  const out: Picked[] = [];
+  const walk = async (e: any, folder: string): Promise<void> => {
+    if (!e || out.length >= MAX_DROP) return;
+    if (e.isFile) { const file: File = await new Promise((ok, no) => e.file(ok, no)); if (!JUNK.test(file.name)) out.push({ file, tag: folder }); return; }
+    const reader = e.createReader();
+    for (;;) {   // a folder is read in batches; an empty batch means the end
+      const batch: any[] = await new Promise((ok, no) => reader.readEntries(ok, no));
+      if (!batch.length) break;
+      for (const child of batch.sort((a, b) => a.name.localeCompare(b.name, "el", { numeric: true }))) await walk(child, e.name.replace(/[,#]/g, " ").trim().slice(0, 60));
+    }
+  };
+  for (const e of entries) await walk(e, "").catch(() => { });
+  return out;
+}
+const sameFile = (a: Picked, b: Picked) => a.file.name === b.file.name && a.file.size === b.file.size && a.tag === b.tag;
+const baseName = (n: string) => n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 300) || n;
+
 /** Every new file goes to the library first, with a description and, when people appear, consent. */
-export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void; onCancel: () => void }) {
+export function UploadForm({ onDone, onCancel, initial }: { onDone: (list: any[]) => void; onCancel: () => void; initial?: Picked[] }) {
   const { L, B, meta, err, toast } = useApp();
   const up = meta.me.perms["lib.upload"];
   const units = meta.units.filter((u: any) => up.full || up.units.includes(u.key));
-  const [files, setFiles] = useState<File[]>([]);   // several images for one post can be picked together
+  const [picked, setPicked] = useState<Picked[]>(initial || []);   // several images for one post can be picked together
+  const files = picked.map(p => p.file);
+  const addPicked = (add: Picked[]) => { setMsg(""); setPicked(x => [...x, ...add.filter(a => !x.some(y => sameFile(a, y)))]); };
+  const [over, setOver] = useState(false);
+  const [staff, setStaff] = useState(false);
+  const [byName, setByName] = useState((initial || []).length > 1);   // many files from a folder: each keeps its own name as title
   const pick = useRef<HTMLInputElement>(null);
   const [people, setPeople] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,7 +74,10 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
     if (from === "device" && !files.length) { setMsg(L("Επιλέξτε τουλάχιστον ένα αρχείο.", "Choose at least one file.")); return; }
     if (from === "cloud") { if (!cloud) { setMsg(L("Επιλέξτε αρχείο από το OneDrive.", "Choose a file from OneDrive.")); return; } fd.delete("file"); fd.set("cloud_item", cloud.id); fd.set("cloud_drive", cloud.drive); }
     fd.set("has_people", String(people));
-    if (!people) { fd.delete("consent_form"); fd.delete("consent_valid_to"); }
+    if (!people || staff) { fd.delete("consent_form"); fd.delete("consent_valid_to"); fd.delete("person_ref"); fd.delete("consent_scope"); }
+    fd.set("staff", String(people && staff));
+    const baseTags = String(fd.get("tags") || "");
+    const tagsFor = (p: Picked) => [baseTags, p.tag].map(t => t.trim()).filter(Boolean).join(", ");
     if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
     fd.set("captions", String(fd.get("captions") === "on"));
     fd.set("brand", String(fd.get("brand") === "on"));
@@ -50,10 +85,11 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
     // Several files: one upload each, in the order chosen, with the same details and a numbered title.
     const many = from === "device" && files.length > 1, name = String(fd.get("name_el") || ""), done: any[] = [];
     try {
-      if (!many) { if (from === "device") fd.set("file", files[0]); done.push(await api.post("/assets", fd)); }
+      if (!many) { if (from === "device") { fd.set("file", files[0]); fd.set("tags", tagsFor(picked[0])); if (!name.trim()) fd.set("name_el", baseName(files[0].name)); } done.push(await api.post("/assets", fd)); }
       else for (let i = 0; i < files.length; i++) {
         const one = new FormData(); fd.forEach((v, k) => { if (k !== "file") one.append(k, v); });
-        one.set("file", files[i]); one.set("name_el", `${name} (${i + 1}/${files.length})`);
+        one.set("file", files[i]); one.set("tags", tagsFor(picked[i]));
+        one.set("name_el", byName || !name.trim() ? baseName(files[i].name) : `${name} (${i + 1}/${files.length})`);
         setMsg(L(`Ανεβαίνει το αρχείο ${i + 1} από ${files.length}…`, `Uploading file ${i + 1} of ${files.length}…`));
         done.push(await api.post("/assets", one));
       }
@@ -64,13 +100,15 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
       else why ? setMsg(why) : err(x);
     } finally { setBusy(false); }
   };
-  return <form onSubmit={submit}>
+  const drop = (e: any) => { e.preventDefault(); e.stopPropagation(); setOver(false); if (from !== "device") return; droppedFiles(e.dataTransfer).then(addPicked); };
+  return <form onSubmit={submit} onDragOver={e => { if (from === "device") { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={drop}>
     {meta.cloud_files && <div className="seg" role="group" aria-label={L("Από πού είναι το αρχείο", "Where the file comes from")} style={{ marginBottom: 6 }}>
       <button type="button" aria-pressed={from === "device"} onClick={() => { setFrom("device"); setCloud(null); setMsg(""); }}>{L("Από τη συσκευή", "From this device")}</button>
-      <button type="button" aria-pressed={from === "cloud"} onClick={() => { setFrom("cloud"); setFiles([]); setMsg(""); }}>OneDrive / SharePoint</button></div>}
+      <button type="button" aria-pressed={from === "cloud"} onClick={() => { setFrom("cloud"); setPicked([]); setMsg(""); }}>OneDrive / SharePoint</button></div>}
     {from === "device" && <Field label={L("Αρχείο", "File")} opt={L("έως 4 GB το καθένα· μπορείτε να επιλέξετε πολλά μαζί", "up to 4 GB each; you can choose several at once")}>{/* each choice is added to the list: on its own the browser would replace the earlier choice */}
-      <input type="file" multiple hidden ref={pick} onChange={e => { const add = Array.from(e.target.files || []); e.target.value = ""; setMsg(""); setFiles(x => [...x, ...add.filter(f => !x.some(y => y.name === f.name && y.size === f.size))]); }} />
-      <button type="button" className="btn" onClick={() => pick.current?.click()}>{files.length ? L("Προσθήκη κι άλλων αρχείων", "Add more files") : L("Επιλογή αρχείων", "Choose files")}</button></Field>}
+      <input type="file" multiple hidden ref={pick} onChange={e => { const add = Array.from(e.target.files || []); e.target.value = ""; addPicked(add.map(file => ({ file, tag: "" }))); }} />
+      <div className={"dropzone" + (over ? " over" : "")}><button type="button" className="btn" onClick={() => pick.current?.click()}>{files.length ? L("Προσθήκη κι άλλων αρχείων", "Add more files") : L("Επιλογή αρχείων", "Choose files")}</button>
+        <span className="small muted">{L("ή σύρετε εδώ αρχεία ή φακέλους. Το όνομα του φακέλου γίνεται ετικέτα.", "or drag files or folders here. The folder's name becomes a tag.")}</span></div></Field>}
     {from === "cloud" && (cloud ? <div className="box info"><b>{cloud.name}</b>, {fsz(cloud.size)} <button type="button" className="btn sm" onClick={() => setCloud(null)}>{L("Άλλο αρχείο", "Another file")}</button></div> : <div className="card" style={{ padding: 10 }}>
       <div className="row" style={{ marginBottom: 6 }}>
         <div className="seg" role="group" aria-label={L("Φάκελος", "Location")}><button type="button" aria-pressed={where.tab === "mine"} onClick={() => setWhere({ tab: "mine", folder: "", drive: "", q: "" })}>{L("Τα αρχεία μου", "My files")}</button>
@@ -82,13 +120,15 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
         {(rows || []).map(r => <button type="button" key={r.drive + r.id} className="item" style={{ border: 0, background: "none", textAlign: "left", cursor: "pointer", width: "100%", font: "inherit" }}
           onClick={() => r.folder ? setWhere({ ...where, folder: r.id, drive: r.drive, q: "" }) : setCloud(r)}>
           <span className="body">{r.folder ? "▸ " : ""}{r.name}</span>{!r.folder && <span className="small muted">{fsz(r.size)}</span>}</button>)}</div></div>)}
-    {from === "device" && files.length > 0 && <div className="list" style={{ marginTop: 6 }}>{files.map((f, i) => <div key={f.name + f.size} className="row small" style={{ gap: 8 }}>
-      <span style={{ flex: 1 }}>{i + 1}. {f.name}, {fsz(f.size)}</span>
-      <button type="button" className="btn sm" onClick={() => setFiles(x => x.filter(y => y !== f))} aria-label={L("Αφαίρεση του ", "Remove ") + f.name}>{L("Αφαίρεση", "Remove")}</button></div>)}
+    {from === "device" && files.length > 0 && <div className="list" style={{ marginTop: 6, maxHeight: 200, overflow: "auto" }}>{picked.map((p, i) => <div key={p.tag + p.file.name + p.file.size} className="row small" style={{ gap: 8 }}>
+      <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{i + 1}. {p.file.name}, {fsz(p.file.size)}{p.tag && <span className="muted"> · #{p.tag}</span>}</span>
+      <button type="button" className="btn sm" onClick={() => setPicked(x => x.filter(y => y !== p))} aria-label={L("Αφαίρεση του ", "Remove ") + p.file.name}>{L("Αφαίρεση", "Remove")}</button></div>)}
 </div>}
-    {files.length > 1 && <div className="box info" style={{ marginTop: 6 }}>{L("Ο τίτλος, η περιγραφή και τα υπόλοιπα στοιχεία ισχύουν για όλα. Ο τίτλος παίρνει αρίθμηση (1/3, 2/3…).", "The title, the description and the other details apply to all of them. The title is numbered (1/3, 2/3…).")}</div>}
+    {files.length > 1 && <div className="box info" style={{ marginTop: 6 }}>{L(`${files.length} αρχεία. Η περιγραφή και τα υπόλοιπα στοιχεία ισχύουν για όλα.`, `${files.length} files. The description and the other details apply to all of them.`)}
+      <label className="check"><input type="checkbox" checked={byName} onChange={e => setByName(e.target.checked)} /><span>{L("Τίτλος κάθε αρχείου το όνομά του. Χωρίς το σημάδι, όλα παίρνουν τον ίδιο τίτλο με αρίθμηση (1/3, 2/3…).", "Each file's title is its file name. Without the tick they all get the same title, numbered (1/3, 2/3…).")}</span></label></div>}
+    {files.length >= MAX_DROP && <div className="box warn" role="alert">{L(`Μπήκαν τα πρώτα ${MAX_DROP} αρχεία. Ανεβάστε τα υπόλοιπα σε δεύτερη δόση.`, `The first ${MAX_DROP} files were taken. Upload the rest in a second batch.`)}</div>}
     {tooBig && <div className="box err" role="alert">{L("Ένα αρχείο ξεπερνά τα 4 GB.", "A file is over the 4 GB limit.")}</div>}
-    <Field label={L("Τίτλος", "Title")}><input className="w" type="text" name="name_el" required maxLength={300} /></Field>
+    {!(byName && files.length > 1) && <Field label={L("Τίτλος", "Title")}><input className="w" type="text" name="name_el" required maxLength={300} /></Field>}
     <Field label={L("Περιγραφή για όσους δεν βλέπουν την εικόνα (ελληνικά)", "Description for people who can't see it (Greek)")}><textarea name="alt_el" required style={{ minHeight: 70 }} /></Field>
     <Field label={L("Περιγραφή στα αγγλικά", "Description in English")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" name="alt_en" /></Field>
     <div className="row">
@@ -98,7 +138,10 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
     <label className="check"><input type="checkbox" name="brand" /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο", "SHSO brand kit: an approved logo, frame or template")}</span></label>
     <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
       <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
-    {people && <div className="box info">
+    {people && <label className="check" style={{ marginLeft: 26 }}><input type="checkbox" checked={staff} onChange={e => setStaff(e.target.checked)} />
+      <span>{L("Είναι προσωπικό του ΟΚΥπΥ (π.χ. προφίλ γιατρού). Η συγκατάθεσή τους τηρείται στο Μάρκετινγκ και δεν χρειάζεται έντυπο εδώ.", "They are SHSO staff (e.g. a doctor's profile). Their consent is held by Marketing and no form is needed here.")}</span></label>}
+    {people && staff && <div className="box info">{L("Το σημάδι καταγράφεται με το όνομά σας. Αν στη φωτογραφία φαίνεται και ασθενής ή επισκέπτης, χρειάζεται το έντυπό του: αφήστε το σημάδι κενό.", "The tick is recorded under your name. If a patient or a visitor is also in the picture, their form is needed: leave the tick off.")}</div>}
+    {people && !staff && <div className="box info">
       <Field label={L("Υπογεγραμμένο έντυπο συγκατάθεσης", "Signed consent form")}><input type="file" name="consent_form" required /></Field>
       <div className="row">
         <Field label={L("Ισχύει έως", "Valid until")}><input type="date" name="consent_valid_to" required /></Field>
@@ -119,11 +162,11 @@ export function UploadForm({ onDone, onCancel }: { onDone: (list: any[]) => void
 
 function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCancel: () => void }) {
   const { L, err } = useApp();
-  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, consent_valid_to: a.consent?.valid_to || "" });
+  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, consent_valid_to: a.consent?.valid_to || "", staff: !!a.staff });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    try { await api.put(`/assets/${a.id}`, { ...f, tags: f.tags.split(",").map((t: string) => t.trim()).filter(Boolean), consent_valid_to: f.consent_valid_to || null }); onDone(); } catch (x) { err(x); }
+    try { await api.put(`/assets/${a.id}`, { ...f, staff: f.staff === !!a.staff ? undefined : f.staff, tags: f.tags.split(",").map((t: string) => t.trim()).filter(Boolean), consent_valid_to: f.consent_valid_to || null }); onDone(); } catch (x) { err(x); }
   };
   return <form onSubmit={save}>
     <Field label={L("Τίτλος", "Title")}><input className="w" type="text" value={f.name_el} onChange={set("name_el")} required /></Field>
@@ -133,6 +176,9 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
     <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
     <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Γραφιστικό υλικό του ΟΚΥπΥ", "SHSO brand kit")}</span></label>
     {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
+    {["image", "video"].includes(a.kind) && <label className="check"><input type="checkbox" checked={f.staff} onChange={set("staff")} disabled={!!a.staff && !a.consent} />
+      <span>{L("Εικονίζεται προσωπικό του ΟΚΥπΥ. Η συγκατάθεση τηρείται στο Μάρκετινγκ, χωρίς έντυπο εδώ.", "SHSO staff appear. Consent is held by Marketing, with no form here.")}{a.staff && a.staff_by && <span className="muted"> ({a.staff_by})</span>}
+        {!!a.staff && !a.consent && <span className="muted"> {L("Για να αφαιρεθεί το σημάδι, ανεβάστε ξανά το αρχείο με έντυπο.", "To take the tick off, upload the file again with a form.")}</span>}</span></label>}
     {a.consent && <Field label={L("Η συγκατάθεση ισχύει έως", "Consent valid until")}><input type="date" value={f.consent_valid_to} onChange={set("consent_valid_to")} /></Field>}
     {a.consent?.form_filename && <p className="small"><a href={`/api/assets/${a.id}/consent-form`}>{L("Έντυπο συγκατάθεσης", "Consent form")}: {a.consent.form_filename}</a></p>}
     <div className="row" style={{ marginTop: 14 }}><span className="sp" /><button type="button" className="btn" onClick={onCancel}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
@@ -144,13 +190,19 @@ export function Library() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [brand, setBrand] = useState(false);
   const [modal, setModal] = useState<any>(null);
+  const [over, setOver] = useState(false);
+  const up = can("lib.upload");
+  const hasFiles = (e: any) => Array.from(e.dataTransfer?.types || []).includes("Files");
+  const drop = (e: any) => { if (!up || modal || !hasFiles(e)) return; e.preventDefault(); setOver(false);
+    droppedFiles(e.dataTransfer).then(list => list.length ? setModal({ upload: true, initial: list }) : toast(L("Δεν βρέθηκαν αρχεία σε ό,τι σύρατε.", "No files were found in what you dropped."))); };
   const load = () => api.get(`/assets?q=${encodeURIComponent(q)}&kind=${kind}${brand ? "&brand=true" : ""}`).then(setRows).catch(err);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q, kind, brand]);
   const del = async (a: any) => {
     if (!confirm(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
     try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
   };
-  return <div className="stack">
+  return <div className={"stack" + (over ? " dropping" : "")} onDragOver={e => { if (up && !modal && hasFiles(e)) { e.preventDefault(); setOver(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={drop}>
+    {up && <div className={"dropzone small" + (over ? " over" : "")} aria-hidden="true">{over ? L("Αφήστε τα αρχεία εδώ", "Drop the files here") : L("Σύρετε εδώ αρχεία ή φακέλους για να τα ανεβάσετε. Το όνομα του φακέλου γίνεται ετικέτα.", "Drag files or folders here to upload them. The folder's name becomes a tag.")}</div>}
     <div className="row">
       <input type="search" placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} value={q} onChange={e => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
       <select value={kind} onChange={e => setKind(e.target.value)} aria-label={L("Είδος", "Type")}><option value="">{L("Όλα τα είδη", "All types")}</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select>
@@ -177,7 +229,7 @@ export function Library() {
           {can("lib.delete") && <button className="btn sm d" onClick={() => del(a)}>{L("Διαγραφή", "Delete")}</button>}</div>
       </div></article>)}</div>
     {modal?.upload && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal(null)}>
-      <UploadForm onCancel={() => setModal(null)} onDone={() => { setModal(null); toast(L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
+      <UploadForm initial={modal.initial} onCancel={() => setModal(null)} onDone={(list) => { setModal(null); toast(list.length > 1 ? L(`${list.length} αρχεία αποθηκεύτηκαν στη βιβλιοθήκη.`, `${list.length} files saved to the library.`) : L("Το αρχείο αποθηκεύτηκε στη βιβλιοθήκη.", "File saved to the library.")); load(); }} /></Modal>}
     {modal?.edit && <Modal title={B(modal.edit)} onClose={() => setModal(null)}>
       <EditForm a={modal.edit} onCancel={() => setModal(null)} onDone={() => { setModal(null); load(); }} /></Modal>}
   </div>;

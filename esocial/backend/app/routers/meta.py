@@ -50,7 +50,7 @@ def overview(user: User = Depends(auth.require("post.view")), db: Session = Depe
     attention = []
     for a in db.scalars(select(Asset).where(Asset.deleted_at.is_(None), Asset.has_people)):
         if lib.full or a.unit_key in lib.units | {"central"}:
-            c = rules.consent_state(True, a.consent.valid_to if a.consent else None, t)
+            c = rules.consent_state(True, a.consent.valid_to if a.consent else None, t, a.staff)
             if c["k"] in ("expired", "none", "soon"):
                 attention.append({"kind": "consent", "level": "warn" if c["k"] == "soon" else "err", "asset_id": a.id,
                                   "name_el": a.name_el, "name_en": a.name_en or a.name_el, "el": c["el"], "en": c["en"]})
@@ -404,8 +404,16 @@ class TemplateIn(BaseModel):
     active: bool = True
 
 
-@router.post("/admin/templates", status_code=201)
-def add_template(body: TemplateIn, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+def _tpl_editor(user: User = Depends(auth.current_user)) -> User:
+    """Whoever writes posts keeps the templates (owner, 18/12/2026); the administrator still can."""
+    if not (auth.grant(user, "post.edit").full or auth.grant(user, "admin.settings")):
+        raise HTTPException(403, "Missing permission")
+    return user
+
+
+@router.post("/templates", status_code=201)
+@router.post("/admin/templates", status_code=201, include_in_schema=False)
+def add_template(body: TemplateIn, user: User = Depends(_tpl_editor), db: Session = Depends(get_db)):
     t = PostTemplate(**body.model_dump())
     db.add(t)
     db.flush()
@@ -413,8 +421,9 @@ def add_template(body: TemplateIn, user: User = Depends(auth.require("admin.sett
     return _tpl(t)
 
 
-@router.put("/admin/templates/{tid}")
-def edit_template(tid: int, body: TemplateIn, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+@router.put("/templates/{tid}")
+@router.put("/admin/templates/{tid}", include_in_schema=False)
+def edit_template(tid: int, body: TemplateIn, user: User = Depends(_tpl_editor), db: Session = Depends(get_db)):
     t = db.get(PostTemplate, tid)
     if not t:
         raise HTTPException(404, "Template not found")
@@ -425,8 +434,9 @@ def edit_template(tid: int, body: TemplateIn, user: User = Depends(auth.require(
     return _tpl(t)
 
 
-@router.delete("/admin/templates/{tid}", status_code=204)
-def delete_template(tid: int, user: User = Depends(auth.require("admin.settings")), db: Session = Depends(get_db)):
+@router.delete("/templates/{tid}", status_code=204)
+@router.delete("/admin/templates/{tid}", status_code=204, include_in_schema=False)
+def delete_template(tid: int, user: User = Depends(_tpl_editor), db: Session = Depends(get_db)):
     t = db.get(PostTemplate, tid)
     if not t:
         raise HTTPException(404, "Template not found")

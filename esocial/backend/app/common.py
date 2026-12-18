@@ -31,7 +31,8 @@ def asset_out(a: Asset) -> dict:
         "consent": None if not c else {"valid_from": c.valid_from.isoformat() if c.valid_from else None,
                                        "valid_to": c.valid_to.isoformat(), "scope": c.scope,
                                        "person_ref": c.person_ref, "form_filename": c.form_filename},
-        "consent_state": rules.consent_state(a.has_people, c.valid_to if c else None, today()),
+        "consent_state": rules.consent_state(a.has_people, c.valid_to if c else None, today(), a.staff),
+        "staff": a.staff, "staff_by": a.staff_by,
         "compat": rules.COMPAT[a.kind],
     }
 
@@ -46,7 +47,7 @@ def post_assets(db: Session, post: Post) -> list[Asset]:
 
 def post_blockers(post: Post, assets: list[Asset]) -> list[dict]:
     files = [{"name": a.name_el, "kind": a.kind, "has_people": a.has_people,
-              "valid_to": a.consent.valid_to if a.consent else None, "alt": a.alt_el, "captions": a.captions}
+              "valid_to": a.consent.valid_to if a.consent else None, "staff": a.staff, "alt": a.alt_el, "captions": a.captions}
              for a in assets]
     return rules.blockers(post.text_el, [a.network for a in post.accounts], files, post.formats, post.checks, today())
 

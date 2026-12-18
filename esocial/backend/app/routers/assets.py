@@ -65,7 +65,7 @@ def _thumb(data: bytes) -> bytes | None:
 def upload(
     file: Optional[UploadFile] = File(None), cloud_item: str = Form(""), cloud_drive: str = Form(""), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
     alt_en: str = Form(""), unit: str = Form("central"), tags: str = Form(""), source: str = Form("pc"),
-    has_people: bool = Form(False), brand: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
+    has_people: bool = Form(False), staff: bool = Form(False), brand: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
     consent_valid_to: Optional[date] = Form(None), consent_valid_from: Optional[date] = Form(None),
     consent_scope: str = Form(""), person_ref: str = Form(""),
     captions: bool = Form(False), captions_file: Optional[UploadFile] = File(None),
@@ -101,7 +101,8 @@ def upload(
         raise HTTPException(422, "A title and a Greek description are required")
     kind = rules.kind_of(fname or "", fmime or "")
     consent = None
-    if has_people:
+    staff = staff and has_people
+    if has_people and not staff:
         if not consent_form or not consent_form.filename or not consent_valid_to:
             raise HTTPException(422, "People appear in this file: attach the signed consent form and its expiry date")
         if consent_valid_to < today():
@@ -133,7 +134,7 @@ def upload(
     a = Asset(name_el=name_el.strip(), name_en=name_en.strip(), storage_key=key, thumb_key=thumb_key,
               filename=fname or "file", mime=fmime or "application/octet-stream", kind=kind,
               size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
-              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, brand=brand,
+              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, staff=staff, staff_by=user.email if staff else "", brand=brand,
               captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
               consent_id=consent.id if consent else None, uploaded_by=user.id,
               convert_status="pending" if convert.needed(fname or "", kind) or kind == "video" else "none")
@@ -141,7 +142,7 @@ def upload(
     db.flush()
     db.refresh(a)
     audit.log(db, user, "asset.upload", "asset", a.id, None,
-              {"name": a.name_el, "file": a.filename, "size": size, "unit": unit, "has_people": has_people,
+              {"name": a.name_el, "file": a.filename, "size": size, "unit": unit, "has_people": has_people, "staff": staff,
                "consent_to": consent_valid_to.isoformat() if consent else None})
     return asset_out(a)
 
@@ -156,6 +157,8 @@ class AssetEdit(BaseModel):
     brand: Optional[bool] = None
     consent_valid_to: Optional[date] = None
     consent_scope: Optional[str] = None
+    has_people: Optional[bool] = None
+    staff: Optional[bool] = None
 
 
 @router.put("/{asset_id}")
@@ -169,6 +172,15 @@ def edit(asset_id: int, body: AssetEdit, user: User = Depends(auth.require("lib.
             setattr(a, f, v.strip() if isinstance(v, str) else v)
     if not a.name_el or not a.alt_el:
         raise HTTPException(422, "A title and a Greek description are required")
+    # A photo of SHSO staff: the tick stands in for the form. It can be set on a file already in the library, and taken
+    # back only while a signed form is on file, so a photo of a person never ends up with no consent record at all.
+    if body.staff is not None and body.staff != a.staff:
+        if body.staff:
+            a.has_people, a.staff, a.staff_by = True, True, user.email
+        elif not a.consent:
+            raise HTTPException(422, "Without the staff tick this file needs a signed consent form: upload it again with the form")
+        else:
+            a.staff, a.staff_by = False, ""
     if a.consent and body.consent_valid_to:
         a.consent.valid_to = body.consent_valid_to
     if a.consent and body.consent_scope is not None:

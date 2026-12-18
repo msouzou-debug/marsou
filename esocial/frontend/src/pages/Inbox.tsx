@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { fmtDT, useApp } from "../ctx";
+import { fmtDay, fmtDT, useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
 
 const ST: Record<string, [string, string, string]> = {
@@ -21,6 +21,65 @@ const READY: Record<string, [string, string]> = {
     "We are sorry about your experience. So that the matter can be looked into without your personal details being made public, please contact the hospital's Patient Rights Office."],
 };
 
+const CHAN: Record<string, [string, string]> = { tv: ["Τηλεόραση", "Television"], radio: ["Ραδιόφωνο", "Radio"], press: ["Έντυπος Τύπος", "Print press"], online: ["Ειδησεογραφική ιστοσελίδα", "News website"],
+  social: ["Κοινωνικά δίκτυα", "Social media"], release: ["Δελτίο Τύπου", "Press release"], other: ["Άλλο", "Other"] };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+/** What the Organisation said, where and when. Kept so the next answer on the same subject agrees with the last one. */
+function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => void; onClose: () => void }) {
+  const { L, err, toast } = useApp();
+  const [f, setF] = useState<any>(st);
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  const save = (e: any) => {
+    e.preventDefault();
+    const body = { said_on: f.said_on, channel: f.channel, outlet: f.outlet || "", topic: f.topic, text: f.text, url: f.url || "", speaker: f.speaker || "", inbox_item_id: f.inbox_item_id || null };
+    (f.id ? api.put(`/statements/${f.id}`, body) : api.post("/statements", body)).then(() => { toast(L("Η δήλωση καταγράφηκε.", "The statement is recorded.")); onDone(); }).catch(err);
+  };
+  return <Modal wide title={f.id ? L("Αλλαγή δήλωσης", "Edit statement") : L("Καταγραφή δήλωσης", "Record a statement")} onClose={onClose}><form className="stack" onSubmit={save}>
+    <div className="row">
+      <Field label={L("Ημερομηνία", "Date")}><input type="date" value={f.said_on} max={today()} onChange={set("said_on")} required /></Field>
+      <Field label={L("Μέσο", "Channel")}><select value={f.channel} onChange={set("channel")}>{Object.keys(CHAN).map(k => <option key={k} value={k}>{L(...CHAN[k])}</option>)}</select></Field>
+      <Field label={L("Σταθμός, εφημερίδα ή εκπομπή", "Station, paper or programme")} opt={L("προαιρετικό", "optional")}><input type="text" value={f.outlet || ""} onChange={set("outlet")} maxLength={200} /></Field>
+    </div>
+    <div className="row">
+      <Field label={L("Θέμα", "Subject")}><input type="text" value={f.topic} onChange={set("topic")} required minLength={2} maxLength={200} /></Field>
+      <Field label={L("Ποιος μίλησε", "Who spoke")} opt={L("κενό: ο Εκπρόσωπος Τύπου", "blank: the spokesperson")}><input type="text" value={f.speaker || ""} onChange={set("speaker")} maxLength={200} /></Field>
+    </div>
+    <Field label={L("Τι ειπώθηκε", "What was said")} opt={L("η θέση του Οργανισμού, όπως δόθηκε", "the Organisation's position, as given")}><textarea lang="el" value={f.text} onChange={set("text")} required minLength={5} maxLength={6000} style={{ minHeight: 120 }} /></Field>
+    <Field label={L("Σύνδεσμος", "Link")} opt={L("προαιρετικό", "optional")}><input className="w" type="url" value={f.url || ""} onChange={set("url")} placeholder="https://" maxLength={500} /></Field>
+    <p className="small muted" style={{ margin: 0 }}>{L("Μην γράφετε στοιχεία ασθενών. Η καταγραφή φαίνεται σε όσους βλέπουν τα στατιστικά.", "Do not write patient details. The record is visible to everyone who sees the statistics.")}</p>
+    <div className="row"><span className="sp" /><button type="button" className="btn" onClick={onClose}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
+  </form></Modal>;
+}
+
+function Statements() {
+  const { L, err } = useApp();
+  const [d, setD] = useState<any>(null);
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState<any>(null);
+  const load = () => api.get(`/statements?q=${encodeURIComponent(q)}`).then(setD).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [q]);
+  if (!d) return <p role="status">…</p>;
+  const del = (s: any) => { if (confirm(L(`Διαγραφή της δήλωσης για «${s.topic}»;`, `Delete the statement on “${s.topic}”?`))) api.del(`/statements/${s.id}`).then(load).catch(err); };
+  return <div className="stack">
+    <div className="card stack">
+      <p className="muted" style={{ margin: 0 }}>{L("Οι δηλώσεις του Οργανισμού στα μέσα: τι ειπώθηκε, πού και πότε. Πριν από νέα δήλωση για το ίδιο θέμα, δείτε τι έχει ήδη ειπωθεί.", "The Organisation's statements to the media: what was said, where and when. Before a new statement on the same subject, check what has already been said.")}</p>
+      <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, κείμενο, μέσο", "Search subject, text, outlet")} aria-label={L("Αναζήτηση στις δηλώσεις", "Search the statements")} />
+        <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ said_on: today(), channel: "press", topic: "", text: "" })}>+ {L("Καταγραφή δήλωσης", "Record a statement")}</button>}</div>
+    </div>
+    {d.items.length === 0 && <div className="card"><Empty>{q ? L("Καμία δήλωση με αυτή την αναζήτηση.", "No statement matches this search.") : L("Δεν έχει καταγραφεί ακόμη δήλωση.", "No statement has been recorded yet.")}</Empty></div>}
+    {d.items.map((s: any) => <article key={s.id} className="card stack">
+      <div className="row"><b>{s.topic}</b><span className="pill draft">{L(...(CHAN[s.channel] || CHAN.other))}</span><span className="sp" />
+        <span className="muted small">{fmtDay(s.said_on)}{s.outlet && " · " + s.outlet}{s.speaker && " · " + s.speaker}</span></div>
+      <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
+      <div className="row">{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
+        {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
+        <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
+    </article>)}
+    {edit && <StatementForm st={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); }} />}
+  </div>;
+}
+
 function Copy({ text }: { text: string }) {
   const { L, toast } = useApp();
   return <button type="button" className="btn sm" onClick={() => navigator.clipboard?.writeText(text).then(() => toast(L("Αντιγράφηκε. Επικολλήστε το στο δίκτυο.", "Copied. Paste it on the network.")), () => toast(L("Η αντιγραφή δεν έγινε. Επιλέξτε το κείμενο με το χέρι.", "Copy failed. Select the text by hand.")))}>{L("Αντιγραφή", "Copy")}</button>;
@@ -31,6 +90,7 @@ function Item({ it, agents, onChange, open }: { it: any; agents: any[]; onChange
   const [note, setNote] = useState("");
   const [refer, setRefer] = useState<string | null>(null);
   const [sug, setSug] = useState<any>(null);
+  const [st, setSt] = useState<any>(null);
   const acc = meta.accounts.find((a: any) => a.id === it.account_id);
   const put = (body: any) => api.put(`/inbox/${it.id}`, body).then(onChange).catch(err);
   const done = it.status === "answered" || it.status === "closed";
@@ -66,7 +126,9 @@ function Item({ it, agents, onChange, open }: { it: any; agents: any[]; onChange
       {!done && it.can.assign && it.status !== "referred" && it.kind !== "news" && <button className="btn sm" onClick={() => setRefer("")}>{L("Παραπομπή", "Refer")}</button>}
       {!done && <button className="btn sm" onClick={() => put({ status: "closed" })}>{it.kind === "comment" ? L("Κλείσιμο χωρίς απάντηση", "Close without a reply") : L("Το είδα, κλείσιμο", "Seen, close")}</button>}
       {done && <button className="btn sm" onClick={() => put({ status: "progress" })}>{L("Άνοιγμα ξανά", "Reopen")}</button>}
+      {it.kind !== "comment" && meta.me.perms["inbox.reply"]?.full && <button className="btn sm" onClick={() => setSt({ said_on: today(), channel: "press", topic: "", text: "", url: "", inbox_item_id: it.id })}>{L("Καταγραφή δήλωσης", "Record a statement")}</button>}
     </div>}
+    {st && <StatementForm st={st} onClose={() => setSt(null)} onDone={() => setSt(null)} />}
     {(it.notes.length > 0 || it.can.act) && <details open={it.notes.length > 0}><summary className="small">{L("Εσωτερικές σημειώσεις", "Internal notes")} ({it.notes.length})</summary>
       {it.notes.length > 0 && <ul className="small" style={{ margin: "6px 0", paddingLeft: 18 }}>{it.notes.map((n: any, i: number) => <li key={i}><b>{n.by}</b>, {fmtDT(n.at)}: {n.text}</li>)}</ul>}
       {it.can.act && <form className="row" onSubmit={e => { e.preventDefault(); if (note.trim()) put({ note }).then(() => setNote("")); }}>
@@ -148,14 +210,16 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const [busy, setBusy] = useState(false);
   const [tone, setTone] = useState("");
   const [showTrends, setShowTrends] = useState(false);
-  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&tone=${tone}&q=${encodeURIComponent(q)}`).then(setData).catch(err);
-  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q, tone]);
+  const [topic, setTopic] = useState("");
+  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&tone=${tone}&topic=${encodeURIComponent(topic)}&q=${encodeURIComponent(q)}`).then(setData).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q, tone, topic]);
   useEffect(() => { if (can("inbox.assign")) api.get("/inbox/agents").then(setAgents).catch(() => { }); }, []);
   useEffect(() => { if (arg && data) document.getElementById("item-" + arg)?.scrollIntoView({ block: "center" }); }, [arg, !!data]);
   if (!data) return <p role="status">…</p>;
   const c = data.counts, open = c.new + c.progress + c.referred, all = open + c.answered + c.closed;
   const tabs: [string, string, number][] = [["open", L("Ανοιχτά", "Open"), open], ["new", L("Νέα", "New"), c.new], ["referred", L("Παραπομπές", "Referred"), c.referred],
     ["answered", L("Απαντημένα", "Answered"), c.answered], ["closed", L("Κλειστά", "Closed"), c.closed], ["all", L("Όλα", "All"), all]];
+  const sp = data.spokesperson, hh = sp ? String(sp.hour).padStart(2, "0") + ":00" : "";
   const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
   return <div className="stack">
     <div className="card stack">
@@ -165,6 +229,12 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
       {listen && <div className="row"><span className="small muted">{run ? L(`Τελευταία συλλογή ${fmtDT(run.at)}. Ειδήσεις: ${part(run.feeds)}. Meta: ${part(run.meta)}.`, `Last collection ${fmtDT(run.at)}. News: ${part(run.feeds)}. Meta: ${part(run.meta)}.`) : L("Δεν έχει γίνει ακόμη συλλογή.", "No collection has run yet.")}</span>
         <span className="sp" />{can("inbox.assign") && <button className="btn sm" disabled={busy} onClick={() => { setBusy(true); api.post("/inbox/collect").then((r: any) => { toast(L(`Ειδήσεις: ${part(r.feeds)}. Meta: ${part(r.meta)}.`, `News: ${part(r.feeds)}. Meta: ${part(r.meta)}.`)); load(); }).catch(err).finally(() => setBusy(false)); }}>{L("Συλλογή τώρα", "Collect now")}</button>}</div>}
       {listen && run && [...(run.feeds?.errors || []), ...(run.meta?.errors || [])].length > 0 && <details className="small"><summary>{L("Τι δεν διαβάστηκε", "What could not be read")}</summary><ul style={{ margin: "6px 0", paddingLeft: 18 }}>{[...(run.feeds?.errors || []), ...(run.meta?.errors || [])].map((e: string, i: number) => <li key={i}>{e}</li>)}</ul></details>}
+      {listen && sp && <div className="row"><span className="small">{!sp.email ? L("Δεν έχει οριστεί email Εκπροσώπου Τύπου. Η ημερήσια ενημέρωση και οι ειδοποιήσεις δεν στέλνονται. Ορίζεται στις Ρυθμίσεις.", "No spokesperson e-mail is set. The daily brief and the alerts are not sent. It is set in Settings.")
+        : L(`Εκπρόσωπος Τύπου${sp.name ? ": " + sp.name : ""}. Ημερήσια ενημέρωση: ${sp.brief ? "κάθε μέρα μετά τις " + hh : "ανενεργή"}. Ειδοποίηση για αρνητικές αναφορές: ${sp.alert ? "ενεργή" : "ανενεργή"}.`, `Spokesperson${sp.name ? ": " + sp.name : ""}. Daily brief: ${sp.brief ? "every day after " + hh : "off"}. Alert on negative mentions: ${sp.alert ? "on" : "off"}.`)}</span>
+        <span className="sp" />{sp.email && can("inbox.assign") && <button className="btn sm" disabled={busy} onClick={() => { if (!confirm(L("Να σταλεί τώρα στον Εκπρόσωπο Τύπου η ενημέρωση των τελευταίων 24 ωρών;", "Send the spokesperson the brief for the last 24 hours now?"))) return;
+          setBusy(true); api.post("/inbox/brief").then((r: any) => toast(L(`Η ενημέρωση στάλθηκε: ${r.items} αναφορές.`, `The brief was sent: ${r.items} items.`))).catch(err).finally(() => setBusy(false)); }}>{L("Αποστολή ενημέρωσης τώρα", "Send the brief now")}</button>}</div>}
+      {listen && data.topics?.length > 0 && <div className="row" role="group" aria-label={L("Θέμα", "Subject")} style={{ gap: 6 }}><span className="small muted">{L("Θέμα", "Subject")}:</span>
+        {data.topics.map((t: string) => <button key={t} className="btn sm" aria-pressed={topic === t} style={topic === t ? { background: "var(--blue-deep)", color: "#fff", borderColor: "var(--blue-deep)" } : undefined} onClick={() => setTopic(topic === t ? "" : t)}>{t}</button>)}</div>}
       <div className="row">
         <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")} style={{ flexWrap: "wrap", maxWidth: "100%" }}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
         <label className="check" style={{ padding: 0 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
@@ -183,4 +253,12 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
 }
 
 export const Inbox = ({ arg }: { arg?: string }) => <Board listen={false} arg={arg} />;
-export const Listening = ({ arg }: { arg?: string }) => <Board listen arg={arg} />;
+export function Listening({ arg }: { arg?: string }) {
+  const { L } = useApp();
+  const [tab, setTab] = useState(arg === "statements" ? "st" : "items");
+  return <div className="stack">
+    <div className="seg" role="group" aria-label={L("Προβολή", "View")}><button aria-pressed={tab === "items"} onClick={() => setTab("items")}>{L("Αναφορές και ειδήσεις", "Mentions and news")}</button>
+      <button aria-pressed={tab === "st"} onClick={() => setTab("st")}>{L("Δηλώσεις του Οργανισμού", "Our statements")}</button></div>
+    {tab === "items" ? <Board listen arg={arg === "statements" ? undefined : arg} /> : <Statements />}
+  </div>;
+}

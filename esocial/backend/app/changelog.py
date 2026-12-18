@@ -1,6 +1,15 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.13", "date": "2026-12-18",
+     "el": ["Βιβλιοθήκη: σύρετε αρχεία ή φακέλους για να τα ανεβάσετε. Το όνομα του φακέλου γίνεται ετικέτα.",
+            "Φωτογραφίες προσωπικού του ΟΚΥπΥ, όπως τα προφίλ γιατρών: με ένα σημάδι, χωρίς έντυπο συγκατάθεσης.",
+            "Δύο νέα πρότυπα, «Προφίλ γιατρού» και «Νέος εξοπλισμός». Οι συντάκτες και οι υπεύθυνοι έγκρισης φτιάχνουν δικά τους πρότυπα από τη «Νέα ανάρτηση».",
+            "Εκπρόσωπος Τύπου: ημερήσια ενημέρωση με email, ειδοποίηση για αρνητικές αναφορές, αρχείο δηλώσεων και φίλτρο ανά θέμα στην Παρακολούθηση αναφορών."],
+     "en": ["Library: drag files or folders in to upload them. The folder's name becomes a tag.",
+            "Photos of SHSO staff, such as doctor profiles: one tick, no consent form.",
+            "Two new templates, “Doctor profile” and “Equipment update”. Editors and approvers make their own templates from “New post”.",
+            "Spokesperson: daily brief by e-mail, alert on negative mentions, a log of statements and a subject filter in Listening."]},
     {"v": "1.12", "date": "2026-12-17",
      "el": ["Στο κάτω μέρος του μενού: κοινή χρήση της διεύθυνσης του eSocial, ιστορικό εκδόσεων και πλήρης ανανέωση.",
             "Νέα ανάρτηση: κουμπί «Καθαρισμός» δίπλα στην αποθήκευση. Σε αποθηκευμένο πρόχειρο, στην ίδια θέση είναι η «Διαγραφή»."],

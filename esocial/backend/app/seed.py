@@ -14,7 +14,7 @@ from sqlalchemy import select
 from .common import TZ, today
 from .config import settings
 from .db import SessionLocal
-from .models import (Account, Approval, Asset, Campaign, CampaignBudget, Consent, HealthDay, Idea, IdeaVote,
+from .models import (Account, AppSetting, Approval, Asset, Campaign, CampaignBudget, Consent, HealthDay, Idea, IdeaVote,
                      Metric, Post, PostAsset, PostTemplate, PostVersion, ReportSchedule, Unit, User, UserRole)
 from .storage import new_key, store
 
@@ -56,6 +56,15 @@ USERS = [("Συντάκτης 1", "editor1@shso.org.cy", [("editor", None)]),
          ("Διαχειριστής και υπεύθυνος έγκρισης", "admin@shso.org.cy", [("admin", None), ("approver", None)]),
          ("Χρήστης μόνο για ανάγνωση", "viewer@shso.org.cy", [("viewer", None)])]
 # Generic starting texts. Square brackets mark what the editor fills in; a post can't be submitted while any remain.
+# Added 18/12/2026 from Marketing's two specimen graphics: the doctor profile card and the equipment card.
+TEMPLATES_2 = [
+    ("Προφίλ γιατρού", "Doctor profile",
+     "Γνωρίστε τους ανθρώπους του ΟΚΥπΥ.\n\nΔρ. [Όνομα και επώνυμο]\n[Ειδικότητα]\n[Νοσοκομείο]\n\n[Δύο προτάσεις για την εμπειρία και το πεδίο του γιατρού]\n\nΓια ραντεβού: [τηλέφωνο ή σύνδεσμος]\nwww.shso.org.cy\n\n#ΟΚΥπΥ #ΓεΣΥ",
+     "Meet the people of SHSO.\n\nDr [First and last name]\n[Specialty]\n[Hospital]\n\n[Two sentences on the doctor's experience and field]\n\nFor appointments: [phone or link]\nwww.shso.org.cy\n\n#SHSO #GeSY"),
+    ("Νέος εξοπλισμός: «Χτίζουμε σήμερα τη φροντίδα του αύριο»", "Equipment update: “Building tomorrow's care today”",
+     "Χτίζουμε σήμερα τη φροντίδα του αύριο.\n\n[Εξοπλισμός] για τις ανάγκες [νοσοκομείο ή Νοσοκομεία του ΟΚΥπΥ].\n\n[Τι αλλάζει για τους ασθενείς, σε μία ή δύο προτάσεις]\n\n[Χρηματοδότηση, αν ισχύει: π.χ. Ευρωπαϊκή Ένωση, NextGenerationEU]\n\n#ΟΚΥπΥ #ΚύπροςΤοΑύριο",
+     "Building tomorrow's care today.\n\n[Equipment] for the needs of [hospital or SHSO hospitals].\n\n[What changes for patients, in one or two sentences]\n\n[Funding, if any: e.g. European Union, NextGenerationEU]\n\n#SHSO #CyprusTomorrow"),
+]
 TEMPLATES = [
     ("Θέσεις εργασίας", "Vacancies",
      "Ο ΟΚΥπΥ ζητά [ειδικότητα] για [νοσοκομείο ή υπηρεσία]. Αιτήσεις γίνονται δεκτές μέχρι τις [ημερομηνία]. Δείτε την προκήρυξη και υποβάλετε αίτηση: [σύνδεσμος]",
@@ -101,6 +110,10 @@ def reference(db, samples=False):
         db.add_all(Account(network=n, name_el=el, name_en=en, unit_key=u, url=url, status=st) for n, el, en, u, url, st, smp in ACCOUNTS if not smp and n not in nets)
     if not db.scalar(select(PostTemplate.id).limit(1)):
         db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES)
+    if not db.get(AppSetting, "_templates_2"):  # loaded once: a template the users later delete does not come back
+        have_t = set(db.scalars(select(PostTemplate.name_el)))
+        db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES_2 if a not in have_t)
+        db.add(AppSetting(key="_templates_2", value="1", updated_by="eSocial"))
     db.flush()
     return fresh or len(have) < len(UNITS)
 

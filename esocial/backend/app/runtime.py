@@ -41,6 +41,12 @@ FIELDS: dict[str, tuple] = {
     "inbox_keep_months": ("inbox_keep_months", "int", "inbox", 1, 120),
     "listen_keywords": ("listen_keywords", "str", "inbox"),
     "listen_feeds": ("listen_feeds", "str", "inbox"),
+    "listen_topics": ("listen_topics", "str", "inbox"),
+    "spokesperson_name": ("spokesperson_name", "str", "inbox"),
+    "spokesperson_email": ("spokesperson_email", "str", "inbox"),
+    "brief_daily": ("brief_daily", "bool", "inbox"),
+    "brief_hour": ("brief_hour", "int", "inbox", 0, 23),
+    "alert_negative": ("alert_negative", "bool", "inbox"),
     "earchive_url": ("earchive_url", "str", "archive"),
     "earchive_token": ("earchive_token", "secret", "archive"),
     "earchive_category": ("earchive_category", "str", "archive"),
@@ -99,7 +105,7 @@ def check(key: str, value) -> str:
         raise ValueError("meta_api_version: like v25.0, or empty")
     if key == "meta_ad_account" and text and not re.fullmatch(r"(act_)?\d{5,20}", text):
         raise ValueError("meta_ad_account: the ad account's number, digits only")
-    if key == "patient_rights_email" and text and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", text):
+    if key in ("patient_rights_email", "spokesperson_email") and text and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", text):
         raise ValueError("patient_rights_email: one e-mail address, or empty")
     if key == "listen_feeds" and any(not u.startswith("https://") for u in text.split()):
         raise ValueError("listen_feeds: addresses that start with https://, separated by a space")

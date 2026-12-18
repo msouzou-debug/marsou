@@ -227,3 +227,7 @@ table.var tfoot th,table.var tfoot td{background:none;color:var(--text);font-wei
 .pair{display:grid;gap:3px} .pair i{display:block;height:7px;min-width:1px;border-radius:2px;background:var(--blue-deep)} .pair i.was{background:#B8C2CC}
 .pair-key{display:inline-flex;align-items:center;gap:6px;font-size:12px} .pair-key i{width:12px;height:8px;border-radius:2px;background:var(--blue-deep)} .pair-key i.was{background:#B8C2CC;margin-left:8px}
 @media (max-width:720px){.pair-h{display:none} .pair-c{width:auto}}
+/* a place to drop files; the dashed frame turns solid blue while something is held over it */
+.dropzone{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:2px dashed var(--line);border-radius:8px;padding:10px 12px}
+.dropzone.small{color:var(--muted);font-size:14px}
+.dropzone.over{border-style:solid;border-color:var(--blue);background:var(--blue-soft);color:#0F4775}

@@ -125,7 +125,7 @@ def blockers(body: PostIn, user: User = Depends(auth.require("post.edit")), db: 
     ids = body.asset_ids or []
     by_id = {a.id: a for a in db.scalars(select(Asset).where(Asset.id.in_(ids)))}
     files = [{"name": a.name_el, "kind": a.kind, "has_people": a.has_people,
-              "valid_to": a.consent.valid_to if a.consent else None, "alt": a.alt_el, "captions": a.captions}
+              "valid_to": a.consent.valid_to if a.consent else None, "staff": a.staff, "alt": a.alt_el, "captions": a.captions}
              for a in (by_id[i] for i in ids if i in by_id)]
     return rules.blockers(body.text_el or "", [a.network for a in accs], files, body.formats or {}, body.checks or {}, today())
 

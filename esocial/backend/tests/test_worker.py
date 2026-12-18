@@ -115,10 +115,15 @@ def test_templates_and_unfilled_brackets(login):
     assert ed.post(f"/api/posts/{p['id']}/submit").status_code == 422
     assert ed.put(f"/api/posts/{p['id']}", json={"text_el": "Αιμοδοσία την Τρίτη 8 Δεκεμβρίου, 09:00–13:00, στο ΓΝ Λευκωσίας."}).json()["blockers"] == []
     body = {"name_el": "Διακοπή υπηρεσίας", "name_en": "Service interruption", "text_el": "Η υπηρεσία [υπηρεσία] δεν θα λειτουργεί [πότε]."}
-    assert ed.post("/api/admin/templates", json=body).status_code == 403
-    tid = admin.post("/api/admin/templates", json=body).json()["id"]
-    assert admin.put(f"/api/admin/templates/{tid}", json=body | {"active": False}).json()["active"] is False
-    assert admin.delete(f"/api/admin/templates/{tid}").status_code == 204
+    # whoever writes posts keeps the templates (owner, 18/12/2026); a read-only user and a hospital contributor do not
+    from .conftest import LCA, VIEWER
+    assert login(VIEWER).post("/api/templates", json=body).status_code == 403 and login(LCA).post("/api/templates", json=body).status_code == 403
+    tid = ed.post("/api/templates", json=body).json()["id"]
+    assert ed.put(f"/api/templates/{tid}", json=body | {"active": False}).json()["active"] is False
+    assert admin.put(f"/api/admin/templates/{tid}", json=body).json()["active"] is True  # the administrator's screen still works
+    assert ed.delete(f"/api/templates/{tid}").status_code == 204
+    names = {t["name_el"] for t in tpls}
+    assert "Προφίλ γιατρού" in names and any(n.startswith("Νέος εξοπλισμός: «Χτίζουμε") for n in names)
 
 
 def test_scheduled_report_goes_once_per_period(login, db):
