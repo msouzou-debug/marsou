@@ -198,6 +198,8 @@ def site_kpis(db: Session, f: F) -> dict:
     elif f.dim_filtered:
         r, basis = one(db, Traffic, f, SITE + ("new_users",)), "breakdown_sum"
         r["returning_users"] = None
+        if not db.scalar(select(Traffic.id).where(Traffic.date >= f.start, Traffic.date <= f.end).limit(1)):
+            r = {k: None for k in r}  # no source of traffic by device, language or channel in the period: not measured, never zero
     else:
         whole = f.whole_months
         cond = (Totals.grain == "month", Totals.date >= f.start, Totals.date <= f.end)

@@ -21,6 +21,12 @@ KEYS = {
     "meta_token": (True, "Meta system-user token with ads_read"),
     "psi_key": (True, "PageSpeed Insights API key"),
     "cms_url": (False, "WordPress REST address, e.g. https://www.shso.org.cy/wp-json/wp/v2"),
+    "mail_host": (False, "Mail server (SMTP) address"),
+    "mail_port": (False, "Mail server port (587, 465 or 25)"),
+    "mail_security": (False, "Mail encryption: starttls, ssl or none"),
+    "mail_user": (False, "Mail account, if the server asks for sign-in"),
+    "mail_password": (True, "Mail account password"),
+    "mail_from": (False, "Sender address, e.g. epulse@shso.org.cy"),
     "ai_key": (True, "Anthropic API key for the assistant"),
     "ai_model": (False, "Assistant model"),
 }

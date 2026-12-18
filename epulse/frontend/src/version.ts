@@ -1,6 +1,9 @@
 /** The version this front end was built as, and what changed in each release. The server's VERSION must match the
  *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
 export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.4.0", date: "18/12/2026",
+    el: ["Αποστολή αναφοράς με email σε χρήστες του ePulse, με το PDF συνημμένο.", "Ο προσωρινός κωδικός στέλνεται και με email στον χρήστη, όταν έχει ρυθμιστεί η αλληλογραφία.", "Ρυθμίσεις αλληλογραφίας και «Δοκιμή email» στις Πηγές δεδομένων.", "Με φίλτρο γλώσσας, συσκευής ή πηγής, μήνας από αρχείο δείχνει «δεν μετριέται» αντί για μηδέν.", "Αρχεία για εγκατάσταση με Docker."],
+    en: ["Send a report by e-mail to ePulse users, with the PDF attached.", "The temporary password is also e-mailed to the user, once mail is set up.", "Mail settings and “Test e-mail” under Data sources.", "With a language, device or source filter, a month loaded from a file shows “not measured” and not zero.", "Files for installing with Docker."] },
   { v: "1.3.0", date: "18/12/2026",
     el: ["Το ePulse ανοίγει ως εφαρμογή σε iPhone και Android, από εικονίδιο στην αρχική οθόνη.", "Νέα οθόνη «Εκδόσεις» με το ιστορικό αλλαγών.", "Κουμπί «Ανανέωση εφαρμογής», που φορτώνει ξανά την τελευταία έκδοση.", "Ειδοποίηση όταν η συσκευή δείχνει παλιά έκδοση."],
     en: ["ePulse opens as an app on iPhone and Android, from an icon on the home screen.", "New “Versions” screen with the change history.", "“Refresh the app” button, which loads the latest version again.", "A notice when the device shows an old version."] },

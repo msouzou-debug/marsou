@@ -183,3 +183,34 @@ def test_version_log_matches_the_server_version():
     from app import api as _api
     ts = open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "version.ts"), encoding="utf-8").read()
     assert re.search(r'\{ v: "([\d.]+)"', ts).group(1) == _api.VERSION
+
+
+def test_mail_settings_report_by_email_and_password_mail(monkeypatch, login):
+    """E-mail goes out only when set up, only to ePulse users, and a demo report says so in the subject."""
+    from app import mail as _mail
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=0, **kw): self.host = host
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, context=None): sent.append("tls")
+        def login(self, u, p): sent.append(("login", u))
+        def send_message(self, m): sent.append(m)
+    monkeypatch.setattr(_mail.smtplib, "SMTP", FakeSMTP)
+    c = login("admin")
+    assert c.post("/api/sources/mail-test").json()["ok"] is False                      # nothing saved yet
+    assert c.put("/api/sources/settings", json={"mail_security": "magic"}).status_code == 422
+    assert c.put("/api/sources/settings", json={"mail_host": "smtp.test", "mail_from": "epulse@shso.test", "mail_user": "svc", "mail_password": "x"}).status_code == 200
+    assert c.get("/api/meta").json()["mail"] is True
+    uid = c.post("/api/users", json={"username": "mailto", "name": "Παραλήπτης", "email": "p@shso.test", "role": "management"}).json()
+    assert uid["emailed"] is True and uid["temp_password"] in sent[-1].get_content()
+    rid = c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el", "use_ai": False}).json()["id"]
+    assert c.post(f"/api/reports/{rid}/email", json={"user_ids": []}).status_code == 422
+    r = c.post(f"/api/reports/{rid}/email", json={"user_ids": [uid["id"], 99999]})
+    assert r.status_code == 200 and r.json()["sent"] == 1
+    m = sent[-1]
+    assert m["To"] == "p@shso.test" and m["From"] == "epulse@shso.test" and "ePulse" in m["Subject"]
+    assert [p.get_content_type() for p in m.iter_attachments()] == ["application/pdf"]
+    assert login("management").post("/api/sources/mail-test").status_code == 403
+    c.put("/api/sources/settings", json={"mail_host": "", "mail_from": "", "mail_user": "", "mail_password": ""})

@@ -60,6 +60,9 @@ export function Reports() {
   useEffect(() => { load(); }, []);
   useEffect(() => { setRange(kind === "quarterly" ? preset("quarter") : lastWholeMonth()); }, [kind]);
   const create = () => { setBusy(true); setErr(""); api.post("/reports", { kind, start: range[0], end: range[1], lang: rl, use_ai: useAi }).then((r) => { setOpen(r); load(); }).catch((e) => setErr(e.message)).finally(() => setBusy(false)); };
+  const [people, setPeople] = useState<any[] | null>(null); const [pick2, setPick2] = useState<number[]>([]); const [sent, setSent] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { setPeople(null); setPick2([]); setSent(null); }, [open?.id]);
+  const mailIt = () => api.post(`/reports/${open.id}/email`, { user_ids: pick2 }).then((r) => { setSent({ ok: true, text: T(`Στάλθηκε. Παραλήπτες: ${r.sent}.`, `Sent. Recipients: ${r.sent}.`) }); setPeople(null); }).catch((e) => setSent({ ok: false, text: e.message }));
   const kinds: Record<string, [string, string]> = { monthly: ["Μηνιαία", "Monthly"], quarterly: ["Τριμηνιαία", "Quarterly"], insights: ["Άλλη περίοδος", "Other period"] };
   return (<>
     {user.perms.report && (
@@ -78,7 +81,14 @@ export function Reports() {
     )}
     {open && (
       <Panel title={`${T(...kinds[open.kind])} · ${f.date(open.start)} – ${f.date(open.end)}`} sub={open.demo ? T("ΔΟΚΙΜΑΣΤΙΚΑ ΔΕΔΟΜΕΝΑ", "DEMO DATA") : undefined}
-        actions={<div className="row">{user.perms.export && <a className="btn pri" href={`/api/reports/${open.id}/pdf`}>{T("Κατεβάστε το PDF", "Download the PDF")}</a>}<button className="btn" onClick={() => setOpen(null)}>{T("Κλείσιμο", "Close")}</button></div>}>
+        actions={<div className="row">{user.perms.export && <a className="btn pri" href={`/api/reports/${open.id}/pdf`}>{T("Κατεβάστε το PDF", "Download the PDF")}</a>}{user.perms.export && meta.mail && <button className="btn" onClick={() => api.get("/reports-recipients").then(setPeople)}>{T("Αποστολή με email", "Send by e-mail")}</button>}<button className="btn" onClick={() => setOpen(null)}>{T("Κλείσιμο", "Close")}</button></div>}>
+        {sent && <p className={sent.ok ? "ok" : "err"}>{sent.text}</p>}
+        {people && <div className="panel" style={{ marginBottom: 12 }}>
+          <b>{T("Παραλήπτες (χρήστες του ePulse)", "Recipients (ePulse users)")}</b>
+          <div className="row" style={{ margin: "8px 0", gap: "6px 16px" }}>{people.map((u) => <label key={u.id} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={pick2.includes(u.id)} onChange={(e) => setPick2(e.target.checked ? [...pick2, u.id] : pick2.filter((x) => x !== u.id))} />{u.name}</label>)}</div>
+          {open.demo && <p className="note">{T("Η αναφορά έχει δοκιμαστικά δεδομένα. Το email θα το γράφει καθαρά.", "This report holds demo data. The e-mail will say so plainly.")}</p>}
+          <div className="row"><button className="btn pri" disabled={!pick2.length} onClick={mailIt}>{T("Αποστολή", "Send")}</button><button className="btn" onClick={() => setPeople(null)}>{T("Άκυρο", "Cancel")}</button></div>
+        </div>}
         <p style={{ maxWidth: 900 }}>{open.narrative.summary}</p>
         <p className="note">{open.engine === "claude" ? T("Το κείμενο το έγραψε ο ψηφιακός βοηθός. Κάθε αριθμός του ελέγχθηκε με τα στοιχεία της αναφοράς.", "The text was written by the assistant. Every number in it was checked against the report's figures.") : T("Κείμενο του συστήματος, χωρίς ψηφιακό βοηθό.", "System text, without the assistant.")}
           {open.narrative.rejected?.length > 0 && <> {T("Απορρίφθηκαν από τον έλεγχο αριθμών", "Rejected by the number check")}: {open.narrative.rejected.join("; ")}</>}</p>

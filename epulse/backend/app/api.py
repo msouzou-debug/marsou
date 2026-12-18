@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import ai, analytics, audit, demo, insights, reports, sync, vault
+from . import ai, analytics, audit, demo, insights, mail, reports, sync, vault
 from . import catalog as C
 from .auth import can, current_user, hash_password, require, user_out
 from .common import iso, today
@@ -20,7 +20,7 @@ from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target,
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
@@ -65,7 +65,7 @@ def meta(user: User = Depends(require("view")), db: Session = Depends(get_db)):
     return {
         "version": VERSION, "env": settings.env, "site": settings.site_url,
         "bounds": {"from": lo.isoformat() if lo else None, "to": hi.isoformat() if hi else None},
-        "demo": analytics.origins(db, Totals, Traffic), "file_months": [d.isoformat() for d in fm], "ai": ai.available(db),
+        "demo": analytics.origins(db, Totals, Traffic), "file_months": [d.isoformat() for d in fm], "ai": ai.available(db), "mail": mail.configured(db),
         "modules": _opts(MODULES), "roles": _opts(C.ROLES), "target_kpis": TARGET_KPIS,
         "categories": [{"key": k, "el": v[0], "en": v[1], "group": v[2]} for k, v in C.CATEGORIES.items()],
         "hospitals": [{"key": k, "el": v[0], "en": v[1], "district": v[2]} for k, v in C.HOSPITALS.items()],
@@ -162,6 +162,43 @@ def report_pdf(rid: int, user: User = Depends(require("export")), db: Session = 
     body = reports.bi_report_pdf(r.payload["insights"], r.payload["narrative"], r.lang, r.kind, r.created_by)
     audit.log(db, user, "export.pdf", "report", r.id)
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="ePulse_report_{r.start}_{r.end}_{r.lang}.pdf"'})
+
+
+class MailAsk(BaseModel):
+    user_ids: list[int]
+
+
+@router.get("/reports-recipients")
+def report_recipients(user: User = Depends(require("export")), db: Session = Depends(get_db)):
+    return [{"id": u.id, "name": u.name} for u in db.scalars(select(User).where(User.active).order_by(User.name)) if "@" in u.email and not u.email.endswith(".invalid")]
+
+
+@router.post("/reports/{rid}/email")
+def email_report(rid: int, body: MailAsk, user: User = Depends(require("export")), db: Session = Depends(get_db)):
+    """Sends the PDF to ePulse users only: a report never leaves by e-mail to an address the administrator has not entered."""
+    r = db.get(Report, rid)
+    if not r:
+        raise HTTPException(404)
+    to = list(db.scalars(select(User).where(User.id.in_(body.user_ids[:200]), User.active)))
+    if not to:
+        raise HTTPException(422, "Choose at least one recipient")
+    el = r.lang == "el"
+    fd = lambda d: d.strftime("%d/%m/%Y")
+    kind = {"monthly": ("Μηνιαία αναφορά", "Monthly report"), "quarterly": ("Τριμηνιαία αναφορά", "Quarterly report")}.get(r.kind, ("Αναφορά", "Report"))[0 if el else 1]
+    demo = ("ΔΟΚΙΜΑΣΤΙΚΑ ΔΕΔΟΜΕΝΑ · " if el else "DEMO DATA · ") if r.demo else ""
+    subject = f"{demo}ePulse: {kind} {'ιστοσελίδας' if el else 'for the website'} {fd(r.start)} – {fd(r.end)}"
+    text = ((f"Επισυνάπτεται η {kind.lower()} του ePulse για την ιστοσελίδα www.shso.org.cy, περίοδος {fd(r.start)} – {fd(r.end)}.\nΤην έστειλε: {user.name}."
+             + ("\n\nΠΡΟΣΟΧΗ: η αναφορά βασίζεται σε δοκιμαστικά δεδομένα. Δεν είναι μετρήσεις της ιστοσελίδας." if r.demo else ""))
+            if el else
+            (f"Attached is the ePulse {kind.lower()} for the website www.shso.org.cy, period {fd(r.start)} – {fd(r.end)}.\nSent by: {user.name}."
+             + ("\n\nNOTE: this report is based on demo data. These are not measurements of the website." if r.demo else ""))) + mail.FOOT[r.lang]
+    pdf = reports.bi_report_pdf(r.payload["insights"], r.payload["narrative"], r.lang, r.kind, r.created_by)
+    try:
+        n = mail.send(db, [u.email for u in to], subject, text, [(f"ePulse_report_{r.start}_{r.end}_{r.lang}.pdf", pdf, "application/pdf")])
+    except Exception as e:
+        raise HTTPException(502, f"The e-mail was not sent: {type(e).__name__}: {e}"[:300])
+    audit.log(db, user, "report.email", "report", r.id, {"to_user_ids": sorted(u.id for u in to), "sent": n})
+    return {"sent": n}
 
 
 @router.delete("/reports/{rid}")
@@ -287,6 +324,12 @@ def put_settings(body: dict[str, str], user: User = Depends(require("sources")),
                 assert sa["client_email"] and sa["private_key"] and sa["token_uri"].startswith("https://")
             except Exception:
                 raise HTTPException(422, "This is not a service-account key file (JSON with client_email and private_key)")
+        if k == "mail_security" and v and v.lower() not in mail.SECURITY:
+            raise HTTPException(422, "Mail encryption must be starttls, ssl or none")
+        if k == "mail_port" and v and not (v.isdigit() and 0 < int(v) < 65536):
+            raise HTTPException(422, "The mail port must be a number")
+        if k == "mail_from" and v and "@" not in v:
+            raise HTTPException(422, "The sender must be an e-mail address")
         vault.put(db, k, v, user.name)
     audit.log(db, user, "settings.update", "settings", None, {"keys": sorted(body)})  # names only, never values
     return vault.state(db)
@@ -318,6 +361,18 @@ def runs(user: User = Depends(require("view")), db: Session = Depends(get_db)):
 def ai_test(user: User = Depends(require("sources")), db: Session = Depends(get_db)):
     try:
         return {"ok": True, "answer": ai.test(db)}
+    except Exception as e:
+        return {"ok": False, "answer": f"{type(e).__name__}: {e}"[:300]}
+
+
+@router.post("/sources/mail-test")
+def mail_test(user: User = Depends(require("sources")), db: Session = Depends(get_db)):
+    el = user.lang == "el"
+    try:
+        mail.send(db, [user.email], "ePulse: δοκιμή email" if el else "ePulse: e-mail test",
+                  ("Το ePulse μπορεί να στέλνει email." if el else "ePulse can send e-mail.") + mail.FOOT[user.lang if el else "en"])
+        audit.log(db, user, "mail.test", "settings", None)
+        return {"ok": True, "answer": user.email}
     except Exception as e:
         return {"ok": False, "answer": f"{type(e).__name__}: {e}"[:300]}
 
@@ -406,6 +461,23 @@ def list_users(user: User = Depends(require("users")), db: Session = Depends(get
     return [{**user_out(u), "active": u.active, "last_login": iso(u.last_login), "locked": bool(u.locked_until and u.locked_until > sync.now())} for u in db.scalars(select(User).order_by(User.name))]
 
 
+def _mail_password(db, u: User, pw: str) -> bool:
+    """Mails the temporary password to its owner when e-mail is set up. The password must be changed at first sign-in,
+    so the mailed one stops working then. A failure to send never blocks the reset: the administrator still sees it."""
+    if not mail.configured(db):
+        return False
+    el = u.lang != "en"
+    try:
+        mail.send(db, [u.email], "ePulse: προσωρινός κωδικός" if el else "ePulse: temporary password",
+                  ((f"Όνομα χρήστη: {u.username}\nΠροσωρινός κωδικός: {pw}\n\nΣύνδεση: {settings.public_url}\nΣτην πρώτη σύνδεση θα σας ζητηθεί νέος κωδικός. Αν δεν ζητήσατε εσείς αλλαγή, ενημερώστε τον διαχειριστή του ePulse."
+                    if el else
+                    f"User name: {u.username}\nTemporary password: {pw}\n\nSign in: {settings.public_url}\nYou will be asked for a new password at first sign-in. If you did not ask for this, tell the ePulse administrator.")
+                   + mail.FOOT["el" if el else "en"]))
+        return True
+    except Exception:
+        return False
+
+
 @router.post("/users")
 def add_user(body: NewUser, user: User = Depends(require("users")), db: Session = Depends(get_db)):
     name = body.username.strip().lower()
@@ -419,7 +491,7 @@ def add_user(body: NewUser, user: User = Depends(require("users")), db: Session 
     db.add(u)
     db.flush()
     audit.log(db, user, "user.create", "user", u.id, {"username": name, "role": body.role})
-    return {"id": u.id, "temp_password": pw}  # shown once; the person must change it at first sign-in
+    return {"id": u.id, "temp_password": pw, "emailed": _mail_password(db, u, pw)}  # shown once; the person must change it at first sign-in
 
 
 @router.put("/users/{uid}")
@@ -452,7 +524,7 @@ def reset_password(uid: int, user: User = Depends(require("users")), db: Session
     pw = temp_password()
     u.password_hash, u.must_change_password, u.failed_logins, u.locked_until = hash_password(pw), True, 0, None
     audit.log(db, user, "user.reset_password", "user", u.id)
-    return {"temp_password": pw}
+    return {"temp_password": pw, "emailed": _mail_password(db, u, pw)}
 
 
 @router.get("/audit")

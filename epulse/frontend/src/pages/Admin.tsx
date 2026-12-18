@@ -9,7 +9,7 @@ function Users() {
   const [rows, setRows] = useState<any[]>([]); const [n, setN] = useState({ username: "", name: "", email: "", role: "analyst" }); const [msg, setMsg] = useState<any>(null);
   const load = () => api.get("/users").then(setRows);
   useEffect(() => { load(); }, []);
-  const temp = (name: string, pw: string) => setMsg({ ok: true, text: T(`Προσωρινός κωδικός για ${name}: `, `Temporary password for ${name}: `), pw });
+  const temp = (name: string, pw: string, emailed?: boolean) => setMsg({ ok: true, text: (emailed ? T("Στάλθηκε και με email στον χρήστη. ", "Also sent to the user by e-mail. ") : "") + T(`Προσωρινός κωδικός για ${name}: `, `Temporary password for ${name}: `), pw });
   return (
     <Panel title={T("Χρήστες", "Users")} sub={T("Ο προσωρινός κωδικός εμφανίζεται μία φορά. Ο χρήστης τον αλλάζει στην πρώτη είσοδο.", "The temporary password is shown once. The user changes it at first sign-in.")}>
       {msg && <p className={msg.ok ? "ok" : "err"} style={{ marginBottom: 10 }}>{msg.text}{msg.pw && <code style={{ fontSize: 16, userSelect: "all" }}>{msg.pw}</code>}</p>}
@@ -17,7 +17,7 @@ function Users() {
         { k: "roles", label: T("Ρόλος", "Role"), sort: false, fmt: (v, r) => <select className="in" style={{ width: 210 }} value={v[0]} onChange={(e) => api.put(`/users/${r.id}`, { role: e.target.value }).then(load).catch((x) => setMsg({ ok: false, text: x.message }))}>{meta.roles.map((x: any) => <option key={x.key} value={x.key}>{pick(x, lang)}</option>)}</select> },
         { k: "last_login", label: T("Τελευταία είσοδος", "Last sign-in"), fmt: (v) => f.stamp(v) },
         { k: "active", label: T("Κατάσταση", "Status"), fmt: (v, r) => <span className={"state " + (v ? "connected" : "missing")}>{v ? (r.locked ? T("Κλειδωμένος", "Locked") : T("Ενεργός", "Active")) : T("Ανενεργός", "Inactive")}</span> },
-        { k: "id", label: "", sort: false, fmt: (v, r) => <div className="row"><button className="btn" onClick={() => api.post(`/users/${v}/reset`).then((x) => temp(r.name, x.temp_password))}>{T("Νέος προσωρινός κωδικός", "New temporary password")}</button>
+        { k: "id", label: "", sort: false, fmt: (v, r) => <div className="row"><button className="btn" onClick={() => api.post(`/users/${v}/reset`).then((x) => temp(r.name, x.temp_password, x.emailed))}>{T("Νέος προσωρινός κωδικός", "New temporary password")}</button>
           <button className="btn" onClick={() => api.put(`/users/${v}`, { active: !r.active }).then(load).catch((x) => setMsg({ ok: false, text: x.message }))}>{r.active ? T("Απενεργοποίηση", "Deactivate") : T("Ενεργοποίηση", "Activate")}</button></div> }]} />
       <h3 style={{ margin: "18px 0 8px" }}>{T("Νέος χρήστης", "New user")}</h3>
       <div className="row">
@@ -25,7 +25,7 @@ function Users() {
         <input className="in" style={{ width: 220 }} placeholder={T("Ονοματεπώνυμο", "Full name")} value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
         <input className="in" style={{ width: 240 }} placeholder="email" value={n.email} onChange={(e) => setN({ ...n, email: e.target.value })} />
         <select className="in" style={{ width: 210 }} value={n.role} onChange={(e) => setN({ ...n, role: e.target.value })}>{meta.roles.map((x: any) => <option key={x.key} value={x.key}>{pick(x, lang)}</option>)}</select>
-        <button className="btn pri" onClick={() => api.post("/users", n).then((x) => { temp(n.name, x.temp_password); setN({ username: "", name: "", email: "", role: "analyst" }); load(); }).catch((x) => setMsg({ ok: false, text: x.message }))}>{T("Προσθήκη", "Add")}</button>
+        <button className="btn pri" onClick={() => api.post("/users", n).then((x) => { temp(n.name, x.temp_password, x.emailed); setN({ username: "", name: "", email: "", role: "analyst" }); load(); }).catch((x) => setMsg({ ok: false, text: x.message }))}>{T("Προσθήκη", "Add")}</button>
       </div>
     </Panel>
   );

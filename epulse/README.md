@@ -77,10 +77,20 @@ The script prints the remaining steps: edit the settings file, copy the users fr
 ePulse's own service and never reloads nginx by itself, except `publish-http.sh`, which reloads nginx only after
 `nginx -t` passes.
 
+## Docker
+
+A second way to run ePulse, for IT: `Dockerfile`, `docker-compose.yml` and `docs/DOCKER.md`. The server install
+above stays the one in use.
+
+## E-mail
+
+ePulse sends over SMTP (`backend/app/mail.py`) until IT sets up Microsoft Graph: report PDFs to ePulse users and
+temporary passwords to their owner. The mail server, sender and account are typed on the Data sources screen.
+
 ## Manuals and acceptance tests
 
 The Manuals screen in the tool serves three files from `backend/app/static/docs`: the user and administrator guide
-(PDF and Word, Greek then English) and the UAT workbook (80 scenarios, 72 on demo data and 8 for the real
+(PDF and Word, Greek then English) and the UAT workbook (87 scenarios, 76 that can be run now and 11 that need the real
 connections). To rebuild them after a change:
 
 ```bash

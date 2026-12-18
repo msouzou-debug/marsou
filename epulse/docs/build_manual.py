@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app import catalog  # noqa: E402
 
-VERSION, DATE = "1.1", "15/12/2026"
+VERSION, DATE = "1.1", "18/12/2026"
 
 doc = Document()
 apply_brand(doc, base_size=10)
@@ -278,6 +278,9 @@ def greek():
     SHOT("sources.png", "Εικόνα 6. Πηγές δεδομένων")
     T(["Ενέργεια", "Ποιος", "Πώς"], [
         ["Λήψη τώρα", "Μάρκετινγκ, διαχειριστής", "Πατήστε το κουμπί στην πηγή. Η κατάσταση ανανεώνεται μόνη της. Το αποτέλεσμα φαίνεται στο «Ιστορικό λήψεων»."],
+        ["Εκδόσεις", "Όλοι", "Το ιστορικό αλλαγών κάθε έκδοσης, η έκδοση στη συσκευή και στον διακομιστή, και το κουμπί «Ανανέωση εφαρμογής», που φορτώνει ξανά το ePulse από τον διακομιστή χωρίς να σας αποσυνδέσει."],
+        ["Αποστολή αναφοράς με email", "Μάρκετινγκ, διαχειριστής", "Ανοίξτε μια αναφορά και πατήστε «Αποστολή με email». Παραλήπτες μπορούν να είναι μόνο χρήστες του ePulse. Το PDF πηγαίνει συνημμένο. Το κουμπί εμφανίζεται όταν ο διαχειριστής έχει ρυθμίσει την αλληλογραφία στις «Πηγές δεδομένων»."],
+        ["Προσωρινός κωδικός με email", "Διαχειριστής", "Όταν έχει ρυθμιστεί η αλληλογραφία, ο προσωρινός κωδικός στέλνεται και στον ίδιο τον χρήστη. Στην πρώτη σύνδεση του ζητείται νέος κωδικός."],
         ["Μηνιαίο αρχείο του Google Analytics", "Μάρκετινγκ, διαχειριστής", "Μέχρι να συνδεθεί το Google Analytics, κατεβάστε από εκεί την αναφορά «Pages and screens» ως CSV για έναν ολόκληρο ημερολογιακό μήνα και ανεβάστε την από τη «Φόρτωση αρχείου CSV». Δίνει προβολές, χρήστες και χρόνο ανά σελίδα. Επισκέψεις, πηγές, συσκευές και ημερήσια πορεία δεν περιέχονται και εμφανίζονται ως «–». Με το πρώτο πραγματικό αρχείο σβήνονται όλα τα δοκιμαστικά δεδομένα. Διαλέγετε πάντα ολόκληρο τον μήνα στην περίοδο."],
         ["Φόρτωση αρχείου CSV", "Μάρκετινγκ, διαχειριστής", "Για όσα δεν έρχονται αυτόματα: όροι αναζήτησης μέσα στην ιστοσελίδα, διαφήμιση, συμβάντα. Οι στήλες γράφονται στην οθόνη. Η ημερομηνία είναι ΕΕΕΕ-ΜΜ-ΗΗ. Αρχείο με στήλη που μοιάζει προσωπική (όνομα, email, τηλέφωνο, ταυτότητα) απορρίπτεται ολόκληρο."],
         ["Ραντεβού που έκλεισαν", "Μάρκετινγκ, διαχειριστής", "Μέχρι να συνδεθεί το σύστημα ραντεβού, ανεβάστε μηνιαίο σύνολο ως CSV συμβάντων με event = booking_complete."]], [3.6, 3.6, 9.3], size=8)
@@ -340,7 +343,9 @@ def greek():
     H2("Εικονίδιο στην αρχική οθόνη")
     P("Για να ανοίγετε το ePulse χωρίς να γράφετε τη διεύθυνση, προσθέστε το στην αρχική οθόνη του κινητού.")
     BL(["iPhone (Safari): αγγίξτε το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
-        "Android (Chrome): αγγίξτε το μενού με τις τρεις τελείες και μετά «Προσθήκη στην αρχική οθόνη»."])
+        "Android (Chrome): αγγίξτε το μενού με τις τρεις τελείες και μετά «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση εφαρμογής».",
+        "Στο iPhone το εικονίδιο ανοίγει το ePulse σε πλήρη οθόνη. Στο Android ανοίγει μέσα στο Chrome μέχρι να ενεργοποιηθεί το HTTPS.",
+        "Αν μια οθόνη δείχνει παλιά, ανοίξτε το μενού και αγγίξτε «Ανανέωση εφαρμογής». Όταν υπάρχει νέα έκδοση, εμφανίζεται μπλε γραμμή με το ίδιο κουμπί."])
     H2("Τι να έχετε υπόψη")
     BL(["Η «Διαχείριση» και οι «Πηγές δεδομένων» δουλεύουν στο κινητό, αλλά έχουν πολλά πεδία και είναι πιο άνετες στον υπολογιστή.",
         "Στον πίνακα «Πότε έρχονται» της οθόνης «Κοινό» τα χρώματα φαίνονται και στο κινητό. Ο ακριβής αριθμός κάθε ώρας φαίνεται μόνο με ποντίκι.",
@@ -429,6 +434,9 @@ def english():
     SHOT("sources.png", "Figure 6. Data sources")
     T(["Action", "Who", "How"], [
         ["Run now", "Marketing, administrator", "Press the button on the source. The status refreshes by itself. The result shows under “Run history”."],
+        ["Versions", "Everyone", "The change log of every version, the version on the device and on the server, and the “Refresh the app” button, which loads ePulse again from the server without signing you out."],
+        ["Send a report by e-mail", "Marketing, administrator", "Open a report and press “Send by e-mail”. Only ePulse users can be recipients. The PDF goes as an attachment. The button shows once the administrator has set up mail under “Data sources”."],
+        ["Temporary password by e-mail", "Administrator", "Once mail is set up, the temporary password is also sent to the user. At first sign-in they are asked for a new password."],
         ["Monthly Google Analytics file", "Marketing, administrator", "Until Google Analytics is connected, download its Pages and screens report as CSV for one whole calendar month and load it under Upload a CSV file. It gives views, users and time per page. Sessions, sources, devices and the daily trend are not in it and show as a dash. The first real file deletes all demo data. Always pick the whole month as the period."],
         ["Upload a CSV file", "Marketing, administrator", "For what does not arrive automatically: search terms inside the website, advertising, events. The columns are listed on the screen. The date is YYYY-MM-DD. A file with a column that looks personal (name, e-mail, phone, ID) is refused whole."],
         ["Appointments booked", "Marketing, administrator", "Until the booking system is connected, upload a monthly total as an events CSV with event = booking_complete."]], [3.6, 3.6, 9.3], size=8)
@@ -491,7 +499,9 @@ def english():
     H2("Icon on the home screen")
     P("To open ePulse without typing the address, add it to the phone's home screen.")
     BL(["iPhone (Safari): tap the Share button, then “Add to Home Screen”.",
-        "Android (Chrome): tap the three-dot menu, then “Add to Home screen”."])
+        "Android (Chrome): tap the three-dot menu, then “Add to Home screen” or “Install app”.",
+        "On iPhone the icon opens ePulse full screen. On Android it opens inside Chrome until HTTPS is switched on.",
+        "If a screen looks old, open the menu and tap “Refresh the app”. When a new version is available, a blue bar with the same button appears."])
     H2("Worth knowing")
     BL(["“Administration” and “Data sources” work on a phone, but they have many fields and are easier on a computer.",
         "In the “When they come” grid on the “Audience” screen the colours show on a phone too. The exact number for each hour shows only with a mouse.",
