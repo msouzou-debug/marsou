@@ -79,13 +79,15 @@ function Qa() {
   const save = (e: any) => { e.preventDefault(); const body = { topic: edit.topic, question: edit.question, answer: edit.answer };
     (edit.id ? api.put(`/qa/${edit.id}`, body) : api.post("/qa", body)).then(() => { setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); }).catch(err); };
   const del = (x: any) => { if (confirm(L(`Διαγραφή της ερώτησης «${x.question}»;`, `Delete the question “${x.question}”?`))) api.del(`/qa/${x.id}`).then(load).catch(err); };
+  const qaFile = (f: File) => setEdit((x: any) => x ? { ...x, file: f } : { topic: "", question: "", answer: "", file: f });
   const sheet = (t: string) => `${t}\n\n` + d.items.filter((x: any) => x.topic === t).map((x: any) => `Ε: ${x.question}\nΑ: ${x.answer}`).join("\n\n");
-  return <div className="stack">
+  return <div className="stack" {...(d.can_edit ? dropOn(qaFile) : {})}>
     <div className="card stack">
       <p className="muted" style={{ margin: 0 }}>{L("Ανά θέμα, οι ερωτήσεις που κάνουν τα μέσα και η απάντηση που έχει συμφωνηθεί. Πριν από συνέντευξη, ανοίξτε το φύλλο του θέματος. Μην γράφετε στοιχεία ασθενών.", "By subject, the questions the media ask and the agreed answer. Before an interview, open the subject's sheet. Do not write patient details.")}</p>
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, ερώτηση, απάντηση", "Search subject, question, answer")} aria-label={L("Αναζήτηση στις ερωτήσεις", "Search the questions")} />
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ topic: "", question: "", answer: "" })}>+ {L("Νέα ερώτηση", "New question")}</button>}</div>
     </div>
+    {d.can_edit && <MailDrop onFile={qaFile} />}
     {d.items.length === 0 && <div className="card"><Empty>{q ? L("Τίποτα με αυτή την αναζήτηση.", "Nothing matches this search.") : L("Δεν έχουν γραφτεί ακόμη ερωτήσεις και απαντήσεις.", "No questions and answers have been written yet.")}</Empty></div>}
     {topics.map(t => <section key={t} className="card stack">
       <div className="row"><b>{t}</b><span className="sp" />
@@ -97,7 +99,7 @@ function Qa() {
           {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div></div>)}
     </section>)}
     {edit && <Modal wide title={edit.id ? L("Αλλαγή ερώτησης", "Edit question") : L("Νέα ερώτηση", "New question")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
-      <MailTools topic={edit.topic} question={edit.question} onMail={m => setEdit((x: any) => ({ ...x, topic: m.topic, question: (m.ask || m.topic).slice(0, 1000) }))}
+      <MailTools topic={edit.topic} question={edit.question} file={edit.file} onMail={m => setEdit((x: any) => ({ ...x, topic: m.topic, question: (m.ask || m.topic).slice(0, 1000) }))}
         written={!!edit.answer?.trim()}
         onDraft={t => setEdit((x: any) => x && { ...x, answer: t.slice(0, 6000) })} />
       <Field label={L("Θέμα", "Subject")}><input className="w" type="text" list="qa-topics" value={edit.topic} onChange={e => setEdit({ ...edit, topic: e.target.value })} required minLength={2} maxLength={200} />
@@ -111,7 +113,20 @@ function Qa() {
 
 /** Fills the form from a saved Outlook e-mail and asks the assistant for a draft reply. Nothing is sent anywhere by eSocial:
  *  a person checks the draft and answers from Outlook. */
-function MailTools({ topic, question, written, onMail, onDraft }: { topic: string; question: string; written: boolean; onMail: (m: any) => void; onDraft: (text: string) => void }) {
+/** On the tab itself: drag the message straight from the Outlook message list, or choose a saved file. The form opens filled in. */
+function MailDrop({ onFile }: { onFile: (f: File) => void }) {
+  const { L } = useApp();
+  const [over, setOver] = useState(false);
+  return <label className="maildrop" data-over={over || undefined}
+    onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
+    <b>{L("Σύρετε εδώ το email από τα Εισερχόμενα του Outlook, ή αρχείο Word ή PDF", "Drag the e-mail here from your Outlook inbox, or a Word or PDF file")}</b>
+    <span className="small muted">{L("Κρατήστε το μήνυμα από τη λίστα του Outlook και αφήστε το σε αυτό το πλαίσιο. Η φόρμα ανοίγει συμπληρωμένη. Αλλιώς πατήστε εδώ για να επιλέξετε αρχείο .msg, .eml, .docx ή .pdf.", "Pick the message up in the Outlook list and let go over this box. The form opens filled in. Or click here to choose a .msg, .eml, .docx or .pdf file.")}</span>
+    <input type="file" accept=".msg,.eml,.docx,.pdf" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} /></label>;
+}
+/** A file let go anywhere on the tab is taken too, so that the browser does not open it instead. */
+const dropOn = (take: (f: File) => void) => ({ onDragOver: (e: any) => e.preventDefault(), onDrop: (e: any) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) take(f); } });
+
+function MailTools({ topic, question, written, file, onMail, onDraft }: { topic: string; question: string; written: boolean; file?: File | null; onMail: (m: any) => void; onDraft: (text: string) => void }) {
   const { L, err, toast } = useApp();
   const [busy, setBusy] = useState("");
   const [over, setOver] = useState(false);
@@ -124,20 +139,26 @@ function MailTools({ topic, question, written, onMail, onDraft }: { topic: strin
         : r.qa + r.statements === 0 ? L("Δεν βρέθηκε συμφωνημένη απάντηση ή δήλωση για το θέμα. Το πρόχειρο έχει κενά που πρέπει να συμπληρώσετε.", "No agreed answer or statement was found on this subject. The draft has gaps for you to fill in.")
         : L(`Το πρόχειρο στηρίχτηκε σε ${r.qa} συμφωνημένες απαντήσεις και ${r.statements} δηλώσεις.`, `The draft was built on ${r.qa} agreed answers and ${r.statements} statements.`)); }).catch(err).finally(() => setBusy("")); };
   const read = (f?: File | null) => { if (!f) return;
-    if (!/\.(msg|eml)$/i.test(f.name)) { toast(L("Χρειάζεται αρχείο email: .msg από το Outlook ή .eml.", "An e-mail file is needed: .msg from Outlook, or .eml.")); return; }
     const fd = new FormData(); fd.append("file", f); setBusy("mail"); setNote("");
     api.post("/spokes/mail", fd).then((m: any) => { onMail(m); if (m.cut) toast(L("Το email ήταν μακρύ· κρατήθηκαν οι πρώτοι 4.000 χαρακτήρες.", "The e-mail was long; the first 4,000 characters were kept."));
       if (m.topic.trim().length >= 2 && m.question.trim().length >= 3) draft(m.topic, m.question); else setBusy(""); })
-      .catch((e: any) => { setBusy(""); e?.message === "NOT_MAIL" ? toast(L("Το αρχείο δεν διαβάζεται ως email. Στο Outlook: σύρετε το μήνυμα στην επιφάνεια εργασίας ή «Αρχείο > Αποθήκευση ως» και ανεβάστε το .msg.", "The file cannot be read as an e-mail. In Outlook: drag the message to the desktop, or File > Save As, and upload the .msg.")) : err(e); }); };
+      .catch((e: any) => { setBusy(""); const why: Record<string, [string, string]> = {
+        NOT_MAIL: ["Το αρχείο δεν διαβάζεται. Δεκτά: email από το Outlook (.msg, .eml), Word (.docx) και PDF.", "The file cannot be read. Accepted: an Outlook e-mail (.msg, .eml), Word (.docx) and PDF."],
+        NO_TEXT: ["Το αρχείο δεν έχει κείμενο που διαβάζεται. Αν είναι σαρωμένο PDF, πληκτρολογήστε την ερώτηση.", "The file has no readable text. If it is a scanned PDF, type the question in."],
+        OLD_DOC: ["Το παλιό αρχείο Word (.doc) δεν διαβάζεται. Αποθηκεύστε το ως .docx ή PDF και ξαναδοκιμάστε.", "The old Word format (.doc) cannot be read. Save it as .docx or PDF and try again."],
+        LOCKED: ["Το PDF είναι κλειδωμένο με κωδικό.", "The PDF is locked with a password."],
+        NO_PDF_READER: ["Η ανάγνωση PDF δεν έχει εγκατασταθεί στον διακομιστή. Ενημερώστε τον διαχειριστή.", "PDF reading is not installed on the server. Tell the administrator."] };
+        const w = why[e?.message]; w ? toast(L(w[0], w[1])) : err(e); }); };
+  useEffect(() => { if (file) read(file); }, [file]);   // the e-mail was chosen on the tab, before the form opened
   const ready = topic.trim().length >= 2 && question.trim().length >= 3;
   return <div className={"box info stack" + (over ? " over" : "")} style={{ gap: 8, outline: over ? "2px dashed #0A5AA0" : undefined }}
-    onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
+    onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
     <div className="row" style={{ gap: 8 }}>
-      <label className="btn sm" style={{ cursor: "pointer" }}>{busy === "mail" ? "…" : L("Από email του Outlook (.msg, .eml)", "From an Outlook e-mail (.msg, .eml)")}
-        <input type="file" accept=".msg,.eml" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={!!busy} onChange={e => { read(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      <label className="btn sm" style={{ cursor: "pointer" }}>{busy === "mail" ? "…" : L("Επιλογή αρχείου (email, Word, PDF)", "Choose a file (e-mail, Word, PDF)")}
+        <input type="file" accept=".msg,.eml,.docx,.pdf" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={!!busy} onChange={e => { read(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <button type="button" className="btn sm" disabled={!ready || !!busy} onClick={() => draft(topic, question)}>{busy === "draft" ? L("Γράφεται…", "Writing…") : L("Πρόχειρη απάντηση από τον βοηθό", "Draft reply from the assistant")}</button>
     </div>
-    <span className="small muted">{L("Σύρετε εδώ το μήνυμα από το Outlook ή επιλέξτε το αρχείο. Η φόρμα συμπληρώνεται μόνη της και ο βοηθός γράφει πρόχειρη απάντηση από τις συμφωνημένες απαντήσεις και τις δηλώσεις του Οργανισμού. Στον βοηθό πηγαίνουν μόνο το θέμα και το κείμενο της ερώτησης, όχι το όνομα ή η διεύθυνση του αποστολέα. Τα συνημμένα δεν διαβάζονται. Το eSocial δεν στέλνει τίποτα: ελέγχετε το πρόχειρο και απαντάτε από το Outlook.", "Drag the message here from Outlook, or choose the file. The form fills itself in and the assistant writes a draft reply from the Organisation's agreed answers and statements. Only the subject and the text of the question go to the assistant, not the sender's name or address. Attachments are not read. eSocial sends nothing: you check the draft and reply from Outlook.")}</span>
+    <span className="small muted">{L("Σύρετε εδώ το μήνυμα από τα Εισερχόμενα του Outlook, ή αρχείο Word ή PDF με τις ερωτήσεις. Η φόρμα συμπληρώνεται μόνη της και ο βοηθός γράφει πρόχειρη απάντηση από τις συμφωνημένες απαντήσεις και τις δηλώσεις του Οργανισμού. Στον βοηθό πηγαίνουν μόνο το θέμα και το κείμενο της ερώτησης, όχι το όνομα ή η διεύθυνση του αποστολέα. Τα συνημμένα δεν διαβάζονται. Το eSocial δεν στέλνει τίποτα: ελέγχετε το πρόχειρο και απαντάτε από το Outlook.", "Drag the message here from your Outlook inbox, or a Word or PDF file with the questions. The form fills itself in and the assistant writes a draft reply from the Organisation's agreed answers and statements. Only the subject and the text of the question go to the assistant, not the sender's name or address. Attachments are not read. eSocial sends nothing: you check the draft and reply from Outlook.")}</span>
     {note && <span className="small" role="status"><b>{note}</b></span>}
   </div>;
 }
@@ -159,13 +180,15 @@ function Enquiries() {
     (edit.id ? api.put(`/enquiries/${edit.id}`, body) : api.post("/enquiries", body)).then(() => { setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); }).catch(err); };
   const del = (x: any) => { if (confirm(L(`Διαγραφή του ερωτήματος για «${x.topic}»;`, `Delete the enquiry on “${x.topic}”?`))) api.del(`/enquiries/${x.id}`).then(load).catch(err); };
   const open = (x: any) => setEdit({ ...x, deadline: toLocalInput(x.deadline) });
-  return <div className="stack">
+  const enqFile = (f: File) => setEdit((x: any) => x ? { ...x, file: f } : { topic: "", question: "", status: "open", deadline: "", file: f });
+  return <div className="stack" {...dropOn(enqFile)}>
     <div className="card stack">
       <p className="muted" style={{ margin: 0 }}>{L(`Ανοιχτά ${d.open}, εκπρόθεσμα ${d.overdue}, λήγουν μέσα σε 24 ώρες ${d.due_24h}. Τα ανοιχτά μπαίνουν και στην ημερήσια ενημέρωση, χωρίς το όνομα και τα στοιχεία του δημοσιογράφου.`, `Open ${d.open}, overdue ${d.overdue}, due within 24 hours ${d.due_24h}. Open ones also go into the daily brief, without the journalist's name or contact details.`)}</p>
       <div className="row"><div className="seg" role="group" aria-label={L("Κατάσταση", "Status")}>{[["open", L("Ανοιχτά", "Open")], ["answered", L("Απαντημένα", "Answered")], ["declined", L("Χωρίς απάντηση", "Declined")], ["all", L("Όλα", "All")]].map(([k, lab]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{lab}</button>)}</div>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στα ερωτήματα", "Search the enquiries")} />
         <span className="sp" /><button className="btn p" onClick={() => setEdit({ topic: "", question: "", status: "open", deadline: "" })}>+ {L("Νέο ερώτημα", "New enquiry")}</button></div>
     </div>
+    <MailDrop onFile={enqFile} />
     {d.items.length === 0 && <div className="card"><Empty>{L("Κανένα ερώτημα εδώ.", "No enquiries here.")}</Empty></div>}
     {d.items.map((x: any) => <article key={x.id} className="card stack" style={x.overdue ? { borderLeft: "4px solid #B3261E" } : undefined}>
       <div className="row"><b>{x.topic}</b><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span>
@@ -178,7 +201,7 @@ function Enquiries() {
         <button className="btn sm" onClick={() => open(x)}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></div>
     </article>)}
     {edit && <Modal wide title={edit.id ? L("Ερώτημα δημοσιογράφου", "Journalist's enquiry") : L("Νέο ερώτημα δημοσιογράφου", "New journalist's enquiry")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
-      <MailTools topic={edit.topic} question={edit.question} onMail={m => setEdit((x: any) => ({ ...x, journalist: m.journalist, outlet: m.outlet, contact: m.contact, topic: m.topic, question: m.question, received_at: m.received_at }))}
+      <MailTools topic={edit.topic} question={edit.question} file={edit.file} onMail={m => setEdit((x: any) => ({ ...x, journalist: m.journalist, outlet: m.outlet, contact: m.contact, topic: m.topic, question: m.question, received_at: m.received_at }))}
         written={!!edit.draft?.trim()}
         onDraft={t => setEdit((x: any) => x && { ...x, draft: t.slice(0, 8000) })} />
       {!edit.id && edit.received_at && <span className="small muted">{L("Ημερομηνία του email", "Date of the e-mail")}: {fmtDT(edit.received_at)}</span>}

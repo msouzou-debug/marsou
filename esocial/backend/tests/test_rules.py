@@ -11,7 +11,7 @@ def test_matrix_shape():
     # the spokesperson reads what a read-only user reads, works the spokesperson's desk and writes no posts
     sp = {k for k, v in rules.PMAP.items() if v["spokes"]}
     assert sp == {"post.view", "lib.view", "camp.view", "stats.view", "stats.export", "spokes.view", "spokes.edit"}
-    assert rules.PMAP["spokes.edit"]["viewer"] == "" and rules.PMAP["spokes.view"]["viewer"] == "y" and rules.PMAP["spokes.view"]["admin"] == ""
+    assert rules.PMAP["spokes.edit"]["viewer"] == "" and rules.PMAP["spokes.view"]["viewer"] == "y" and rules.PMAP["spokes.edit"]["admin"] == "y"   # the administrator sets the desk up and tests it
 
 
 def test_roles_are_additive():

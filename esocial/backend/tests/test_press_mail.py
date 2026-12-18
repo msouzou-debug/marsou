@@ -71,3 +71,54 @@ def test_enquiry_from_mail_and_draft(login, monkeypatch):
     assert agreed in said and "Never invent" in sent["system"] and "Monotonic" in sent["system"]
     assert "Δοκιμαστή" not in said.replace(got["question"], "") and "efimerida" not in said   # who asked stays in eSocial
     assert sp.delete(f"/api/qa/{qa['id']}").status_code == 204 and sp.delete(f"/api/enquiries/{e['id']}").status_code == 204
+
+
+def _docx(text: str) -> bytes:
+    import io
+    import zipfile
+    b = io.BytesIO()
+    paras = "".join(f'<w:p><w:r><w:t xml:space="preserve">{t}</w:t></w:r></w:p>' for t in text.split("\n"))
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", f'<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{paras}</w:body></w:document>')
+    return b.getvalue()
+
+
+def _pdf(lines: list[str]) -> bytes:
+    import io
+    import os
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+    import app
+    pdfmetrics.registerFont(TTFont("T", os.path.join(os.path.dirname(app.__file__), "fonts", "LiberationSans-Regular.ttf")))
+    b = io.BytesIO()
+    c = canvas.Canvas(b)
+    c.setFont("T", 12)
+    for i, ln in enumerate(lines):
+        c.drawString(60, 780 - 20 * i, ln)
+    c.save()
+    return b.getvalue()
+
+
+def test_questions_from_word_and_pdf(login):
+    sp = login(SPOKES)
+    text = "Ερωτήσεις για το ρεπορτάζ της Κυριακής\nΠόσες κλίνες εντατικής έχει το Γενικό Νοσοκομείο Λεμεσού;\nΠότε ανοίγει η νέα πτέρυγα;"
+    r = sp.post("/api/spokes/mail", files={"file": ("erotiseis.docx", _docx(text), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert got["kind"] == "doc" and got["topic"] == "Ερωτήσεις για το ρεπορτάζ της Κυριακής" and got["journalist"] == "" and got["received_at"] is None
+    assert "νέα πτέρυγα" in got["question"] and got["ask"].startswith("Πόσες κλίνες")
+    r = sp.post("/api/spokes/mail", files={"file": ("Ερωτήσεις_ΤΑΕΠ.pdf", _pdf(["Πόσος είναι ο χρόνος αναμονής στα ΤΑΕΠ;"]), "application/pdf")})
+    assert r.status_code == 200, r.text
+    assert "χρόνος αναμονής" in r.json()["question"] and r.json()["kind"] == "doc"
+    blank = sp.post("/api/spokes/mail", files={"file": ("scan.pdf", _pdf([]), "application/pdf")})
+    assert blank.status_code == 422 and blank.json()["detail"] == "NO_TEXT"
+    old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600 + "WordDocument".encode("utf-16-le")
+    assert sp.post("/api/spokes/mail", files={"file": ("old.doc", old, "application/msword")}).json()["detail"] == "OLD_DOC"
+
+
+def test_administrator_reaches_the_desk(login):
+    from .conftest import ADMIN
+    ad = login(ADMIN)
+    assert ad.get("/api/spokes/summary?days=7").status_code == 200 and ad.get("/api/enquiries").status_code == 200

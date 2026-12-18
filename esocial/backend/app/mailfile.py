@@ -174,16 +174,68 @@ def clean(s: str, limit: int) -> str:
     return re.sub(r"\n{3,}", "\n\n", s).strip()[:limit]
 
 
-def parse(data: bytes) -> dict:
-    """Subject, sender, date and text of a saved e-mail. Raises NotMail for anything else."""
+def _docx(data: bytes) -> str:
+    """The text of a Word document: paragraphs of word/document.xml, nothing else is opened."""
+    import io
+    import zipfile
+    from xml.etree import ElementTree as ET
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        info = z.getinfo("word/document.xml")
+    except (zipfile.BadZipFile, KeyError):
+        raise NotMail("not a Word document")
+    if info.file_size > 30 * 1024 * 1024:   # a small file that unpacks to something huge is not a letter
+        raise NotMail("too large")
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    out = []
+    for para in ET.fromstring(z.read(info)).iter(W + "p"):
+        line = "".join("\t" if n.tag == W + "tab" else "\n" if n.tag in (W + "br", W + "cr") else (n.text or "") for n in para.iter() if n.tag in (W + "t", W + "tab", W + "br", W + "cr"))
+        out.append(line)
+    return "\n".join(out)
+
+
+def _pdf(data: bytes) -> str:
+    """The text layer of a PDF, first 30 pages. A scanned page has no text and gives nothing."""
+    import io
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise NotMail("NO_PDF_READER")
+    r = PdfReader(io.BytesIO(data))
+    if r.is_encrypted:
+        raise NotMail("LOCKED")
+    out = []
+    for i, page in enumerate(r.pages):
+        if i >= 30 or sum(map(len, out)) > 40000:
+            break
+        out.append(page.extract_text() or "")
+    return "\n".join(out)
+
+
+def parse(data: bytes, name: str = "") -> dict:
+    """Subject, sender, date and text of a saved e-mail, or the text of a Word or PDF file. Raises NotMail for anything else."""
     if len(data) > MAX_BYTES:
         raise NotMail("too large")
     try:
-        d = _msg(data) if data[:8] == CFB else _eml(data)
+        if data[:4] == b"PK\x03\x04" or data[:5] == b"%PDF-":
+            text = clean(_docx(data) if data[:2] == b"PK" else _pdf(data), 20000)
+            if not text:
+                raise NotMail("NO_TEXT")
+            first = next((ln.strip() for ln in text.splitlines() if len(ln.strip()) >= 4), "")
+            stem = name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].rsplit(".", 1)[0].replace("_", " ").strip()
+            d = {"subject": first if 4 <= len(first) <= 120 else stem or first[:120], "from_name": "", "from_email": "", "date": None, "body": text, "kind": "doc"}
+        elif data[:8] == CFB:
+            try:
+                d = _msg(data)
+            except NotMail:
+                raise NotMail("OLD_DOC" if b"W\x00o\x00r\x00d\x00D\x00o\x00c\x00u\x00m\x00e\x00n\x00t" in data else "not an Outlook message")
+        else:
+            d = _eml(data)
     except NotMail:
         raise
     except Exception as e:   # a damaged file must never take the request down
         raise NotMail(str(e)[:100])
+    d.setdefault("kind", "mail")
     if d["date"] is not None and d["date"].tzinfo is None:
         d["date"] = d["date"].replace(tzinfo=timezone.utc)
     d["subject"], d["body"] = clean(d["subject"], 300).replace("\n", " "), clean(d["body"], 20000)

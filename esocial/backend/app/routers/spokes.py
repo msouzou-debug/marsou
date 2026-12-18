@@ -221,22 +221,22 @@ def _ask(body: str) -> str:
 
 @router.post("/spokes/mail")
 async def from_mail(file: UploadFile = File(...), user: User = Depends(edit), db: Session = Depends(get_db)):
-    """Reads a saved e-mail (.msg from classic Outlook, or .eml) and returns the fields for a new enquiry or question.
+    """Reads a saved e-mail (.msg from classic Outlook, or .eml), a Word document (.docx) or a PDF with a text layer, and returns the fields for a new enquiry or question.
     Nothing is stored: the person checks the form and saves. Attachments are not read."""
     data = await file.read(MAX_MAIL + 1)
     if len(data) > MAX_MAIL:
         raise HTTPException(413, "The e-mail is larger than 25 MB")
     try:
-        m = mailfile.parse(data)
-    except mailfile.NotMail:
-        raise HTTPException(422, "NOT_MAIL")
-    body = _newest(m["body"])
+        m = mailfile.parse(data, file.filename or "")
+    except mailfile.NotMail as e:
+        raise HTTPException(422, str(e) if str(e) in ("NO_TEXT", "OLD_DOC", "LOCKED", "NO_PDF_READER") else "NOT_MAIL")
+    body = _newest(m["body"]) if m["kind"] == "mail" else m["body"]
     addr = m["from_email"]
     domain = addr.split("@", 1)[1].lower() if "@" in addr else ""
     audit.log(db, user, "spokes.mail", "spokes", None, None, {"bytes": len(data), "chars": len(body)})   # no names, no text
     return {"journalist": m["from_name"][:200], "contact": addr[:200], "outlet": "" if not domain or domain.startswith(FREE_MAIL) else domain[:200],
             "topic": (_subject(m["subject"]) or m["subject"])[:200], "question": body[:4000], "cut": len(body) > 4000, "ask": _ask(body),
-            "received_at": iso(m["date"]) if m["date"] else None}
+            "received_at": iso(m["date"]) if m["date"] else None, "kind": m["kind"]}
 
 
 def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:

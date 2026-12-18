@@ -207,7 +207,10 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   machine-sounding phrasing), grounded on matching `qa_items`, recent `statements` and the brand rules. Gaps are
   written as `[να συμπληρωθεί: …]`. The journalist's name and address are not sent. `enquiries.draft` holds the draft
   (migration 0017). eSocial sends no reply. Checked on six real Outlook files; `.msg` has no committed test because
-  real mail may not be committed.
+  real mail may not be committed. The same route takes `.docx` (read with `zipfile`) and PDF (`pypdf`, added to
+  `requirements.txt`, imported only when a PDF arrives; a scanned PDF has no text and is refused). The drop zone is on
+  the tab itself; dragging from classic Outlook needs Edge or Chrome and was not tested from a real Outlook.
+  The administrator was given `spokes.view` and `spokes.edit` on 18/12/2026 (the owner could not see the screen).
 - **Unit `shso`** "ΟΚΥπΥ (γενικά)": added by the reference seed, listed first, shared with every hospital like
   `central` (`rules.SHARED_UNITS`).
 - **Briefing**: `GET /api/spokes/summary` also returns `items` (up to 300), so a click on a tone box lists them.
@@ -330,7 +333,7 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 | File | What it is | Rebuild |
 |---|---|---|
 | `backend/app/static/docs/eSocial_Manual_v1.15.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.15.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.15.xlsx` | 147 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.15.xlsx` |
+| `backend/app/static/docs/eSocial_UAT_v1.15.xlsx` | 149 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.15.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

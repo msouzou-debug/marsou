@@ -203,7 +203,7 @@ def greek():
         ["Συντάκτης", "Γράφει αναρτήσεις, ανεβάζει αρχεία, οργανώνει εκστρατείες, εισάγει στατιστικά και κατεβάζει αναφορές."],
         ["Υπεύθυνος έγκρισης", "Ό,τι ο συντάκτης. Εγκρίνει, απορρίπτει ή ζητά αλλαγές, ποτέ όμως σε δική του ανάρτηση. Διαγράφει αρχεία από τη βιβλιοθήκη."],
         ["Συνεργάτης νοσοκομείου", "Ανεβάζει υλικό για το δικό του νοσοκομείο. Αναρτήσεις γράφει μόνο για λογαριασμούς του νοσοκομείου του, και σήμερα δεν υπάρχουν τέτοιοι λογαριασμοί. Ο ρόλος δεν χρησιμοποιείται προς το παρόν."],
-        ["Διαχειριστής", "Ορίζει χρήστες, λογαριασμούς δικτύων, πρότυπα αναρτήσεων και ημέρες υγείας. Βλέπει το ημερολόγιο ελέγχου. Δεν εγκρίνει αναρτήσεις, εκτός αν είναι και υπεύθυνος έγκρισης."],
+        ["Διαχειριστής", "Ορίζει χρήστες, λογαριασμούς δικτύων, πρότυπα αναρτήσεων και ημέρες υγείας. Βλέπει το ημερολόγιο ελέγχου και την οθόνη του Εκπροσώπου Τύπου. Δεν εγκρίνει αναρτήσεις, εκτός αν είναι και υπεύθυνος έγκρισης."],
         ["Χειριστής εισερχομένων", "Χειρίζεται τα δημόσια σχόλια και τις αναφορές: αναθέτει, βάζει κατηγορία, παραπέμπει στο Γραφείο Δικαιωμάτων Ασθενών και σημειώνει τι απαντήθηκε. Βλέπει επίσης ημερολόγιο, εκστρατείες και στατιστικά."],
         ["Μόνο ανάγνωση", "Βλέπει ημερολόγιο, εκστρατείες και αναφορές, χωρίς να αλλάζει τίποτα."],
         ["Εκπρόσωπος Τύπου", "Βλέπει ό,τι και ο χρήστης μόνο για ανάγνωση και έχει δική του οθόνη: ενημέρωση για το τι γράφεται, δηλώσεις, ερωτήσεις και απαντήσεις ανά θέμα και ερωτήματα δημοσιογράφων. Δεν γράφει ούτε εγκρίνει αναρτήσεις."]], [4.0, 12.5])
@@ -393,9 +393,12 @@ def greek():
     H2("Ερωτήματα δημοσιογράφων")
     P("Κάθε ερώτημα καταγράφεται με θέμα, μέσο, δημοσιογράφο, τι ρωτά και προθεσμία απάντησης. Τα ανοιχτά ταξινομούνται με την προθεσμία, και όσα την έχουν περάσει σημειώνονται «Εκπρόθεσμο». Όταν απαντηθεί, πατήστε «Απαντήθηκε» και γράψτε τι απαντήθηκε. Όσα δεν θα απαντηθούν κλείνουν ως «Χωρίς απάντηση». Την καρτέλα τη βλέπουν μόνο όσοι μπορούν να γράψουν σε αυτήν, όχι οι χρήστες μόνο για ανάγνωση.")
     H2("Από email του Outlook και πρόχειρη απάντηση")
-    P("Όταν το ερώτημα έρχεται με email, δεν χρειάζεται να το πληκτρολογήσετε. Πατήστε «Νέο ερώτημα» και σύρετε το μήνυμα από το Outlook στο γαλάζιο πλαίσιο της φόρμας, ή πατήστε «Από email του Outlook (.msg, .eml)» και επιλέξτε το αρχείο. Αν το Outlook δεν αφήνει το μήνυμα να συρθεί απευθείας στον browser, σύρετέ το πρώτα στην επιφάνεια εργασίας ή αποθηκεύστε το με «Αρχείο > Αποθήκευση ως». Η φόρμα συμπληρώνεται μόνη της: δημοσιογράφος, μέσο, διεύθυνση, θέμα, τι ρωτά και η ημερομηνία του email. Από αλυσίδα απαντήσεων κρατιέται μόνο το τελευταίο μήνυμα. Τα συνημμένα δεν διαβάζονται. Ελέγξτε τα πεδία και βάλτε προθεσμία πριν αποθηκεύσετε.")
+    P("Όταν το ερώτημα έρχεται με email, δεν χρειάζεται να το πληκτρολογήσετε. Στην καρτέλα «Ερωτήματα δημοσιογράφων» υπάρχει γαλάζιο πλαίσιο με διακεκομμένο περίγραμμα. Ανοίξτε το Outlook δίπλα στο eSocial, κρατήστε το μήνυμα από τη λίστα των Εισερχομένων και αφήστε το πάνω στο πλαίσιο. Η φόρμα ανοίγει συμπληρωμένη: δημοσιογράφος, μέσο, διεύθυνση, θέμα, τι ρωτά και η ημερομηνία του email. Από αλυσίδα απαντήσεων κρατιέται μόνο το τελευταίο μήνυμα. Τα συνημμένα του email δεν διαβάζονται. Ελέγξτε τα πεδία και βάλτε προθεσμία πριν αποθηκεύσετε.")
+    P("Το ίδιο πλαίσιο δέχεται αρχείο Word (.docx) ή PDF με τις ερωτήσεις του δημοσιογράφου, καθώς και αποθηκευμένο email (.msg, .eml). Σύρετε το αρχείο ή πατήστε πάνω στο πλαίσιο για να το επιλέξετε. Από Word και PDF συμπληρώνονται το θέμα και το «Τι ρωτά»· τα στοιχεία του δημοσιογράφου τα γράφετε εσείς. Σαρωμένο PDF χωρίς κείμενο και παλιό αρχείο .doc δεν διαβάζονται.")
+    SHOT("enquiry_el.png", "Εικόνα 16. Ερωτήματα δημοσιογράφων, με το πλαίσιο για email του Outlook, Word και PDF")
+    NOTE("Το σύρσιμο από το κλασικό Outlook λειτουργεί στον Microsoft Edge και στο Google Chrome. Αν το μήνυμα δεν «πιάνει» στο πλαίσιο, σύρετέ το πρώτα στην επιφάνεια εργασίας και από εκεί στο eSocial.")
     P("Μετά ο βοηθός γράφει «Πρόχειρη απάντηση». Χρησιμοποιεί μόνο ό,τι υπάρχει στις «Ερωτήσεις και απαντήσεις» και στις «Δηλώσεις» για το θέμα, και τους κανόνες του Οδηγού ταυτότητας. Όπου δεν βρίσκει στοιχείο, αφήνει σημείωση μέσα σε αγκύλες, π.χ. [να συμπληρωθεί: αριθμός κλινών], και στο τέλος γράφει τι πρέπει να ελεγχθεί. Το κουμπί «Πρόχειρη απάντηση από τον βοηθό» γράφει νέο πρόχειρο όποτε το ζητήσετε, και για ερώτημα που πληκτρολογήσατε. Στον βοηθό πηγαίνουν το θέμα και το κείμενο της ερώτησης, όχι το όνομα ή η διεύθυνση του αποστολέα.")
-    P("Το eSocial δεν στέλνει την απάντηση. Διορθώστε το πρόχειρο, πατήστε «Αντιγραφή πρόχειρου» και επικολλήστε το στην απάντησή σας στο Outlook. Όταν φύγει, το «Στάλθηκε έτσι: καταχώριση ως απάντηση» το περνά στο «Τι απαντήθηκε» και κλείνει το ερώτημα. Το ίδιο πλαίσιο υπάρχει και στη «Νέα ερώτηση» των ερωτήσεων και απαντήσεων: από το email συμπληρώνονται το θέμα και η ερώτηση, και το πρόχειρο μπαίνει στην απάντηση για να το ελέγξετε πριν αποθηκευτεί ως συμφωνημένη θέση.")
+    P("Το eSocial δεν στέλνει την απάντηση. Διορθώστε το πρόχειρο, πατήστε «Αντιγραφή πρόχειρου» και επικολλήστε το στην απάντησή σας στο Outlook. Όταν φύγει, το «Στάλθηκε έτσι: καταχώριση ως απάντηση» το περνά στο «Τι απαντήθηκε» και κλείνει το ερώτημα. Το ίδιο πλαίσιο υπάρχει και στην καρτέλα «Ερωτήσεις και απαντήσεις»: από το email ή το αρχείο συμπληρώνονται το θέμα και η ερώτηση, και το πρόχειρο μπαίνει στην απάντηση για να το ελέγξετε πριν αποθηκευτεί ως συμφωνημένη θέση.")
     NOTE("Το πρόχειρο είναι βοήθημα. Ο βοηθός δεν γνωρίζει στοιχεία που δεν έχουν γραφτεί στο eSocial και μπορεί να κάνει λάθη· κάθε απάντηση τη διαβάζει και την εγκρίνει άνθρωπος πριν σταλεί. Αν το email αναφέρει ασθενή με το όνομά του, σβήστε το από το «Τι ρωτά» πριν ζητήσετε πρόχειρο.")
     NOTE("Η ειδοποίηση για αρνητικές αναφορές και ο τόνος στηρίζονται στην εκτίμηση του βοηθού, που κάνει και λάθη. Μην γράφετε στοιχεία ασθενών σε δηλώσεις, απαντήσεις ή ερωτήματα. Το όνομα και τα στοιχεία επικοινωνίας του δημοσιογράφου σβήνονται μόνα τους όταν περάσουν οι μήνες διατήρησης από το κλείσιμο του ερωτήματος· το ερώτημα και η απάντηση μένουν.")
 
@@ -414,8 +417,8 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 16. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 17. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 17. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 18. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
     H1("15. Τι δεν έχει κατασκευαστεί ακόμη")
@@ -460,7 +463,7 @@ def english():
         ["Editor", "Writes posts, uploads files, runs campaigns, loads statistics and downloads reports."],
         ["Approver", "Everything an editor does. Approves, rejects or asks for changes, but never on their own post. Deletes files from the library."],
         ["Hospital contributor", "Uploads material for their own hospital. Writes posts only for that hospital's accounts, and there are none today. The role is not in use for now."],
-        ["Administrator", "Sets up users, network accounts, post templates and health days. Sees the audit log. Does not approve posts unless also an approver."],
+        ["Administrator", "Sets up users, network accounts, post templates and health days. Sees the audit log and the spokesperson screen. Does not approve posts unless also an approver."],
         ["Inbox agent", "Handles public comments and mentions: assigns, sets the category, refers to the Patient Rights Office and marks what was answered. Also sees the calendar, campaigns and statistics."],
         ["Read-only", "Sees the calendar, campaigns and reports and changes nothing."],
         ["Spokesperson", "Sees what a read-only user sees and has a screen of their own: a briefing on what is being said, statements, questions and answers by subject, and journalists' enquiries. Does not write or approve posts."]], [4.0, 12.5])
@@ -650,9 +653,12 @@ def english():
     H2("Journalists' enquiries")
     P("Each enquiry is logged with subject, outlet, journalist, what they ask and the deadline for the answer. Open ones are sorted by deadline and those past it are marked “Overdue”. When it has been answered, click “Answered” and write what was said. Those that will not be answered are closed as “Declined”. Only people who can write to the tab see it; read-only users do not.")
     H2("From an Outlook e-mail, and the draft reply")
-    P("When the enquiry arrives by e-mail there is no need to type it in. Click “New enquiry” and drag the message from Outlook onto the light-blue box in the form, or click “From an Outlook e-mail (.msg, .eml)” and choose the file. If Outlook will not let you drag the message straight into the browser, drag it to the desktop first or save it with File > Save As. The form fills itself in: journalist, outlet, address, subject, what is asked and the date of the e-mail. From a chain of replies only the latest message is kept. Attachments are not read. Check the fields and set a deadline before saving.")
+    P("When the enquiry arrives by e-mail there is no need to type it in. The “Journalists' enquiries” tab has a light-blue box with a dashed border. Open Outlook next to eSocial, pick the message up in the inbox list and let go over the box. The form opens filled in: journalist, outlet, address, subject, what is asked and the date of the e-mail. From a chain of replies only the latest message is kept. The e-mail's attachments are not read. Check the fields and set a deadline before saving.")
+    P("The same box takes a Word (.docx) or PDF file with the journalist's questions, and a saved e-mail (.msg, .eml). Drag the file, or click the box to choose it. From Word and PDF the subject and “What is asked” are filled in; you type the journalist's details. A scanned PDF with no text and the old .doc format cannot be read.")
+    SHOT("enquiry_en.png", "Figure 16. Journalists' enquiries, with the box for an Outlook e-mail, Word and PDF")
+    NOTE("Dragging from classic Outlook works in Microsoft Edge and Google Chrome. If the message does not catch on the box, drag it to the desktop first and from there into eSocial.")
     P("The assistant then writes a “Draft reply”. It uses only what is in “Questions and answers” and “Statements” on the subject, and the rules of the brand guidelines. Where it finds no fact it leaves a note in square brackets, for example [να συμπληρωθεί: αριθμός κλινών], and at the end it lists what needs checking. The “Draft reply from the assistant” button writes a new draft whenever you ask, also for an enquiry you typed in. The subject and the text of the question go to the assistant, not the sender's name or address.")
-    P("eSocial does not send the reply. Correct the draft, click “Copy the draft” and paste it into your reply in Outlook. Once it has gone, “Sent as is: record as the answer” moves it to “What was answered” and closes the enquiry. The same box is in “New question” on the questions and answers sheet: the e-mail fills in the subject and the question, and the draft goes into the answer for you to check before it is saved as an agreed position.")
+    P("eSocial does not send the reply. Correct the draft, click “Copy the draft” and paste it into your reply in Outlook. Once it has gone, “Sent as is: record as the answer” moves it to “What was answered” and closes the enquiry. The same box is on the “Questions and answers” tab: the e-mail or file fills in the subject and the question, and the draft goes into the answer for you to check before it is saved as an agreed position.")
     NOTE("The draft is an aid. The assistant does not know facts that have not been written in eSocial and it can be wrong; a person reads and approves every reply before it is sent. If the e-mail names a patient, delete the name from “What is asked” before asking for a draft.")
     NOTE("The alert on negative mentions and the tone rest on the assistant's estimate, which is sometimes wrong. Do not write patient details in statements, answers or enquiries. The journalist's name and contact details are erased by themselves once the retention months have passed since the enquiry was closed; the question and the answer stay.")
 
@@ -671,8 +677,8 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 16. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 17. Post templates")
+    SHOT("users_en.png", "Figure 17. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 18. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
     H1("15. What has not been built yet")
