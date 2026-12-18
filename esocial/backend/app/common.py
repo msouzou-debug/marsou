@@ -20,7 +20,7 @@ def iso(dt) -> str | None:
     return dt.isoformat().replace("+00:00", "Z") if dt else None
 
 
-SHELVES = ("photo", "video", "doc", "card", "logo", "guide")
+SHELVES = ("photo", "video", "doc", "card", "design", "logo", "guide")
 
 
 def shelf(a: Asset) -> str:
@@ -29,6 +29,8 @@ def shelf(a: Asset) -> str:
         return "guide"
     if a.brand:
         return "logo"
+    if a.design:
+        return "design"
     if a.source == "card":
         return "card"
     return {"image": "photo", "video": "video"}.get(a.kind, "doc")
@@ -41,7 +43,7 @@ def asset_out(a: Asset) -> dict:
         "kind": a.kind, "shelf": shelf(a), "size": a.size, "source": a.source, "tags": a.tags or [], "unit": a.unit_key,
         "alt_el": a.alt_el, "alt_en": a.alt_en, "has_people": a.has_people, "captions": a.captions,
         "uploaded_by": a.uploaded_by, "created_at": iso(a.created_at), "has_thumb": bool(a.thumb_key),
-        "brand": a.brand, "guide": a.guide, "convert_status": a.convert_status, "has_rendition": bool(a.rendition_key),
+        "brand": a.brand, "design": a.design, "guide": a.guide, "convert_status": a.convert_status, "has_rendition": bool(a.rendition_key),
         "consent": None if not c else {"valid_from": c.valid_from.isoformat() if c.valid_from else None,
                                        "valid_to": c.valid_to.isoformat(), "scope": c.scope,
                                        "person_ref": c.person_ref, "form_filename": c.form_filename},

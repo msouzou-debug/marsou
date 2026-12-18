@@ -82,8 +82,8 @@ export function UploadForm({ onDone, onCancel, initial, shelf }: { onDone: (list
     const tagsFor = (p: Picked) => [baseTags, p.tag].map(t => t.trim()).filter(Boolean).join(", ");
     if ((fd.get("captions_file") as File)?.size === 0) fd.delete("captions_file");
     fd.set("captions", String(fd.get("captions") === "on"));
-    fd.set("brand", String(fd.get("brand") === "on"));
-    fd.set("guide", String(fd.get("guide") === "on"));
+    const into = String(fd.get("into") || ""); fd.delete("into");
+    fd.set("brand", String(into === "logo")); fd.set("design", String(into === "design")); fd.set("guide", String(into === "guide"));
     setBusy(true);
     // Several files: one upload each, in the order chosen, with the same details and a numbered title.
     const many = from === "device" && files.length > 1, name = String(fd.get("name_el") || ""), done: any[] = [];
@@ -139,8 +139,7 @@ export function UploadForm({ onDone, onCancel, initial, shelf }: { onDone: (list
       <Field label={L("Ετικέτες", "Tags")} opt={L("με κόμμα", "comma separated")}><input type="text" name="tags" /></Field>
     </div>
     <p id="unit-help" className="small muted" style={{ margin: "0 0 6px" }}>{L("«ΟΚΥπΥ (γενικά)» για ό,τι αφορά όλο τον Οργανισμό και όχι ένα νοσοκομείο.", "“SHSO (general)” for anything about the whole organisation and not one hospital.")}</p>
-    <label className="check"><input type="checkbox" name="brand" defaultChecked={shelf === "logo"} /><span>{L("Να μπει στον φάκελο «Λογότυπα και γραφιστικά»: εγκεκριμένο λογότυπο, πλαίσιο ή πρότυπο του ΟΚΥπΥ ή συνεργάτη", "Put it in the “Logos and graphics” folder: an approved logo, frame or template of SHSO or a partner")}</span></label>
-    <label className="check"><input type="checkbox" name="guide" defaultChecked={shelf === "guide"} /><span>{L("Να μπει στον φάκελο «Οδηγός ταυτότητας ΟΚΥπΥ»: έγγραφο με τους κανόνες της ταυτότητας (brand guidelines)", "Put it in the “SHSO brand guidelines” folder: a document with the brand rules")}</span></label>
+    <Field label={L("Φάκελος", "Folder")}><select name="into" defaultValue={["logo", "design", "guide"].includes(shelf || "") ? shelf : ""}>{INTO.map(([k, el, en]) => <option key={k} value={k}>{L(el, en)}</option>)}</select></Field>
     <label className="check"><input type="checkbox" checked={people} onChange={e => setPeople(e.target.checked)} />
       <span>{L("Εικονίζονται πρόσωπα που αναγνωρίζονται (ασθενείς, προσωπικό, επισκέπτες)", "Identifiable people appear (patients, staff, visitors)")}</span></label>
     {people && <label className="check" style={{ marginLeft: 26 }}><input type="checkbox" checked={staff} onChange={e => setStaff(e.target.checked)} />
@@ -167,7 +166,7 @@ export function UploadForm({ onDone, onCancel, initial, shelf }: { onDone: (list
 
 function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCancel: () => void }) {
   const { L, err } = useApp();
-  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, guide: !!a.guide, consent_valid_to: a.consent?.valid_to || "", staff: !!a.staff });
+  const [f, setF] = useState({ name_el: a.name_el, name_en: a.name_en, alt_el: a.alt_el, alt_en: a.alt_en, tags: a.tags.join(", "), captions: a.captions, brand: a.brand, design: !!a.design, guide: !!a.guide, consent_valid_to: a.consent?.valid_to || "", staff: !!a.staff });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -179,8 +178,7 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
     <Field label={L("Περιγραφή (ελληνικά)", "Description (Greek)")}><textarea value={f.alt_el} onChange={set("alt_el")} required style={{ minHeight: 70 }} /></Field>
     <Field label={L("Περιγραφή (αγγλικά)", "Description (English)")} opt={L("προαιρετικό", "optional")}><input className="w" type="text" value={f.alt_en} onChange={set("alt_en")} /></Field>
     <Field label={L("Ετικέτες", "Tags")}><input className="w" type="text" value={f.tags} onChange={set("tags")} /></Field>
-    <label className="check"><input type="checkbox" checked={f.brand} onChange={set("brand")} /><span>{L("Στον φάκελο «Λογότυπα και γραφιστικά»", "In the “Logos and graphics” folder")}</span></label>
-    <label className="check"><input type="checkbox" checked={f.guide} onChange={set("guide")} /><span>{L("Στον φάκελο «Οδηγός ταυτότητας ΟΚΥπΥ»", "In the “SHSO brand guidelines” folder")}</span></label>
+    <Field label={L("Φάκελος", "Folder")}><select value={f.guide ? "guide" : f.brand ? "logo" : f.design ? "design" : ""} onChange={e => setF({ ...f, brand: e.target.value === "logo", design: e.target.value === "design", guide: e.target.value === "guide" })}>{INTO.map(([k, el, en]) => <option key={k} value={k}>{L(el, en)}</option>)}</select></Field>
     {a.kind === "video" && <label className="check"><input type="checkbox" checked={f.captions} onChange={set("captions")} /><span>{L("Το βίντεο έχει υπότιτλους", "The video has captions")}</span></label>}
     {["image", "video"].includes(a.kind) && <label className="check"><input type="checkbox" checked={f.staff} onChange={set("staff")} disabled={!!a.staff && !a.consent} />
       <span>{L("Εικονίζεται προσωπικό του ΟΚΥπΥ. Η συγκατάθεση τηρείται στο Μάρκετινγκ, χωρίς έντυπο εδώ.", "SHSO staff appear. Consent is held by Marketing, with no form here.")}{a.staff && a.staff_by && <span className="muted"> ({a.staff_by})</span>}
@@ -191,6 +189,10 @@ function EditForm({ a, onDone, onCancel }: { a: any; onDone: () => void; onCance
   </form>;
 }
 
+/** Where a file goes when it is not filed by its type. */
+const INTO: [string, string, string][] = [["", "Κατά είδος αρχείου (Φωτογραφίες, Βίντεο, Έγγραφα)", "By file type (Photos, Videos, Documents)"], ["design", "Υλικό γραφίστα: έτοιμες εικόνες και γραφιστικά από τον γραφίστα", "Graphic designer content: finished images and artwork from the designer"],
+  ["logo", "Λογότυπα: εγκεκριμένο λογότυπο του ΟΚΥπΥ ή συνεργάτη", "Logos: an approved logo of SHSO or a partner"], ["guide", "Οδηγός ταυτότητας ΟΚΥπΥ: έγγραφο με τους κανόνες της ταυτότητας", "SHSO brand guidelines: a document with the brand rules"]];
+
 /** The shared folders everyone sees. A file sits in one of them: by what it is for (logos, guidelines, cards), else by its type. */
 const SHELF: [string, string, string, string?, string?][] = [
   ["", "Όλα", "All"],
@@ -198,7 +200,8 @@ const SHELF: [string, string, string, string?, string?][] = [
   ["video", "Βίντεο", "Videos"],
   ["doc", "Έγγραφα", "Documents"],
   ["card", "Κάρτες", "Cards", "Οι κάρτες που φτιάχτηκαν με τη «Δημιουργία κάρτας».", "The cards made with “Make a card”."],
-  ["logo", "Λογότυπα και γραφιστικά", "Logos and graphics", "Εγκεκριμένα λογότυπα, πλαίσια και πρότυπα του ΟΚΥπΥ και των συνεργατών. Από εδώ παίρνει λογότυπα η «Δημιουργία κάρτας». Ό,τι ανεβάσετε τώρα μπαίνει σε αυτόν τον φάκελο.", "Approved logos, frames and templates of SHSO and its partners. “Make a card” takes its logos from here. Whatever you upload now goes into this folder."],
+  ["design", "Υλικό γραφίστα", "Graphic designer content", "Έτοιμες εικόνες και γραφιστικά που έφτιαξε ο γραφίστας. Ό,τι ανεβάσετε με ανοιχτό αυτόν τον φάκελο μπαίνει εδώ.", "Finished images and artwork made by the graphic designer. Anything you upload while this folder is open goes here."],
+  ["logo", "Λογότυπα", "Logos", "Εγκεκριμένα λογότυπα του ΟΚΥπΥ και των συνεργατών. Από εδώ παίρνει λογότυπα η «Δημιουργία κάρτας». Ό,τι ανεβάσετε με ανοιχτό αυτόν τον φάκελο μπαίνει εδώ.", "Approved logos of SHSO and its partners. “Make a card” takes its logos from here. Anything you upload while this folder is open goes here."],
   ["guide", "Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines", "Τα έγγραφα του οδηγού ταυτότητας (brand guidelines). Οι κανόνες που ακολουθεί ο βοηθός γράφονται στο κουμπί «Κανόνες για τον βοηθό». Ό,τι ανεβάσετε τώρα μπαίνει σε αυτόν τον φάκελο.", "The brand guideline documents. The rules the assistant follows are typed under “Rules for the assistant”. Whatever you upload now goes into this folder."],
 ];
 
@@ -244,7 +247,8 @@ export function Library() {
         <b>{B(a)}</b>
         <span className="small muted">{L(...KIND[a.kind])}, {fsz(a.size)}, {B(meta.units.find((u: any) => u.key === a.unit))}</span>
         {a.source === "card" && <span className="pill draft" style={{ alignSelf: "flex-start" }}>{L("Κάρτα του eSocial", "eSocial card")}</span>}
-        {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Λογότυπα και γραφιστικά", "Logos and graphics")}</span>}
+        {a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Λογότυπα", "Logos")}</span>}
+        {a.design && !a.brand && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Υλικό γραφίστα", "Graphic designer content")}</span>}
         {a.guide && <span className="pill scheduled" style={{ alignSelf: "flex-start" }}>{L("Οδηγός ταυτότητας", "Brand guidelines")}</span>}
         <ConsentLine a={a} />
         {a.convert_status === "pending" && <span className="small" style={{ color: "var(--warn)", fontWeight: "bold" }}>{L("Γίνεται μετατροπή για τα δίκτυα…", "Being converted for the networks…")}</span>}

@@ -84,7 +84,7 @@ def _thumb(data: bytes) -> bytes | None:
 def upload(
     file: Optional[UploadFile] = File(None), cloud_item: str = Form(""), cloud_drive: str = Form(""), name_el: str = Form(...), name_en: str = Form(""), alt_el: str = Form(...),
     alt_en: str = Form(""), unit: str = Form("central"), tags: str = Form(""), source: str = Form("pc"),
-    has_people: bool = Form(False), staff: bool = Form(False), brand: bool = Form(False), guide: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
+    has_people: bool = Form(False), staff: bool = Form(False), brand: bool = Form(False), design: bool = Form(False), guide: bool = Form(False), consent_form: Optional[UploadFile] = File(None),
     consent_valid_to: Optional[date] = Form(None), consent_valid_from: Optional[date] = Form(None),
     consent_scope: str = Form(""), person_ref: str = Form(""),
     captions: bool = Form(False), captions_file: Optional[UploadFile] = File(None),
@@ -153,7 +153,7 @@ def upload(
     a = Asset(name_el=name_el.strip(), name_en=name_en.strip(), storage_key=key, thumb_key=thumb_key,
               filename=fname or "file", mime=fmime or "application/octet-stream", kind=kind,
               size=size, source=source, tags=[t.strip() for t in tags.split(",") if t.strip()], unit_key=unit,
-              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, staff=staff, staff_by=user.email if staff else "", brand=brand, guide=guide,
+              alt_el=alt_el.strip(), alt_en=alt_en.strip(), has_people=has_people, staff=staff, staff_by=user.email if staff else "", brand=brand, design=design and not brand and not guide, guide=guide,
               captions=bool(cap_key) or (captions and kind == "video"), captions_key=cap_key,
               consent_id=consent.id if consent else None, uploaded_by=user.id,
               convert_status="pending" if convert.needed(fname or "", kind) or kind == "video" else "none")
@@ -174,6 +174,7 @@ class AssetEdit(BaseModel):
     tags: Optional[list[str]] = None
     captions: Optional[bool] = None
     brand: Optional[bool] = None
+    design: Optional[bool] = None
     guide: Optional[bool] = None
     consent_valid_to: Optional[date] = None
     consent_scope: Optional[str] = None
@@ -186,7 +187,7 @@ def edit(asset_id: int, body: AssetEdit, user: User = Depends(auth.require("lib.
     a = _load(db, asset_id, user)
     auth.check(user, "lib.edit", (), a.uploaded_by == user.id)
     before = asset_out(a)
-    for f in ("name_el", "name_en", "alt_el", "alt_en", "tags", "captions", "brand", "guide"):
+    for f in ("name_el", "name_en", "alt_el", "alt_en", "tags", "captions", "brand", "design", "guide"):
         v = getattr(body, f)
         if v is not None:
             setattr(a, f, v.strip() if isinstance(v, str) else v)

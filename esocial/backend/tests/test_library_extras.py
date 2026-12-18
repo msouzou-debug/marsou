@@ -111,6 +111,28 @@ def test_shared_folders_by_type(login):
     assert (photo["shelf"], logo["shelf"], guide["shelf"]) == ("photo", "logo", "guide")
     after = ed.get("/api/assets/shelves").json()
     assert after["all"] == before["all"] + 3 and all(after[k] == before[k] + 1 for k in ("photo", "logo", "guide")) and after["video"] == before["video"]
-    assert sum(after[k] for k in ("photo", "video", "doc", "card", "logo", "guide")) == after["all"]   # every file sits in exactly one
+    assert sum(after[k] for k in ("photo", "video", "doc", "card", "design", "logo", "guide")) == after["all"]   # every file sits in exactly one
+    # the designer's artwork has its own folder, apart from logos; a file is moved between them from its edit form
+    art = _up(ed, design="true")
+    assert art["shelf"] == "design" and not art["brand"] and ed.get("/api/assets/shelves").json()["design"] == before["design"] + 1
+    moved = ed.put(f"/api/assets/{logo['id']}", json={"brand": False, "design": True}).json()
+    assert moved["shelf"] == "design" and ed.put(f"/api/assets/{logo['id']}", json={"brand": True, "design": False}).json()["shelf"] == "logo"
     ids = lambda k: [x["id"] for x in ed.get(f"/api/assets?shelf={k}").json()]
     assert logo["id"] in ids("logo") and logo["id"] not in ids("photo") and guide["id"] in ids("guide") and guide["id"] not in ids("logo")
+
+
+def test_card_captions_are_not_in_the_template_list(login, db):
+    from sqlalchemy import select
+    from app.models import PostTemplate
+
+    ed = login(EDITOR)
+    if not db.scalar(select(PostTemplate).where(PostTemplate.card == "doctor")):
+        db.add(PostTemplate(name_el="Προφίλ γιατρού", text_el="Δρ. [Όνομα και επώνυμο]\n[Ειδικότητα]", card="doctor"))
+        db.commit()
+    rows = ed.get("/api/templates").json()
+    doc = [t for t in rows if t["card"] == "doctor"]
+    assert len(doc) == 1 and any(not t["card"] for t in rows)   # the screen leaves out the ones with a card kind
+    # editing the caption's text keeps it a card caption
+    t = doc[0]
+    out = ed.put(f"/api/templates/{t['id']}", json={"name_el": t["name_el"], "text_el": t["text_el"] + "\n#ΟΚΥπΥ"}).json()
+    assert out["card"] == "doctor" and out["text_el"].endswith("#ΟΚΥπΥ")

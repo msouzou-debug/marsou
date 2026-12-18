@@ -9,6 +9,18 @@ import { CardMaker } from "./Cards";
 import { BrandGuide } from "./LibraryExtras";
 import { ConsentLine, UploadForm } from "./Library";
 
+/** The caption that goes with a card: the template's text with the card's own details in place of its brackets. */
+const cardCaption = (text: string, f: any, el: boolean) => {
+  const put = (s: string, mark: string, v?: string) => v?.trim() ? s.split(mark).join(v.trim()) : s;
+  if (f.kind === "doctor") {
+    const who = [f.prefix, f.name].map((x: string) => (x || "").trim()).filter(Boolean).join(" ");
+    if (!el) return text;   // the card is written in Greek; the English brackets stay for the editor
+    return put(put(put(text, "Δρ. [Όνομα και επώνυμο]", who), "[Ειδικότητα]", f.specialty), "[Νοσοκομείο]", f.hospital);
+  }
+  const line = (el ? f.caption_el : f.caption_en || "").trim(), mark = el ? "[Εξοπλισμός]" : "[Equipment]";
+  return line ? text.split("\n").map(l => l.includes(mark) ? line : l).join("\n") : text;
+};
+
 const blank = () => ({ id: null as number | null, text_el: "", text_en: "", accounts: [] as number[], asset_ids: [] as number[], formats: {} as Record<string, string>,
   checks: {} as Record<string, boolean>, sensitive: false, scheduled_at: null as string | null, campaign_id: null as number | null, health_day_id: null as number | null, status: "draft" });
 
@@ -152,11 +164,11 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
             <select value={d.formats[n] || meta.formats[n][0][0]} onChange={e => set({ formats: { ...d.formats, [n]: e.target.value } })}>{meta.formats[n].map((f: any) => <option key={f[0]} value={f[0]}>{L(f[1].el, f[1].en)}</option>)}</select></label>)}</div></>}
         {manual.length > 0 && <div className="box info" style={{ marginTop: 8 }}>{L(`${manual.map(n => meta.nets[n].n).join(", ")} Story: δεν δημοσιεύεται αυτόματα. Ανεβαίνει από το κινητό.`, `${manual.map(n => meta.nets[n].n).join(", ")} Story: not published automatically. It goes out from the phone.`)}</div>}
 
-        {tpls.length > 0 && ["draft", "changes"].includes(d.status) && <Field label={L("Ξεκινήστε από πρότυπο", "Start from a template")} opt={L("προαιρετικό", "optional")}>
+        {tpls.some(t => !t.card) && ["draft", "changes"].includes(d.status) && <Field label={L("Ξεκινήστε από πρότυπο", "Start from a template")} opt={L("προαιρετικό", "optional")}>
           <select value="" onChange={e => { const t = tpls.find(x => String(x.id) === e.target.value); if (!t) return;
             if ((d.text_el.trim() || d.text_en.trim()) && !confirm(L("Το κείμενο που έχετε γράψει θα αντικατασταθεί. Συνέχεια;", "The text you have written will be replaced. Continue?"))) return;
             set({ text_el: t.text_el, text_en: t.text_en || "" }); }}>
-            <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
+            <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.filter(t => !t.card).map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
         {editPerm?.full && <div className="row" style={{ marginTop: 4, gap: 6 }}>
           <button type="button" className="btn sm" onClick={() => setTplBox("manage")}>{L("Πρότυπα: νέο ή αλλαγή", "Templates: new or edit")}</button>
           {d.text_el.trim().length >= 5 && <button type="button" className="btn sm" onClick={() => setTplBox("save")}>{L("Αποθήκευση του κειμένου ως πρότυπο", "Save this text as a template")}</button>}</div>}
@@ -276,7 +288,11 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     {modal === "upload" && <Modal title={L("Ανέβασμα αρχείου", "Upload a file")} onClose={() => setModal("")}>
       <UploadForm onCancel={() => setModal("")} onDone={list => { setAssets(x => [...list, ...x]); set({ asset_ids: [...d.asset_ids, ...list.map((a: any) => a.id)] }); setModal(""); }} /></Modal>}
     {modal === "brand" && <BrandGuide onClose={() => setModal("")} />}
-    {modal === "card" && <CardMaker onClose={() => setModal("")} onDone={a => { setAssets(x => [a, ...x]); set({ asset_ids: [...d.asset_ids, a.id] }); setModal(""); toast(L("Η κάρτα μπήκε στην ανάρτηση.", "The card was added to the post.")); }} />}
+    {modal === "card" && <CardMaker onClose={() => setModal("")} onDone={(a, form) => { setAssets(x => [a, ...x]);
+      // the card's caption goes into an empty post, with what the card already says filled in
+      const t = form && !d.text_el.trim() && !d.text_en.trim() ? tpls.find(x => x.card === form.kind) : null;
+      set({ asset_ids: [...d.asset_ids, a.id], ...(t ? { text_el: cardCaption(t.text_el, form, true), text_en: cardCaption(t.text_en || "", form, false) } : {}) }); setModal("");
+      toast(t ? L("Η κάρτα μπήκε στην ανάρτηση, μαζί με το κείμενό της. Συμπληρώστε ό,τι είναι σε αγκύλες.", "The card was added to the post, with its caption. Fill in whatever is in brackets.") : L("Η κάρτα μπήκε στην ανάρτηση.", "The card was added to the post.")); }} />}
     {tplBox && <Modal wide title={L("Πρότυπα αναρτήσεων", "Post templates")} onClose={() => { setTplBox(null); loadTpls(); }}>
       <Templates start={tplBox === "save" ? { text_el: d.text_el, text_en: d.text_en } : undefined} onChange={loadTpls} /></Modal>}
   </div>;

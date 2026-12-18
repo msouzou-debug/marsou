@@ -121,7 +121,7 @@ def reference(db, samples=False):
         db.add(AppSetting(key="_qa_starter", value="1", updated_by="eSocial"))
     if not db.get(AppSetting, "_templates_2"):  # loaded once: a template the users later delete does not come back
         have_t = set(db.scalars(select(PostTemplate.name_el)))
-        db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d) for a, b, c, d in TEMPLATES_2 if a not in have_t)
+        db.add_all(PostTemplate(name_el=a, name_en=b, text_el=c, text_en=d, card=k) for (a, b, c, d), k in zip(TEMPLATES_2, ("doctor", "equipment")) if a not in have_t)
         db.add(AppSetting(key="_templates_2", value="1", updated_by="eSocial"))
     db.flush()
     return fresh or len(have) < len(UNITS)

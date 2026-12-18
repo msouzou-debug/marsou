@@ -408,7 +408,7 @@ def add_unit(body: UnitIn, user: User = Depends(auth.require("admin.users")), db
 
 
 def _tpl(t: PostTemplate) -> dict:
-    return {"id": t.id, "name_el": t.name_el, "name_en": t.name_en or t.name_el, "text_el": t.text_el, "text_en": t.text_en, "active": t.active}
+    return {"id": t.id, "name_el": t.name_el, "name_en": t.name_en or t.name_el, "text_el": t.text_el, "text_en": t.text_en, "active": t.active, "card": t.card or ""}
 
 
 @router.get("/templates")

@@ -1,6 +1,15 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.18", "date": "2026-12-18",
+     "el": ["Βιβλιοθήκη: νέος φάκελος «Υλικό γραφίστα» για τις έτοιμες εικόνες του γραφίστα. Ο φάκελος «Λογότυπα» κρατά μόνο λογότυπα.",
+            "Όσα αρχεία ήταν στα «Λογότυπα και γραφιστικά» μεταφέρθηκαν στο «Υλικό γραφίστα».",
+            "Ανέβασμα και αλλαγή αρχείου: ένα πεδίο «Φάκελος» στη θέση των δύο σημαδιών.",
+            "Νέα ανάρτηση: το «Προφίλ γιατρού» και ο «Νέος εξοπλισμός» βγήκαν από τη λίστα προτύπων. Το κείμενό τους γράφεται όταν αποθηκεύετε την κάρτα."],
+     "en": ["Library: a new “Graphic designer content” folder for the designer's finished images. “Logos” now holds logos only.",
+            "The files that were under “Logos and graphics” moved to “Graphic designer content”.",
+            "Upload and edit a file: one “Folder” field in place of the two tick boxes.",
+            "New post: “Doctor profile” and “Equipment update” left the template list. Their caption is written when you save the card."]},
     {"v": "1.17", "date": "2026-12-18",
      "el": ["Ερωτήματα δημοσιογράφων και δηλώσεις: πίνακας με ποιος, πότε, θέμα και τόνο. Πατήστε μια γραμμή για το περιεχόμενο· φίλτρο ανά τόνο.",
             "Τόνος σε ερωτήματα και δηλώσεις: τον εκτιμά ο βοηθός και τον αλλάζει ο χρήστης.",

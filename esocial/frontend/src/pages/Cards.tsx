@@ -11,7 +11,7 @@ function Group({ label, opt, children }: { label: string; opt?: string; children
   return <div role="group" aria-label={label} style={{ fontWeight: "bold", margin: "12px 0 4px", fontSize: 14 }}>{label}{opt && <span style={{ fontWeight: "normal", color: "var(--muted)" }}> ({opt})</span>}<div style={{ marginTop: 4, fontWeight: "normal" }}>{children}</div></div>;
 }
 
-export function CardMaker({ onDone, onClose }: { onDone: (asset: any) => void; onClose: () => void }) {
+export function CardMaker({ onDone, onClose }: { onDone: (asset: any, form?: any) => void; onClose: () => void }) {
   const { L, B, meta, err } = useApp();
   const [assets, setAssets] = useState<any[] | null>(null);
   const [f, setF] = useState<any>({ kind: "doctor", photo_id: 0, logo_ids: [] as number[], focus: "", cover: false, prefix: "Δρ.", name: "", specialty: "", hospital: "", website: "www.shso.org.cy",
@@ -45,7 +45,7 @@ export function CardMaker({ onDone, onClose }: { onDone: (asset: any) => void; o
 
   const save = async () => {
     setBusy(true); setMsg("");
-    try { onDone(await api.post("/cards", f)); } catch (x: any) { typeof x.detail === "string" ? setMsg(x.detail) : err(x); } finally { setBusy(false); }
+    try { onDone(await api.post("/cards", f), f); } catch (x: any) { typeof x.detail === "string" ? setMsg(x.detail) : err(x); } finally { setBusy(false); }
   };
   const pickUnit = (a: any) => f.kind === "doctor" && !f.hospital ? (B(meta.units.find((u: any) => u.key === a.unit)) || "") : f.hospital;
   return <Modal wide title={L("Δημιουργία κάρτας", "Make a card")} onClose={onClose}>
@@ -74,7 +74,7 @@ export function CardMaker({ onDone, onClose }: { onDone: (asset: any) => void; o
         {(f.kind === "doctor" || f.cover) && <label className="small">{L("Ποιο μέρος της φωτογραφίας κρατιέται", "Which part of the photo is kept")} <select value={f.focus} onChange={set("focus")}>
           <option value="">{L("Προεπιλογή", "Default")}</option><option value="top">{L("Πάνω", "Top")}</option><option value="center">{L("Κέντρο", "Centre")}</option><option value="bottom">{L("Κάτω", "Bottom")}</option></select></label>}
         <Group label={L("Λογότυπα συνεργατών", "Partner logos")} opt={f.kind === "doctor" ? L("έως 2, π.χ. ΓεΣΥ", "up to 2, e.g. GeSY") : L("έως 3, π.χ. Ευρωπαϊκή Ένωση", "up to 3, e.g. European Union")}>
-          {logos.length === 0 ? <span className="small muted">{L("Δεν υπάρχουν λογότυπα. Ανεβάστε τα στη Βιβλιοθήκη με το σημάδι «Γραφιστικό υλικό του ΟΚΥπΥ». Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.", "No logos yet. Upload them to the Library with the “SHSO brand kit” tick. The SHSO logo is added by itself.")}</span>
+          {logos.length === 0 ? <span className="small muted">{L("Δεν υπάρχουν λογότυπα. Ανεβάστε τα στη Βιβλιοθήκη, στον φάκελο «Λογότυπα». Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.", "No logos yet. Upload them to the Library, in the “Logos” folder. The SHSO logo is added by itself.")}</span>
             : <div className="row" style={{ gap: 6 }}>{logos.map(a => { const on = f.logo_ids.includes(a.id), full = f.logo_ids.length >= (f.kind === "doctor" ? 2 : 3);
               return <label key={a.id} className="check" style={{ padding: 0 }}><input type="checkbox" checked={on} disabled={!on && full} onChange={() => setF({ ...f, logo_ids: on ? f.logo_ids.filter((i: number) => i !== a.id) : [...f.logo_ids, a.id] })} /><span>{B(a)}</span></label>; })}</div>}</Group>
       </div>

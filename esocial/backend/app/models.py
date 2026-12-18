@@ -186,7 +186,8 @@ class Asset(Base):
     staff_by: Mapped[str] = mapped_column(String(200), default="", server_default="")
     captions: Mapped[bool] = mapped_column(Boolean, default=False)
     captions_key: Mapped[Optional[str]] = mapped_column(String(300))
-    brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # brand kit: approved logos, frames, templates
+    brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # the Logos folder: approved logos; the card maker takes them from here
+    design: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # the Graphic designer folder: finished artwork from the designer
     guide: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # a brand guidelines document
     # copy in the format the networks take (MP4 or JPG); the original file is always kept
     rendition_key: Mapped[Optional[str]] = mapped_column(String(300))
@@ -372,6 +373,7 @@ class PostTemplate(Base):
     text_el: Mapped[str] = mapped_column(Text)
     text_en: Mapped[str] = mapped_column(Text, default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    card: Mapped[str] = mapped_column(String(10), default="", server_default="")  # doctor | equipment: the caption of that card, not offered in the template list
 
 
 class ReportSchedule(Base):
