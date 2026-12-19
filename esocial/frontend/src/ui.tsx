@@ -27,7 +27,7 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
   return <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <div className={"modal" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
       <div className="row" style={{ marginBottom: 10 }}><h2>{title}</h2><span className="sp" />
-        <button className="btn sm" onClick={onClose} aria-label={L("Κλείσιμο", "Close")}>✕</button></div>
+        <button className="btn q icon" onClick={onClose} aria-label={L("Κλείσιμο", "Close")}>{ICON.close}</button></div>
       {children}
     </div>
   </div>;
@@ -62,4 +62,15 @@ export const ICON: Record<string, JSX.Element> = {
   help: P("M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM8 7h7M8 11h7"),
   admin: P("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"),
   menu: P("M4 6h16M4 12h16M4 18h16"),
+  close: P("M6 6l12 12M18 6L6 18"),
+  folder: P("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
+  stack: P("M12 4l9 4.500-9 4.500-9-4.500zM3 13l9 4.500 9-4.500"),
+  more: P("M5 12h.010M12 12h.010M19 12h.010"),
+  chev: P("M8 10l4-4 4 4M8 14l4 4 4-4"),
 };
+
+/** The app's own "are you sure" dialog, in place of the browser's. Resolves true when the person confirms. */
+type AskFn = (text: string) => Promise<boolean>;
+let asker: AskFn = async t => window.confirm(t);
+export const setAsker = (f: AskFn) => { asker = f; };
+export const ask: AskFn = t => asker(t);

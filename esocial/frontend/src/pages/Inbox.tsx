@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, useApp } from "../ctx";
-import { Empty, Field, Modal } from "../ui";
+import { Empty, Field, Modal, ask } from "../ui";
 
 const ST: Record<string, [string, string, string]> = {
   new: ["Νέο", "New", "review"], progress: ["Σε εξέλιξη", "In progress", "scheduled"], answered: ["Απαντήθηκε", "Answered", "approved"],
@@ -28,7 +28,7 @@ export function TonePill({ r }: { r: any }) {
   const { L } = useApp();
   const t = TONE[r.tone || ""];
   if (!r.tone) return <span className="small muted">{L(t[0], t[1])}</span>;
-  return <span className="pill" style={{ borderColor: t[2], color: r.tone === "neu" ? "var(--text)" : t[2], background: "var(--white)" }} title={r.tone_by === "ai" ? L("Εκτίμηση του βοηθού", "Rated by the assistant") : L("Ορίστηκε από χρήστη", "Set by a user")}>{L(t[0], t[1])}{r.tone_by === "ai" && <span aria-hidden="true"> *</span>}</span>;
+  return <span className={"pill " + ({ pos: "approved", neg: "changes", neu: "draft" } as any)[r.tone]} title={r.tone_by === "ai" ? L("Εκτίμηση του βοηθού", "Rated by the assistant") : L("Ορίστηκε από χρήστη", "Set by a user")}>{L(t[0], t[1])}{r.tone_by === "ai" && <span aria-hidden="true"> *</span>}</span>;
 }
 /** Tone on a form: left at "not rated", the assistant rates the record within a minute of saving, when it is connected. */
 export function ToneField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -58,8 +58,8 @@ export function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => 
     NO_TEXT: ["Το αρχείο δεν έχει κείμενο που διαβάζεται (π.χ. σαρωμένο PDF). Επισυνάπτεται στην καταγραφή, αλλά τα πεδία τα γράφετε εσείς.", "The file has no readable text (for example a scanned PDF). It is attached to the record, but you type the fields."],
     LOCKED: ["Το PDF είναι κλειδωμένο με κωδικό.", "The PDF is locked with a password."],
     NO_PDF_READER: ["Η ανάγνωση PDF δεν έχει εγκατασταθεί στον διακομιστή. Το αρχείο επισυνάπτεται, τα πεδία τα γράφετε εσείς.", "PDF reading is not installed on the server. The file is attached; you type the fields."] };
-  const read = (file?: File | null) => { if (!file) return;
-    if ((f.text || "").trim() && !confirm(L("Να αντικατασταθούν το θέμα και το κείμενο με όσα γράφει το έγγραφο;", "Replace the subject and the text with what the document says?"))) { setDoc(file); return; }
+  const read = async (file?: File | null) => { if (!file) return;
+    if ((f.text || "").trim() && !await ask(L("Να αντικατασταθούν το θέμα και το κείμενο με όσα γράφει το έγγραφο;", "Replace the subject and the text with what the document says?"))) { setDoc(file); return; }
     const fd = new FormData(); fd.append("file", file); setBusy(true);
     api.post("/statements/read", fd).then((r: any) => { setDoc(file); setF((x: any) => ({ ...x, topic: r.topic || x.topic, text: r.text || x.text, said_on: r.said_on || x.said_on, channel: r.channel || x.channel }));
       toast(r.cut ? L("Το έγγραφο ήταν μακρύ· στο κείμενο μπήκαν οι πρώτοι 6.000 χαρακτήρες. Ολόκληρο το αρχείο μένει στην καταγραφή.", "The document was long; the first 6,000 characters went into the text. The whole file stays with the record.") : L("Τα πεδία συμπληρώθηκαν από το έγγραφο. Ελέγξτε τα πριν αποθηκεύσετε.", "The fields were filled in from the document. Check them before saving.")); })
@@ -104,7 +104,7 @@ export function Statements() {
   const load = () => api.get(`/statements?tone=${tone}&q=${encodeURIComponent(q)}`).then(setD).catch(err);
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [q, tone]);
   if (!d) return <p role="status">…</p>;
-  const del = (s: any) => { if (confirm(L(`Διαγραφή της δήλωσης για «${s.topic}»;`, `Delete the statement on “${s.topic}”?`))) api.del(`/statements/${s.id}`).then(load).catch(err); };
+  const del = async (s: any) => { if (await ask(L(`Διαγραφή της δήλωσης για «${s.topic}»;`, `Delete the statement on “${s.topic}”?`))) api.del(`/statements/${s.id}`).then(load).catch(err); };
   return <div className="stack">
     <div className="card stack">
       <p className="muted" style={{ margin: 0 }}>{L("Οι δηλώσεις του Οργανισμού στα μέσα: τι ειπώθηκε, πού και πότε. Πριν από νέα δήλωση για το ίδιο θέμα, δείτε τι έχει ήδη ειπωθεί.", "The Organisation's statements to the media: what was said, where and when. Before a new statement on the same subject, check what has already been said.")}</p>
@@ -229,7 +229,7 @@ function Trends({ listen }: { listen: boolean }) {
   const title = L(`${listen ? "Αναφορές" : "Σχόλια"} ανά εβδομάδα και τόνο`, `${listen ? "Mentions" : "Comments"} per week by tone`), r = d.response;
   const hrs = (h: number) => h < 48 ? L(`${String(h).replace(".", ",")} ώρες`, `${h} hours`) : L(`${String(Math.round(h / 2.4) / 10).replace(".", ",")} ημέρες`, `${Math.round(h / 2.4) / 10} days`);
   return <div className="stack">
-    <div className="row"><b>{title}</b><span className="sp" /><div className="seg" role="group" aria-label={L("Περίοδος", "Period")} style={{ flexWrap: "wrap", maxWidth: "100%" }}>{[12, 26, 52].map(w => <button key={w} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{L(`${w} εβδομάδες`, `${w} weeks`)}</button>)}</div></div>
+    <div className="row"><b>{title}</b><span className="sp" /><div className="seg" role="group" aria-label={L("Περίοδος", "Period")}>{[12, 26, 52].map(w => <button key={w} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{L(`${w} εβδομάδες`, `${w} weeks`)}</button>)}</div></div>
     {d.total === 0 ? <Empty>{L("Δεν υπάρχουν στοιχεία για αυτή την περίοδο.", "No data for this period.")}</Empty> : <>
       <svg viewBox={`0 0 ${W} 210`} role="img" aria-label={title} style={{ width: "100%", maxHeight: 280 }}>
         {[0, 0.5, 1].map(f => <g key={f}><line x1={56} x2={700} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={50} y={y(max * f) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">{Math.round(max * f)}</text></g>)}
@@ -287,7 +287,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
       {listen && data.topics?.length > 0 && <div className="row" role="group" aria-label={L("Θέμα", "Subject")} style={{ gap: 6 }}><span className="small muted">{L("Θέμα", "Subject")}:</span>
         {data.topics.map((t: string) => <button key={t} className="btn sm" aria-pressed={topic === t} style={topic === t ? { background: "var(--blue-deep)", color: "#fff", borderColor: "var(--blue-deep)" } : undefined} onClick={() => setTopic(topic === t ? "" : t)}>{t}</button>)}</div>}
       <div className="row">
-        <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")} style={{ flexWrap: "wrap", maxWidth: "100%" }}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
+        <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
         <label className="check" style={{ padding: 0 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
         <label className="small">{L("Τόνος", "Tone")} <select value={tone} onChange={e => setTone(e.target.value)}><option value="">{L("Όλοι", "All")}</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}<option value="none">{L(TONE[""][0], TONE[""][1])}</option></select></label>
         <span className="sp" />

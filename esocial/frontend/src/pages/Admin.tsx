@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDT, useApp } from "../ctx";
-import { Empty, Field, Modal } from "../ui";
+import { Empty, Field, Modal, ask } from "../ui";
 import { Schedules } from "./Schedules";
 import { Settings } from "./Settings";
 
@@ -152,7 +152,7 @@ export function Templates({ start, onChange }: { start?: { text_el: string; text
     const body = { name_el: edit.name_el, name_en: edit.name_en === edit.name_el ? "" : edit.name_en || "", text_el: edit.text_el, text_en: edit.text_en || "", active: edit.active };
     try { edit.id ? await api.put(`/templates/${edit.id}`, body) : await api.post("/templates", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (x) { err(x); }
   };
-  const del = async (t: any) => { if (!confirm(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/templates/${t.id}`); load(); } catch (x) { err(x); } };
+  const del = async (t: any) => { if (!await ask(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/templates/${t.id}`); load(); } catch (x) { err(x); } };
   return <>
     <div className="row" style={{ marginBottom: 8 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται. Ό,τι είναι σε αγκύλες [ ] το συμπληρώνει ο συντάκτης· η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες.",
       "Ready texts for recurring posts. The editor fills in whatever is in square brackets [ ]; a post can't be submitted while any brackets remain.")}</p>
@@ -179,7 +179,7 @@ function AccessReviews() {
   useEffect(() => { load(); }, []);
   const make = async () => { try { setOpen(await api.post("/admin/access-reviews")); load(); } catch (x) { err(x); } };
   const sign = async () => {
-    if (!confirm(L("Επιβεβαιώνετε ότι ελέγξατε τη λίστα και ότι όλοι χρειάζονται ακόμη την πρόσβασή τους; Η επιβεβαίωση καταγράφεται με το όνομά σας.", "Do you confirm that you checked the list and that everyone still needs their access? The confirmation is recorded under your name."))) return;
+    if (!await ask(L("Επιβεβαιώνετε ότι ελέγξατε τη λίστα και ότι όλοι χρειάζονται ακόμη την πρόσβασή τους; Η επιβεβαίωση καταγράφεται με το όνομά σας.", "Do you confirm that you checked the list and that everyone still needs their access? The confirmation is recorded under your name."))) return;
     try { setOpen(await api.post(`/admin/access-reviews/${open.id}/sign`)); toast(L("Ο έλεγχος καταγράφηκε.", "The review is recorded.")); load(); } catch (x) { err(x); }
   };
   return <>

@@ -213,3 +213,35 @@ def test_tone_on_enquiries_and_statements(login, db, monkeypatch):
     assert spokes.rate(db) == 2
     db.commit()
     assert sp.delete(f"/api/enquiries/{e['id']}").status_code == 204 and sp.delete(f"/api/statements/{s['id']}").status_code == 204
+
+
+def test_today_block_related_material_and_badge(login, db):
+    """The briefing's "today" block, what the desk holds on an enquiry's subject, and the count behind the phone badge."""
+    from datetime import timedelta
+    from app.db import now
+    from app.models import Enquiry, QaItem, Statement
+    at = now()
+    db.add_all([Enquiry(created_by="x", received_at=at, topic="Χρόνοι αναμονής ΤΑΕΠ", question="Πόσο περιμένει ένας ασθενής στο ΤΑΕΠ Λευκωσίας;", journalist="Κρυφό Όνομα", status="open", deadline=at - timedelta(hours=2)),
+                Enquiry(created_by="x", received_at=at, topic="Νέα πτέρυγα", question="Πότε ανοίγει η νέα πτέρυγα;", status="open", deadline=at + timedelta(hours=5)),
+                Enquiry(created_by="x", received_at=at, topic="Προσλήψεις", question="Πόσες θέσεις νοσηλευτών;", status="open", deadline=at + timedelta(days=4)),
+                QaItem(topic="Χρόνοι αναμονής ΤΑΕΠ", question="Πόσο περιμένει ένας ασθενής;", answer="Η διαλογή γίνεται με βάση τη βαρύτητα.", updated_by="x", template=False),
+                QaItem(topic="Χρόνοι αναμονής ΤΑΕΠ", question="Πρότυπη ερώτηση", answer="[να συμπληρωθεί: θέση]", updated_by="x", template=True),
+                Statement(said_on=at.date(), topic="Χρόνοι αναμονής ΤΑΕΠ", text="Ο Οργανισμός ενισχύει τα ΤΑΕΠ.", channel="press")])
+    db.commit()
+    client = login(SPOKES)
+    t = client.get("/api/spokes/summary?days=7").json()["today"]
+    assert [x["topic"] for x in t["due"]] == ["Χρόνοι αναμονής ΤΑΕΠ", "Νέα πτέρυγα"] and t["due"][0]["overdue"] and not t["due"][1]["overdue"]
+    assert "journalist" not in t["due"][0] and "Κρυφό" not in str(t)
+    assert any(s["topic"] == "Χρόνοι αναμονής ΤΑΕΠ" for s in t["statements"])
+    eid = t["due"][0]["id"]
+    r = client.get(f"/api/enquiries/{eid}/related").json()
+    assert [q["answer"] for q in r["qa"]] == ["Η διαλογή γίνεται με βάση τη βαρύτητα."] and r["statements"][0]["text"].startswith("Ο Οργανισμός")
+    assert client.get("/api/enquiries/999999/related").status_code == 404
+    assert client.get("/api/inbox/count").json()["enq"] == 2
+    client = login(VIEWER)
+    assert client.get("/api/spokes/summary").json()["today"]["due"] == []
+    assert client.get(f"/api/enquiries/{eid}/related").status_code == 403
+    assert "enq" not in client.get("/api/inbox/count").json()
+    for m in (Enquiry, QaItem, Statement):  # leave the shared test database as it was found
+        db.query(m).filter(m.topic.in_(["Χρόνοι αναμονής ΤΑΕΠ", "Νέα πτέρυγα", "Προσλήψεις"])).delete(synchronize_session=False)
+    db.commit()

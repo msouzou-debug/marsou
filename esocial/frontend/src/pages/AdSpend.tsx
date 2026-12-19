@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { eur, fmtDay, fmtDT, num, useApp } from "../ctx";
-import { Empty, Field } from "../ui";
+import { Empty, Field, ask } from "../ui";
 
 // Spend from the ad accounts: upload the export file, pair each ad campaign once with an eSocial campaign.
 function Pick({ value, camps, onChange, label }: { value: string; camps: any[]; onChange: (v: string) => void; label: string }) {
@@ -68,7 +68,7 @@ export function AdSpend() {
   useEffect(() => { load(); }, []);
   if (!data) return <p role="status">…</p>;
   const pair = async (a: any, v: string) => { try { await api.put(`/adspend/${a.id}`, v === "0" ? { skip: true } : { campaign_id: v ? Number(v) : null }); load(); } catch (x) { err(x); } };
-  const del = async (a: any) => { if (!confirm(L(`Να αφαιρεθεί η «${a.name}» με τα ποσά της;`, `Remove “${a.name}” and its amounts?`))) return; try { await api.del(`/adspend/${a.id}`); load(); } catch (x) { err(x); } };
+  const del = async (a: any) => { if (!await ask(L(`Να αφαιρεθεί η «${a.name}» με τα ποσά της;`, `Remove “${a.name}” and its amounts?`))) return; try { await api.del(`/adspend/${a.id}`); load(); } catch (x) { err(x); } };
   const collect = async () => { try { const r = await api.post("/adspend/collect"); toast(r.ok ? L(`Διαβάστηκαν ${r.campaigns} καμπάνιες από τη Meta.`, `${r.campaigns} campaigns read from Meta.`) : r.error); load(); } catch (x) { err(x); } };
   const open = data.items.filter((a: any) => !a.campaign_id && !a.skip);
   const run = data.meta.run;

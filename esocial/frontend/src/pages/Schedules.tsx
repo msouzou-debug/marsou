@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, useApp } from "../ctx";
-import { Empty, Field, Modal } from "../ui";
+import { Empty, Field, Modal, ask } from "../ui";
 
 const FORMATS: [string, string][] = [["pdf", "PDF"], ["xlsx", "Excel"], ["pptx", "PowerPoint"], ["html", "HTML"]];
 
@@ -20,10 +20,10 @@ export function Schedules() {
     catch (x: any) { err(x); }
   };
   const sendNow = async (s: any) => {
-    if (!confirm(L(`Να σταλεί τώρα η αναφορά σε ${s.all_recipients.length} παραλήπτες;`, `Send the report now to ${s.all_recipients.length} recipients?`))) return;
+    if (!await ask(L(`Να σταλεί τώρα η αναφορά σε ${s.all_recipients.length} παραλήπτες;`, `Send the report now to ${s.all_recipients.length} recipients?`))) return;
     try { const r = await api.post(`/stats/schedules/${s.id}/send`); toast(L(`Στάλθηκε σε ${r.sent} παραλήπτες.`, `Sent to ${r.sent} recipients.`)); load(); } catch (x) { err(x); }
   };
-  const del = async (s: any) => { if (!confirm(L(`Διαγραφή της αποστολής «${s.name}»;`, `Delete “${s.name}”?`))) return; try { await api.del(`/stats/schedules/${s.id}`); load(); } catch (x) { err(x); } };
+  const del = async (s: any) => { if (!await ask(L(`Διαγραφή της αποστολής «${s.name}»;`, `Delete “${s.name}”?`))) return; try { await api.del(`/stats/schedules/${s.id}`); load(); } catch (x) { err(x); } };
   const toggle = (f: string, on: boolean) => setEdit({ ...edit, formats: on ? [...edit.formats, f] : edit.formats.filter((x: string) => x !== f) });
   return <>
     <div className="row"><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Η αναφορά στατιστικών φεύγει μόνη της: η εβδομαδιαία κάθε Δευτέρα για την εβδομάδα που πέρασε, η μηνιαία την 1η του μήνα για τον προηγούμενο μήνα.",
@@ -68,7 +68,7 @@ export function ShareLinks({ start, end, account, compare = "prev", cStart = "",
     try { setFresh(await api.post("/stats/shares", { start, end, account_id: account ? Number(account) : null, lang, days, compare, compare_start: compare === "custom" && cStart ? cStart : null, compare_end: compare === "custom" && cEnd ? cEnd : null })); load(); } catch (x) { err(x); }
   };
   const copy = async () => { try { await navigator.clipboard.writeText(fresh.url); toast(L("Ο σύνδεσμος αντιγράφηκε.", "Link copied.")); } catch { toast(L("Επιλέξτε τον σύνδεσμο και αντιγράψτε τον.", "Select the link and copy it.")); } };
-  const revoke = async (s: any) => { if (!confirm(L("Ακύρωση του συνδέσμου; Όποιος τον έχει δεν θα μπορεί πια να ανοίξει την αναφορά.", "Revoke the link? Anyone who has it will no longer be able to open the report."))) return; try { await api.del(`/stats/shares/${s.id}`); if (fresh?.id === s.id) setFresh(null); load(); } catch (x) { err(x); } };
+  const revoke = async (s: any) => { if (!await ask(L("Ακύρωση του συνδέσμου; Όποιος τον έχει δεν θα μπορεί πια να ανοίξει την αναφορά.", "Revoke the link? Anyone who has it will no longer be able to open the report."))) return; try { await api.del(`/stats/shares/${s.id}`); if (fresh?.id === s.id) setFresh(null); load(); } catch (x) { err(x); } };
   return <>
     <p className="muted small" style={{ margin: 0 }}>{L("Ο σύνδεσμος ανοίγει την αναφορά της περιόδου που βλέπετε τώρα, με τη σύγκριση που έχετε επιλέξει, χωρίς σύνδεση στο eSocial. Δώστε τον μόνο σε όσους πρέπει να δουν τα στοιχεία.",
       "The link opens the report for the period you are looking at, with the comparison you chose, without signing in to eSocial. Give it only to people who should see the figures.")}</p>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { go } from "../app";
 import { fmtTime, STATUS, useApp, ymd } from "../ctx";
-import { Empty, Nets, Pill } from "../ui";
+import { Empty, Nets, Pill, ask } from "../ui";
 
 const MONTHS: [string, string][] = [["Ιανουάριος", "January"], ["Φεβρουάριος", "February"], ["Μάρτιος", "March"], ["Απρίλιος", "April"], ["Μάιος", "May"], ["Ιούνιος", "June"], ["Ιούλιος", "July"], ["Αύγουστος", "August"], ["Σεπτέμβριος", "September"], ["Οκτώβριος", "October"], ["Νοέμβριος", "November"], ["Δεκέμβριος", "December"]];
 const DOW: [string, string][] = [["Δευ", "Mon"], ["Τρί", "Tue"], ["Τετ", "Wed"], ["Πέμ", "Thu"], ["Παρ", "Fri"], ["Σάβ", "Sat"], ["Κυρ", "Sun"]];
@@ -46,7 +46,7 @@ export function Calendar() {
     setOver("");
     const p = posts.find(x => x.id === id);
     if (!p || !p.can.edit || ymd(new Date(p.scheduled_at)) === key) return;
-    if (["approved", "scheduled", "review"].includes(p.status) && !confirm(L("Η ανάρτηση θα επιστρέψει για έγκριση. Συνέχεια;", "The post will go back for approval. Continue?"))) return;
+    if (["approved", "scheduled", "review"].includes(p.status) && !await ask(L("Η ανάρτηση θα επιστρέψει για έγκριση. Συνέχεια;", "The post will go back for approval. Continue?"))) return;
     const [y, m, d] = key.split("-").map(Number); const at = new Date(p.scheduled_at); at.setFullYear(y, m - 1, d);
     try { await api.put(`/posts/${id}`, { scheduled_at: at.toISOString() }); toast(L("Η ημερομηνία άλλαξε.", "Date changed.")); load(); } catch (e) { err(e); }
   };

@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
-import { Empty, Field, Modal } from "../ui";
+import { Empty, Field, ICON, Modal, ask } from "../ui";
 import { CardMaker } from "./Cards";
 import { BrandGuide, Folder, FolderBar, FolderPick } from "./LibraryExtras";
 
@@ -223,7 +223,7 @@ export function Library() {
   // what is uploaded while a folder is open goes into that folder as well
   const file = async (list: any[]) => { if (folder) { for (const a of list) await api.put(`/folders/${folder}/assets/${a.id}`).catch(err); loadFolders(); } };
   const del = async (a: any) => {
-    if (!confirm(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
+    if (!await ask(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
     try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
   };
   return <div className={"stack" + (over ? " dropping" : "")} onDragOver={e => { if (up && !modal && hasFiles(e)) { e.preventDefault(); setOver(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={drop}>
@@ -235,7 +235,7 @@ export function Library() {
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
     <div className="shelves" role="group" aria-label={L("Φάκελοι της βιβλιοθήκης", "Library folders")}>
-      {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k} onClick={() => setShelf(k)}><span aria-hidden="true">{k ? "📁" : "🗂"}</span> {L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
+      {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k} onClick={() => setShelf(k)}>{k ? ICON.folder : ICON.stack}{L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
     </div>
     {SHELF.find(x => x[0] === shelf)?.[3] && <p className="small muted" style={{ margin: 0 }}>{L(SHELF.find(x => x[0] === shelf)![3]!, SHELF.find(x => x[0] === shelf)![4]!)}</p>}
     <FolderBar folders={folders} cur={folder} setCur={setFolder} reload={loadFolders} />

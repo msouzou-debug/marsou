@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { go } from "../app";
 import { fmtDT, fsz, KIND, toLocalInput, useApp } from "../ctx";
-import { Empty, Field, Modal, Pill, Thumb } from "../ui";
+import { Empty, Field, Modal, Pill, Thumb, ask } from "../ui";
 import { DecisionBar, History } from "./Approvals";
 import { Templates } from "./Admin";
 import { CardMaker } from "./Cards";
@@ -95,13 +95,13 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
     } catch (e) { err(e); } finally { setBusy(false); }
   };
   const reload = () => api.get(`/posts/${d.id}`).then(fromServer).catch(err);
-  const clear = () => {
+  const clear = async () => {
     const used = d.text_el || d.text_en || d.asset_ids.length || d.accounts.length || d.scheduled_at;
-    if (used && !confirm(L("Να καθαριστεί η ανάρτηση; Ό,τι γράψατε θα χαθεί.", "Clear this post? What you wrote will be lost."))) return;
+    if (used && !await ask(L("Να καθαριστεί η ανάρτηση; Ό,τι γράψατε θα χαθεί.", "Clear this post? What you wrote will be lost."))) return;
     setD(blank()); setAi(null); setTopic(""); setNote(""); setBlockers([]); dirty.current = false;
   };
-  const del = async () => { if (!confirm(L("Διαγραφή της ανάρτησης;", "Delete this post?"))) return; try { await api.del(`/posts/${d.id}`); toast(L("Διαγράφηκε.", "Deleted.")); go("calendar"); } catch (e) { err(e); } };
-  const published = async () => { if (!confirm(L("Η ανάρτηση δημοσιεύτηκε στα δίκτυα; Μετά δεν αλλάζει.", "Has this post gone out on the networks? It can't be changed afterwards."))) return; try { await api.post(`/posts/${d.id}/published`); reload(); } catch (e) { err(e); } };
+  const del = async () => { if (!await ask(L("Διαγραφή της ανάρτησης;", "Delete this post?"))) return; try { await api.del(`/posts/${d.id}`); toast(L("Διαγράφηκε.", "Deleted.")); go("calendar"); } catch (e) { err(e); } };
+  const published = async () => { if (!await ask(L("Η ανάρτηση δημοσιεύτηκε στα δίκτυα; Μετά δεν αλλάζει.", "Has this post gone out on the networks? It can't be changed afterwards."))) return; try { await api.post(`/posts/${d.id}/published`); reload(); } catch (e) { err(e); } };
   const addNote = async () => { try { await api.post(`/posts/${d.id}/comments`, { text: note }); setNote(""); reload(); } catch (e) { err(e); } };
 
   const assist = async (action: string, text: string, extra: any = {}) => {
@@ -165,8 +165,8 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         {manual.length > 0 && <div className="box info" style={{ marginTop: 8 }}>{L(`${manual.map(n => meta.nets[n].n).join(", ")} Story: δεν δημοσιεύεται αυτόματα. Ανεβαίνει από το κινητό.`, `${manual.map(n => meta.nets[n].n).join(", ")} Story: not published automatically. It goes out from the phone.`)}</div>}
 
         {tpls.some(t => !t.card) && ["draft", "changes"].includes(d.status) && <Field label={L("Ξεκινήστε από πρότυπο", "Start from a template")} opt={L("προαιρετικό", "optional")}>
-          <select value="" onChange={e => { const t = tpls.find(x => String(x.id) === e.target.value); if (!t) return;
-            if ((d.text_el.trim() || d.text_en.trim()) && !confirm(L("Το κείμενο που έχετε γράψει θα αντικατασταθεί. Συνέχεια;", "The text you have written will be replaced. Continue?"))) return;
+          <select value="" onChange={async e => { const t = tpls.find(x => String(x.id) === e.target.value); if (!t) return;
+            if ((d.text_el.trim() || d.text_en.trim()) && !await ask(L("Το κείμενο που έχετε γράψει θα αντικατασταθεί. Συνέχεια;", "The text you have written will be replaced. Continue?"))) return;
             set({ text_el: t.text_el, text_en: t.text_en || "" }); }}>
             <option value="">{L("Επιλέξτε πρότυπο…", "Choose a template…")}</option>{tpls.filter(t => !t.card).map(t => <option key={t.id} value={t.id}>{B(t)}</option>)}</select></Field>}
         {editPerm?.full && <div className="row" style={{ marginTop: 4, gap: 6 }}>
@@ -227,7 +227,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
 
     <div className="stack">
       {post && post.can.approve && <section className="card stack"><h2>{L("Έγκριση", "Approval")}</h2><DecisionBar post={post} onDone={reload} /></section>}
-      {!ro && <section className="card" style={{ borderStyle: "dashed", borderColor: "var(--blue)" }}>
+      {!ro && <section className="card" style={{ background: "var(--blue-soft)", boxShadow: "none" }}>
         <h2>{L("Βοηθός σύνταξης", "Writing assistant")}</h2>
         <p className="small muted" style={{ margin: "4px 0 8px" }}>{meta.ai_stub ? L("Δοκιμαστική λειτουργία: ο βοηθός δεν έχει συνδεθεί ακόμη και δίνει έτοιμες απαντήσεις.", "Test mode: the assistant is not connected yet and gives canned answers.") : L("Ο βοηθός προτείνει, εσείς αποφασίζετε. Τίποτα δεν αποθηκεύεται ούτε στέλνεται χωρίς εσάς.", "The assistant suggests, you decide. Nothing is saved or sent without you.")}</p>
         <div className="row"><input type="text" style={{ flex: "1 1 180px" }} value={topic} onChange={e => setTopic(e.target.value)} aria-label={L("Θέμα", "Topic")} placeholder={L("Θέμα, π.χ. «αντιγριπικό εμβόλιο για άνω των 65»", "Topic, e.g. “flu vaccine for people over 65”")} />

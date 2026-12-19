@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, inbox, mailer, mailfile, rules, runtime
+from .. import ai, audit, auth, inbox, mailer, mailfile, rules, runtime, spokes
 from ..storage import new_key, store
 from . import library
 from ..common import TZ, iso, today
@@ -105,6 +105,9 @@ def count(user: User = Depends(auth.current_user), db: Session = Depends(get_db)
     for name, listen in (("inbox", False), ("listen", True)):
         base = _visible(db, user, listen)
         res[name] = 0 if base is None else db.scalar(select(func.count()).select_from(base.where(InboxItem.status == "new").subquery()))
+    if auth.grant(user, "spokes.edit"):   # enquiries that are overdue or due within a day, for the spokesperson's badge
+        c = spokes.enquiry_counts(db, now(), now())
+        res["enq"] = c["overdue"] + c["due_24h"]
     return res
 
 

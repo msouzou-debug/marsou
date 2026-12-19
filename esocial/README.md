@@ -226,6 +226,14 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   them (`posts.health_day_id`, the tick under the date) show under "Needs attention"; one e-mail a day after 08:00 to
   active editors and approvers on the exact lead days (marker `_keydays_day`); `POST /api/health-days/{id}/proposal`
   returns a first text (assistant draft, or a starter line with a gap). Migration 0019.
+- **v1.19 and v1.20 (19/12/2026), owner's request "build the look package then the spokesperson package".** Look: new
+  tokens in `styles.css` (borderless cards, filled buttons, `.ptabs`, `.seg` track), side menu in four groups with
+  "New post" as a button, account menu on the user's name (language, password, share, install, hard refresh, version,
+  sign out), the app's own confirm dialog (`ask()` in `ui.tsx`, replaces every `confirm()`), page name in the browser
+  tab. Spokesperson: `today` block in `/api/spokes/summary`, `GET /api/enquiries/{id}/related`, `enq` in
+  `/api/inbox/count`, enquiry groups and time left, landing page and phone bar for a user who holds only the
+  spokesperson role. Not asked, decided here: "due" means overdue or within 24 hours; Admin and Manuals stay in the
+  side menu under "System"; the "Coming later" note was removed. Screenshots: `node docs/screenshots.js` now takes all 18.
 - **v1.18 (18/12/2026), owner's requests.** New shared folder `design` ("Υλικό γραφίστα", `assets.design`), filed
   after guide and logo; migration 0020 moves every `brand` file there (the owner said none were logos) and flags the
   two card captions (`post_templates.card` = `doctor` | `equipment`). Upload and edit forms have one Folder select
@@ -352,8 +360,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.18.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.18.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.18.xlsx` | 164 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.18.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.20.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.20.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.20.xlsx` | 170 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.20.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

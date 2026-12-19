@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { AppCtx, Ctx, Lang, fmtDay } from "./ctx";
 import { ICON } from "./ui";
@@ -15,7 +15,7 @@ import { Stats } from "./pages/Stats";
 import { Inbox, Listening } from "./pages/Inbox";
 import { Spokes } from "./pages/Spokes";
 import { Help, HELP } from "./pages/Help";
-import { Modal } from "./ui";
+import { Modal, setAsker } from "./ui";
 
 const parse = () => { const [view = "overview", arg, arg2] = location.hash.replace(/^#\/?/, "").split("/"); return { view: view || "overview", arg, arg2 }; };
 export const go = (path: string) => { location.hash = "#/" + path; };
@@ -100,9 +100,14 @@ export function App() {
   const [pwOpen, setPwOpen] = useState(false);
   const [ver, setVer] = useState<any>(null);
   const [verOpen, setVerOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [asking, setAsking] = useState<{ text: string; done: (ok: boolean) => void } | null>(null);
+  useEffect(() => { setAsker(text => new Promise<boolean>(done => setAsking({ text, done }))); }, []);
+  const answer = (ok: boolean) => { asking?.done(ok); setAsking(null); };
   const timer = useRef<any>();
 
-  useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const f = () => { setRoute(parse()); setDrawer(false); setUserOpen(false); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const reloadMeta = useCallback(async () => {
@@ -158,51 +163,67 @@ export function App() {
   </div></main>;
 
   const { L, can } = ctx;
-  const NAV: [string, string, string, boolean][] = [
-    ["overview", L("Επισκόπηση", "Overview"), "overview", true],
-    ["calendar", L("Ημερολόγιο", "Calendar"), "calendar", true],
-    ["compose", L("Νέα ανάρτηση", "New post"), "compose", can("post.edit")],
-    ["approvals", L("Εγκρίσεις", "Approvals"), "approvals", true],
-    ["inbox", L("Εισερχόμενα", "Inbox"), "inbox", can("inbox.view")],
-    ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view")],
-    ["ideas", L("Ιδέες", "Ideas"), "ideas", true],
-    ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view")],
-    ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view")],
-    ["listen", L("Παρακολούθηση αναφορών", "Listening"), "listen", can("stats.view")],
-    ["spokes", L("Εκπρόσωπος Τύπου", "Spokesperson"), "spokes", can("spokes.view")],
-    ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share")],
-    ["help", L("Εγχειρίδια", "Manuals"), "help", true],
+  // Someone who works the spokesperson's desk and writes no posts gets that desk as the first screen and on the phone's bottom bar.
+  const desk = can("spokes.view") && !can("post.edit") && meta.me.roles.some((r: any) => r.role === "spokes");
+  if (desk && !location.hash.replace(/^#\/?/, "")) { location.replace("#/spokes"); }
+  // The menu in groups. "New post" is a button above the list; account and app actions sit in the menu behind the person's name.
+  const NAV: [string, string, string, boolean, string][] = [
+    ["overview", L("Επισκόπηση", "Overview"), "overview", true, "c"],
+    ["calendar", L("Ημερολόγιο", "Calendar"), "calendar", true, "c"],
+    ["approvals", L("Εγκρίσεις", "Approvals"), "approvals", true, "c"],
+    ["campaigns", L("Εκστρατείες", "Campaigns"), "campaigns", can("camp.view"), "c"],
+    ["ideas", L("Ιδέες", "Ideas"), "ideas", true, "c"],
+    ["library", L("Βιβλιοθήκη πολυμέσων", "Media library"), "library", can("lib.view"), "c"],
+    ["inbox", L("Εισερχόμενα", "Inbox"), "inbox", can("inbox.view"), "m"],
+    ["listen", L("Παρακολούθηση αναφορών", "Listening"), "listen", can("stats.view"), "m"],
+    ["spokes", L("Εκπρόσωπος Τύπου", "Spokesperson"), "spokes", can("spokes.view"), "m"],
+    ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view"), "r"],
+    ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share"), "s"],
+    ["help", L("Εγχειρίδια", "Manuals"), "help", true, "s"],
   ];
+  const GROUP: Record<string, string> = { c: L("Περιεχόμενο", "Content"), m: L("Κοινό και ΜΜΕ", "Public and media"), r: L("Αναφορές", "Reports"), s: L("Σύστημα", "System") };
   const nav = NAV.filter(n => n[3]);
-  const title = (nav.find(n => n[0] === route.view) || NAV[0])[1];
+  const title = route.view === "compose" ? L("Νέα ανάρτηση", "New post") : (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
   const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, spokes: Spokes, admin: Admin, help: Help }[route.view] as any || Overview;
+  document.title = `${title} · eSocial`;
+  const initials = (meta.me.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
+  const roles = meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ");
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">
       {drawer && <div className="scrim" style={{ zIndex: 25, background: "rgba(20,30,40,.4)" }} onClick={() => setDrawer(false)} />}
+      {userOpen && <div style={{ position: "fixed", inset: 0, zIndex: 29 }} onClick={() => setUserOpen(false)} />}
       <aside className={"side" + (drawer ? " open" : "")}>
         <div className="brand"><a href="#/overview"><img src="/logo/esocial_logo.svg" alt="eSocial" /></a></div>
+        {can("post.edit") && <div className="newpost"><a className="btn p" href="#/compose">{ICON.compose}{L("Νέα ανάρτηση", "New post")}</a></div>}
         <nav className="nav" aria-label={L("Κύριο μενού", "Main menu")}>
-          {nav.map(([v, label, icon]) => <a key={v} href={"#/" + v} aria-current={cur(v)}>{ICON[icon]}<span>{label}</span>
-            {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}
-            {(v === "inbox" || v === "listen") && inboxCount[v] > 0 && <span className="count" aria-label={L(`${inboxCount[v]} νέα`, `${inboxCount[v]} new`)}>{inboxCount[v]}</span>}</a>)}
+          {nav.map(([v, label, icon, , g], i) => <Fragment key={v}>
+            {(i === 0 || nav[i - 1][4] !== g) && <div className="sect">{GROUP[g]}</div>}
+            <a href={"#/" + v} aria-current={cur(v)}>{ICON[icon]}<span>{label}</span>
+              {v === "approvals" && reviewCount > 0 && <span className="count" aria-label={L(`${reviewCount} σε αναμονή`, `${reviewCount} waiting`)}>{reviewCount}</span>}
+              {v === "spokes" && inboxCount.enq > 0 && <span className="count" style={{ background: "var(--neg)" }} aria-label={L(`${inboxCount.enq} ερωτήματα λήγουν ή έληξαν`, `${inboxCount.enq} enquiries due or overdue`)}>{inboxCount.enq}</span>}
+              {(v === "inbox" || v === "listen") && inboxCount[v] > 0 && <span className="count" aria-label={L(`${inboxCount[v]} νέα`, `${inboxCount[v]} new`)}>{inboxCount[v]}</span>}</a>
+          </Fragment>)}
         </nav>
-        <details className="later"><summary>{L("Έρχονται αργότερα", "Coming later")}</summary>
-          <ul><li>{L("Απευθείας δημοσίευση στα δίκτυα, σελίδα συνδέσμων (φάση 2)", "Publishing straight to the networks, link page (phase 2)")}</li></ul></details>
-        <details className="later"><summary>{L("Εγκατάσταση στο κινητό", "Install on your phone")}</summary>
-          <ul><li>{L("iPhone: ανοίξτε το eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».", "iPhone: open eSocial in Safari, tap Share, then “Add to Home Screen”.")}</li>
-            <li>{L("Android: ανοίξτε το στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».", "Android: open it in Chrome, tap the three-dot menu, then “Install app”.")}</li></ul></details>
-        <div className="foot"><img src="/okypy_logo_full.png" alt="ΟΚΥπΥ / SHSO" />
-          <div>{meta.me.name}</div>
-          <div>{meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ")}</div>
-          <div className="row" style={{ marginTop: 8, gap: 6 }}>
-            <button className="btn sm" onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
-            {meta.me.local && <button className="btn sm" onClick={() => setPwOpen(true)}>{L("Αλλαγή κωδικού", "Change password")}</button>}</div>
-          <div className="row" style={{ marginTop: 6, gap: 6, flexWrap: "wrap" }}>
-            <button className="btn sm" onClick={share} title={L("Αντιγράφει τη διεύθυνση του eSocial για να τη στείλετε σε συνάδελφο", "Copies the eSocial address to send to a colleague")}>{L("Κοινή χρήση", "Share")}</button>
-            <button className="btn sm" onClick={hardRefresh} title={L("Φορτώνει ξανά την εφαρμογή από τον διακομιστή, χωρίς αποθηκευμένα αρχεία του browser", "Loads the app again from the server, without the browser's stored files")}>{L("Πλήρης ανανέωση", "Hard refresh")}</button>
-            <button className="btn sm" onClick={() => setVerOpen(true)}>{L("Έκδοση", "Version")} {ver?.version || ""}</button></div>
+        <div className="foot">
+          {userOpen && <div className="umenu" role="menu" aria-label={L("Λογαριασμός και εφαρμογή", "Account and app")}>
+            <div className="lbl"><span>{L("Γλώσσα", "Language")}</span><LangSwitch lang={lang} setLang={setLang} /></div>
+            <hr />
+            {meta.me.local && <button className="mi" role="menuitem" onClick={() => { setUserOpen(false); setPwOpen(true); }}>{L("Αλλαγή κωδικού", "Change password")}</button>}
+            <button className="mi" role="menuitem" onClick={() => { setUserOpen(false); share(); }} title={L("Αντιγράφει τη διεύθυνση του eSocial για να τη στείλετε σε συνάδελφο", "Copies the eSocial address to send to a colleague")}>{L("Κοινή χρήση της διεύθυνσης", "Share the address")}</button>
+            <button className="mi" role="menuitem" onClick={() => { setUserOpen(false); setPhoneOpen(true); }}>{L("Εγκατάσταση στο κινητό", "Install on your phone")}</button>
+            <button className="mi" role="menuitem" onClick={hardRefresh} title={L("Φορτώνει ξανά την εφαρμογή από τον διακομιστή, χωρίς αποθηκευμένα αρχεία του browser", "Loads the app again from the server, without the browser's stored files")}>{L("Πλήρης ανανέωση", "Hard refresh")}</button>
+            <button className="mi" role="menuitem" onClick={() => { setUserOpen(false); setVerOpen(true); }}>{L("Έκδοση", "Version")} {ver?.version || ""}</button>
+            <hr />
+            <button className="mi neg" role="menuitem" onClick={() => api.post("/auth/logout").then(() => location.reload())}>{L("Αποσύνδεση", "Sign out")}</button>
+            <img className="okypy" src="/okypy_logo_full.png" alt="ΟΚΥπΥ / SHSO" />
+          </div>}
+          <button className="ubtn" aria-haspopup="menu" aria-expanded={userOpen} onClick={() => setUserOpen(!userOpen)}>
+            <span className="av" aria-hidden="true">{initials}</span>
+            <span className="nm"><b>{meta.me.name}</b><span>{roles}</span></span>
+            <span aria-hidden="true" style={{ width: 16, height: 16, flex: "none", color: "var(--muted)" }}>{ICON.chev}</span>
+          </button>
         </div>
       </aside>
       <div className="main">
@@ -211,19 +232,23 @@ export function App() {
           <h1>{title}</h1>
           {meta.env !== "prod" && <span className="envtag">{meta.env.toUpperCase()}</span>}
           <span className="sp" />
-          <span className="who muted small">{meta.me.name}</span>
-          <button className="btn" onClick={() => setHelpOpen(true)} aria-label={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} style={{ fontWeight: "bold", minWidth: 40, justifyContent: "center" }}>?</button>
-          <LangSwitch lang={lang} setLang={setLang} />
+          <button className="btn icon" onClick={() => setHelpOpen(true)} aria-label={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} title={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} style={{ fontWeight: "bold" }}>?</button>
         </header>
         <main className="content"><Page key={route.view + (route.arg || "") + (route.arg2 || "")} arg={route.arg} arg2={route.arg2} /></main>
       </div>
-      <nav className="tabbar" aria-label={L("Γρήγορη πλοήγηση", "Quick navigation")}>
+      {desk ? <nav className="tabbar" aria-label={L("Γρήγορη πλοήγηση", "Quick navigation")}>
+        <a href="#/spokes" aria-current={route.view === "spokes" && !route.arg ? "page" : undefined}>{ICON.spokes}{L("Ενημέρωση", "Briefing")}</a>
+        {can("spokes.edit") && <a href="#/spokes/enq" aria-current={route.view === "spokes" && route.arg === "enq" ? "page" : undefined}>{ICON.inbox}{L("Ερωτήματα", "Enquiries")}{inboxCount.enq > 0 && <span className="count">{inboxCount.enq}</span>}</a>}
+        <a href="#/spokes/qa" aria-current={route.view === "spokes" && route.arg === "qa" ? "page" : undefined}>{ICON.help}{L("Ε&Α", "Q&A")}</a>
+        <a href="#/spokes/st" aria-current={route.view === "spokes" && route.arg === "st" ? "page" : undefined}>{ICON.campaigns}{L("Δηλώσεις", "Statements")}</a>
+        <button type="button" onClick={() => setDrawer(true)}>{ICON.menu}{L("Περισσότερα", "More")}</button>
+      </nav> : <nav className="tabbar" aria-label={L("Γρήγορη πλοήγηση", "Quick navigation")}>
         <a href="#/overview" aria-current={cur("overview")}>{ICON.overview}{L("Αρχική", "Home")}</a>
         <a href="#/calendar" aria-current={cur("calendar")}>{ICON.calendar}{L("Ημερολόγιο", "Calendar")}</a>
         {can("post.edit") && <a href="#/compose" aria-current={cur("compose")}>{ICON.compose}{L("Νέα", "New")}</a>}
         <a href="#/approvals" aria-current={cur("approvals")}>{ICON.approvals}{L("Εγκρίσεις", "Approvals")}{reviewCount > 0 && <span className="count">{reviewCount}</span>}</a>
         <a href="#/library" aria-current={cur("library")}>{ICON.library}{L("Αρχεία", "Files")}</a>
-      </nav>
+      </nav>}
       {helpOpen && (() => { const h = (HELP[route.view] || HELP.overview)[lang]; return <Modal title={h[0]} onClose={() => setHelpOpen(false)}>
         <p style={{ marginTop: 0 }}>{h[1]}</p>
         <div className="row"><span className="sp" /><a className="btn p" href="#/help" onClick={() => setHelpOpen(false)}>{L("Εγχειρίδια", "Manuals")}</a></div></Modal>; })()}
@@ -233,6 +258,12 @@ export function App() {
         <p className="muted" style={{ marginTop: 0 }}>{L("Εγκατεστημένη έκδοση", "Installed version")}: <b>{ver.version}</b>{ver.build && <> ({ver.build})</>}</p>
         {ver.log.map((e: any) => <div key={e.v} style={{ marginTop: 10 }}><b>{e.v}</b> <span className="muted">· {fmtDay(e.date)}</span>
           <ul style={{ margin: "2px 0 0" }}>{(lang === "el" ? e.el : e.en).map((t: string, i: number) => <li key={i}>{t}</li>)}</ul></div>)}</Modal>}
+      {phoneOpen && <Modal title={L("Εγκατάσταση στο κινητό", "Install on your phone")} onClose={() => setPhoneOpen(false)}>
+        <ul style={{ margin: 0, paddingLeft: 18 }}><li>{L("iPhone: ανοίξτε το eSocial στο Safari, πατήστε «Κοινή χρήση» και μετά «Προσθήκη στην οθόνη Αφετηρίας».", "iPhone: open eSocial in Safari, tap Share, then “Add to Home Screen”.")}</li>
+          <li>{L("Android: ανοίξτε το στο Chrome, πατήστε το μενού με τις τρεις τελείες και μετά «Εγκατάσταση εφαρμογής».", "Android: open it in Chrome, tap the three-dot menu, then “Install app”.")}</li></ul></Modal>}
+      {asking && <Modal title={L("Επιβεβαίωση", "Please confirm")} onClose={() => answer(false)}>
+        <p style={{ marginTop: 0, whiteSpace: "pre-wrap" }}>{asking.text}</p>
+        <div className="row"><span className="sp" /><button className="btn" onClick={() => answer(false)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" autoFocus onClick={() => answer(true)}>{L("Συνέχεια", "Continue")}</button></div></Modal>}
       {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
     </div>
   </AppCtx.Provider>;

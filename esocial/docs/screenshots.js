@@ -2,7 +2,7 @@
 // Usage: node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv
 const { chromium, devices } = require('playwright');
 const [BASE, OUT, CSV] = process.argv.slice(2);
-const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έγκρισης/, admin: /^Διαχειριστής/ };
+const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έγκρισης/, admin: /^Διαχειριστής/, spokes: /Εκπρόσωπος Τύπου/ };
 
 (async () => {
   const b = await chromium.launch();
@@ -10,7 +10,7 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     const ctx = await b.newContext({ viewport: { width: 1360, height: 850 }, deviceScaleFactor: 1.5, locale: 'el-GR', timezoneId: 'Asia/Nicosia', ...opts });
     await ctx.addInitScript(l => localStorage.setItem('esocial.lang', l), lang);
     const p = await ctx.newPage();
-    await p.goto(BASE + '/'); await p.getByRole('button', { name: WHO[who] }).click(); await p.waitForSelector('.nav');
+    await p.goto(BASE + '/'); await p.getByRole('button', { name: WHO[who] }).first().click(); await p.waitForSelector('.nav');
     return p;
   };
   const shot = async (p, path, name, wait) => { await p.goto(`${BASE}/#/${path}`); if (wait) await p.waitForSelector(wait); await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/${name}.png` }); };
@@ -34,7 +34,8 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await shot(ed, 'inbox', `inbox_${lang}`, 'article');
     await shot(ed, 'listen', `listen_${lang}`, 'article');
     await ed.goto(`${BASE}/#/inbox`); await ed.getByRole('button', { name: /^Τάσεις$|^Trends$/ }).click(); await ed.waitForSelector('svg[role=img]'); await ed.waitForTimeout(500); await ed.screenshot({ path: `${OUT}/trends_${lang}.png` });
-    await ed.getByRole('button', { name: /Εισαγωγή CSV|Import CSV/ }).click();
+    await ed.goto(`${BASE}/#/stats`); await ed.waitForSelector('svg[role=img]');
+    await ed.getByRole('button', { name: /Εισαγωγή στατιστικών|Import statistics/ }).click();
     await ed.getByRole('dialog').locator('input[type=file]').setInputFiles(CSV);
     await ed.getByRole('dialog').locator('select').nth(1).selectOption('mdy');
     await ed.getByRole('dialog').getByRole('button', { name: /Έλεγχος αρχείου|Check the file/ }).click();
@@ -46,6 +47,15 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await shot(ad, 'admin', `users_${lang}`, 'table');
     await ad.getByRole('button', { name: /Πρότυπα αναρτήσεων|Post templates/ }).click(); await ad.waitForTimeout(500);
     await ad.screenshot({ path: `${OUT}/templates_${lang}.png` });
+    await ed.goto(`${BASE}/#/compose`); await ed.getByRole('button', { name: /Δημιουργία κάρτας|Make a card/ }).click(); await ed.waitForSelector('.cardpick button');
+    await ed.locator('.cardpick button', { hasText: /πορτρέτο|portrait/i }).first().click();
+    const tb = ed.locator('[role=dialog] input[type=text]');
+    await tb.nth(1).fill('Χρήστος Δοκιμαστικός'); await tb.nth(2).fill('Παιδίατρος'); await tb.nth(3).fill('Γενικό Νοσοκομείο Αμμοχώστου');
+    await ed.waitForSelector('.cardprev img'); await ed.waitForTimeout(1200); await ed.screenshot({ path: `${OUT}/card_${lang}.png` });
+    const sp = await open('spokes', lang);
+    await sp.goto(`${BASE}/#/spokes`); await sp.waitForSelector('.kpis'); await sp.getByRole('button', { name: /^7 ημέρες$|^7 days$/ }).click(); await sp.waitForTimeout(700); await sp.screenshot({ path: `${OUT}/spokes_${lang}.png` });
+    await sp.goto(`${BASE}/#/spokes/enq`); await sp.waitForSelector('tr.pick'); await sp.locator('tr.pick').first().click(); await sp.waitForTimeout(700);
+    await sp.screenshot({ path: `${OUT}/enquiry_${lang}.png` });
     const ph = await open('editor', lang, { ...devices['iPhone 13'], deviceScaleFactor: 2 });
     await shot(ph, 'overview', `mobile_${lang}`);
   }

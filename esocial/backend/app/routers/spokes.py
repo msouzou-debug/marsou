@@ -1,5 +1,5 @@
 """The spokesperson's screen: the media picture, prepared questions and answers, journalists' enquiries."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -24,7 +24,16 @@ def summary(days: int = 1, user: User = Depends(view), db: Session = Depends(get
         raise HTTPException(422, "days: 1, 7 or 30")
     s = spokes.summary(db, days)
     can = bool(auth.grant(user, "spokes.edit"))
-    return {"days": days, "from": iso(s["from"]), "to": iso(s["to"]), "now": s["now"], "before": s["before"],
+    at = now()
+    day = s if days == 1 else spokes.summary(db, 1)
+    # What needs the spokesperson today, whatever period is shown: enquiries overdue or due within 24 hours (no journalist details),
+    # the negative items of the last 24 hours, and what was said since yesterday.
+    due = [e for e in spokes.enquiry_counts(db, at, at, at)["rows"] if e.deadline and e.deadline < at + timedelta(hours=24)] if can else []
+    since = (at - timedelta(days=1)).date()
+    today = {"due": [{"id": e.id, "topic": e.topic, "outlet": e.outlet, "deadline": iso(e.deadline), "overdue": e.deadline < at} for e in due[:20]],
+             "negative": [{"id": r.id, "text": r.text[:240], "author": r.author, "received_at": iso(r.received_at)} for r in day["negative"][:5]], "negative_n": len(day["negative"]),
+             "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet} for x in db.scalars(select(Statement).where(Statement.said_on >= since).order_by(Statement.said_on.desc()).limit(10))]}
+    return {"days": days, "today": today, "from": iso(s["from"]), "to": iso(s["to"]), "now": s["now"], "before": s["before"],
             "negative": [{"id": r.id, "kind": r.kind, "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in s["negative"]],
             # every item of the period, so that a click on a tone box lists what is behind the number
             "items": [{"id": r.id, "kind": r.kind, "tone": r.tone or "", "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in s["items"]],
@@ -252,8 +261,8 @@ async def from_mail(file: UploadFile = File(...), user: User = Depends(edit), db
             "received_at": iso(m["date"]) if m["date"] else None, "kind": m["kind"]}
 
 
-def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
-    """What has been agreed or said on this subject: the material a draft reply may use."""
+def _related(db: Session, topic: str, question: str) -> tuple[list[QaItem], list[Statement]]:
+    """Agreed answers and earlier statements on the same subject, closest first. Starter answers with gaps are left out."""
     words = {w for w in inbox.fold(topic + " " + question).split() if len(w) > 3}
     tp = inbox.fold(topic)
 
@@ -262,12 +271,27 @@ def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
         return (5 if tp and (tp in hay or inbox.fold(texts[0]) in tp) else 0) + sum(1 for w in words if w in hay)
 
     qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem).where(QaItem.template.is_(False)))), key=lambda x: -x[0])
-    qa = [r for n, r in qa if n >= 2][:8]
     sts = sorted(((near(s.topic, s.text), s) for s in db.scalars(select(Statement).order_by(Statement.said_on.desc()).limit(300))), key=lambda x: -x[0])
-    sts = [s for n, s in sts if n >= 2][:5]
+    return [r for n, r in qa if n >= 2][:8], [s for n, s in sts if n >= 2][:5]
+
+
+def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
+    """What has been agreed or said on this subject: the material a draft reply may use."""
+    qa, sts = _related(db, topic, question)
     parts = ["AGREED ANSWERS (questions and answers sheet):"] + ([f"- Θέμα: {r.topic}\n  Ερώτηση: {r.question}\n  Απάντηση: {r.answer}" for r in qa] or ["- none"])
     parts += ["", "EARLIER STATEMENTS of the organisation:"] + ([f"- {s.said_on.strftime('%d/%m/%Y')}, {s.topic}: {s.text[:1200]}" for s in sts] or ["- none"])
     return "\n".join(parts), len(qa), len(sts), (qa[0].answer if qa else "")
+
+
+@router.get("/enquiries/{eid}/related")
+def enquiry_related(eid: int, user: User = Depends(edit), db: Session = Depends(get_db)):
+    """What the desk already holds on the subject of an enquiry, to read beside it and copy from."""
+    e = db.get(Enquiry, eid)
+    if not e:
+        raise HTTPException(404, "Not found")
+    qa, sts = _related(db, e.topic, e.question)
+    return {"qa": [{"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer} for r in qa[:4]],
+            "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet, "text": x.text[:1500]} for x in sts[:3]]}
 
 
 @router.post("/spokes/draft")

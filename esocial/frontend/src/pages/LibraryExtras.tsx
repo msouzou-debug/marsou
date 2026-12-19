@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, useApp } from "../ctx";
-import { Empty, Modal } from "../ui";
+import { Empty, Modal, ask } from "../ui";
 
 export type Folder = { id: number; parent_id: number | null; name: string; count: number };
 /** The user's folders as a flat list in tree order, each with its depth. */
@@ -29,7 +29,7 @@ export function FolderBar({ folders, cur, setCur, reload }: { folders: Folder[];
     try { await api.put(`/folders/${cur}`, { name }); reload(); } catch (e) { err(e); }
   };
   const del = async () => {
-    if (!confirm(L(`Διαγραφή του φακέλου «${sel!.name}» και των υποφακέλων του; Τα αρχεία μένουν στη βιβλιοθήκη.`, `Delete the folder “${sel!.name}” and its subfolders? The files stay in the library.`))) return;
+    if (!await ask(L(`Διαγραφή του φακέλου «${sel!.name}» και των υποφακέλων του; Τα αρχεία μένουν στη βιβλιοθήκη.`, `Delete the folder “${sel!.name}” and its subfolders? The files stay in the library.`))) return;
     try { await api.del(`/folders/${cur}`); setCur(0); reload(); toast(L("Ο φάκελος διαγράφηκε. Τα αρχεία έμειναν στη βιβλιοθήκη.", "Folder deleted. The files stayed in the library.")); } catch (e) { err(e); }
   };
   return <div className="row folderbar">
