@@ -68,11 +68,11 @@ def test_quarterly_access_review(login):
 def test_manuals_in_the_app(login):
     ed = login(EDITOR)
     docs = ed.get("/api/docs-list").json()
-    assert {d["name"] for d in docs} == {"eSocial_Manual_v1.31.pdf", "eSocial_Manual_v1.31.docx", "eSocial_UAT_v1.31.xlsx"}
-    pdf = ed.get("/api/docs-file/eSocial_Manual_v1.31.pdf")
+    assert {d["name"] for d in docs} == {"eSocial_Manual_v1.32.pdf", "eSocial_Manual_v1.32.docx", "eSocial_UAT_v1.32.xlsx"}
+    pdf = ed.get("/api/docs-file/eSocial_Manual_v1.32.pdf")
     assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-"
     assert ed.get("/api/docs-file/..%2F..%2Fconfig.py").status_code == 404
-    assert TestClient(app).get("/api/docs-file/eSocial_Manual_v1.31.pdf").status_code == 401
+    assert TestClient(app).get("/api/docs-file/eSocial_Manual_v1.32.pdf").status_code == 401
 
 
 def test_version_log(login):

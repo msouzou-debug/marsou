@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { fmtDate, fmtDT, fmtTime, toLocalInput, useApp } from "../ctx";
+import { fmtDate, fmtDT, fmtTime, fsz, toLocalInput, useApp } from "../ctx";
 import { ask, Empty, Field, Modal, Thumb } from "../ui";
 
 /** Events of the Organisation: the register, what has to be done, who is invited and what came of it. Spokesperson and Marketing only. */
@@ -150,6 +150,7 @@ function EventPage({ id }: { id: number }) {
   const [sel, setSel] = useState<Set<string>>(new Set());   // ticked in the list of earlier guests
   const [pq, setPq] = useState("");
   const [summary, setSummary] = useState("");
+  const [withFiles, setWithFiles] = useState(true);   // the event's material goes with the invitation draft
   const [invLang, setInvLang] = useState<string>("el");   // invitations go out in Greek unless the user picks English, whatever the screen language
   const load = () => api.get(`/events/${id}`).then((x: any) => { setE(x); setSummary(x.summary || ""); }).catch(err);
   const loadCov = () => api.get(`/events/${id}/coverage`).then(setCov).catch(err);
@@ -258,12 +259,15 @@ function EventPage({ id }: { id: number }) {
         })()}
         <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
           {ed && <><select value={invLang} aria-label={L("Γλώσσα πρόσκλησης", "Invitation language")} onChange={x => setInvLang(x.target.value)}><option value="el">{L("Πρόσκληση στα ελληνικά", "Invitation in Greek")}</option><option value="en">{L("Πρόσκληση στα αγγλικά", "Invitation in English")}</option></select>
-            {mails.length ? <a className={"btn" + (someMailed && fresh.length ? "" : " p")} href={`/api/events/${id}/invitation?lang=${invLang}`} download onClick={() => setTimeout(load, 1500)}>{someMailed ? L(`Πρόχειρο για όλους (${mails.length})`, `Draft for everyone (${mails.length})`) : L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
+            {mails.length ? <a className={"btn" + (someMailed && fresh.length ? "" : " p")} href={`/api/events/${id}/invitation?lang=${invLang}${withFiles ? "" : "&attach=false"}`} download onClick={() => setTimeout(load, 1500)}>{someMailed ? L(`Πρόχειρο για όλους (${mails.length})`, `Draft for everyone (${mails.length})`) : L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
               : <button className="btn p" disabled>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</button>}
-            {someMailed && fresh.length > 0 && <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}&only=new`} download onClick={() => setTimeout(load, 1500)}>{L(`Πρόχειρο μόνο για τους νέους (${fresh.length})`, `Draft for the new guests only (${fresh.length})`)}</a>}
+            {someMailed && fresh.length > 0 && <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}&only=new${withFiles ? "" : "&attach=false"}`} download onClick={() => setTimeout(load, 1500)}>{L(`Πρόχειρο μόνο για τους νέους (${fresh.length})`, `Draft for the new guests only (${fresh.length})`)}</a>}
             <button className="btn" disabled={!mails.length} onClick={copy}>{L("Αντιγραφή διευθύνσεων", "Copy addresses")}</button></>}
           <a className="btn" href={`/api/events/${id}/guests.csv?lang=${lang}`} download>{L("Λίστα για την υποδοχή (Excel)", "List for the welcome desk (Excel)")}</a>
         </div>
+        {ed && <label className="check small"><input type="checkbox" checked={withFiles && e.mail.files > 0} disabled={!e.mail.files} onChange={x => setWithFiles(x.target.checked)} />
+          <span>{e.mail.files ? L(`Συνημμένο στο πρόχειρο το υλικό της εκδήλωσης: ${e.mail.files} αρχεία, ${fsz(e.mail.size)}.`, `Attach the event's material to the draft: ${e.mail.files} files, ${fsz(e.mail.size)}.`) : L("Η εκδήλωση δεν έχει υλικό για επισύναψη. Προσθέστε το στην καρτέλα «Υλικό».", "The event has no material to attach. Add it on the “Material” tab.")}
+            {e.mail.left_out > 0 && <b className="neg"> {L(`${e.mail.left_out} αρχεία μένουν εκτός (βίντεο, ή το μήνυμα θα ξεπερνούσε τα 20 MB): επισυνάψτε τα μόνοι σας ή στείλτε σύνδεσμο.`, `${e.mail.left_out} files are left out (video, or the message would pass 20 MB): attach them yourself or send a link.`)}</b>}</span></label>}
         <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Αν προσθέσετε προσκεκλημένους αργότερα, το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. If you add guests later, “Draft for the new guests only” makes a message for them alone. The list holds personal data: keep only what the event needs.")}</p>
       </div>}
 

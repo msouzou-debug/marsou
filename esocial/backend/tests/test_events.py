@@ -286,6 +286,15 @@ def test_event_material_goes_to_its_library_folder(login, db):
         fl = login(VIEWER).get("/api/events/folders").json()
         mine = [x for x in fl["events"] if x["event_id"] in (e["id"], e2["id"])]
         assert fl["top"] == top.id and [x["event_id"] for x in mine] == [e2["id"], e["id"]] and mine[0]["day"] == "2031-05-20" and mine[0]["files"] == 1 and mine[1]["thumb"]
+        # the material goes with the invitation draft, unless the user leaves it out
+        c.put(f"/api/events/{e['id']}", json={"attendees": [{"name": "Α", "email": "a@x.example"}]})
+        info = c.get(f"/api/events/{e['id']}").json()["mail"]
+        assert info["files"] == 3 and info["left_out"] == 0 and info["size"] > 0
+        m = email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation").content, policy=email.policy.default)
+        names = sorted(p.get_filename() for p in m.iter_attachments())
+        assert names == ["Αφίσα.png", "Πρόγραμμα.pdf", "Φωτογραφία.png"] and "Ημερομηνία" in m.get_body(preferencelist=("plain",)).get_content()
+        assert next(p for p in m.iter_attachments() if p.get_filename() == "Αφίσα.png").get_content() == PNG
+        assert not list(email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?attach=false").content, policy=email.policy.default).iter_attachments())
         # the event lists its material; taking a file out leaves it in the library; a file deleted from the library stops counting
         m = c.get(f"/api/events/{e2['id']}").json()
         assert m["files"] == 1 and [a["id"] for a in m["material"]] == [aid]

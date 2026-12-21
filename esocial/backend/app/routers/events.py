@@ -272,6 +272,7 @@ def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db
     rows = db.scalars(select(Asset).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == e.folder_id, Asset.deleted_at.is_(None)).order_by(Asset.id)).all() if e.folder_id else []
     material = [asset_out(a) for a in rows if g and (g.full or a.unit_key in g.units | rules.SHARED_UNITS)]
     return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": len(material), "material": material,
+            "mail": (lambda t: {"files": len(t[0]), "size": sum(a.size or 0 for a in t[0]), "left_out": t[1]})(_mail_files(db, e)),
             "can_edit": bool(auth.grant(user, "events.edit")), "can_library": bool(auth.grant(user, "lib.view"))}
 
 
@@ -336,6 +337,18 @@ def link_statement(eid: int, sid: int, on: bool = True, user: User = Depends(edi
 
 TEAM_FOLDER = ("Εκδηλώσεις", "Events")
 MAX_FILE = 100 * 1024 * 1024
+MAIL_MAX = 20 * 1024 * 1024   # the material attached to an invitation draft: mail servers usually stop at 20 to 25 MB
+
+
+def _mail_files(db: Session, e: Event) -> tuple[list[Asset], int]:
+    """The event's material that goes with the invitation draft, and how many files were left out because the message would be too large."""
+    rows = db.scalars(select(Asset).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == e.folder_id, Asset.deleted_at.is_(None)).order_by(Asset.id)).all() if e.folder_id else []
+    take, total = [], 0
+    for a in rows:
+        if a.kind != "video" and total + (a.size or 0) <= MAIL_MAX:
+            take.append(a)
+            total += a.size or 0
+    return take, len(rows) - len(take)
 
 
 def _folder(db: Session, e: Event) -> Folder:
@@ -450,7 +463,7 @@ def _when(e: Event, lang: str) -> tuple[str, str]:
 
 
 @router.get("/events/{eid}/invitation")
-def invitation(eid: int, lang: str = "el", only: str = "", user: User = Depends(edit), db: Session = Depends(get_db)):
+def invitation(eid: int, lang: str = "el", only: str = "", attach: bool = True, user: User = Depends(edit), db: Session = Depends(get_db)):
     """An unsent e-mail (.eml) that Outlook opens as a draft: the guests in Bcc, the subject and a first text. eSocial sends nothing."""
     e = _get(db, eid)
     lang = "en" if lang == "en" else "el"
@@ -474,9 +487,13 @@ def invitation(eid: int, lang: str = "el", only: str = "", user: User = Depends(
     msg["Bcc"] = ", ".join(to)   # guests do not see each other's addresses
     msg["X-Unsent"] = "1"        # Outlook opens the file as a message to be sent, not as one received
     msg.set_content(text, charset="utf-8")
+    files = _mail_files(db, e)[0] if attach else []
+    for a in files:   # the event's material goes with the invitation
+        main, _, sub = (a.mime or "application/octet-stream").partition("/")
+        msg.add_attachment(b"".join(store().stream(a.storage_key)), maintype=main or "application", subtype=sub or "octet-stream", filename=a.filename or a.name_el)
     today = now().astimezone(TZ).strftime("%Y-%m-%d")
     e.attendees = [{**a, "mailed": a.get("mailed") or today} if a.get("email") in to else a for a in (e.attendees or [])]   # a new list, so that the change is saved
-    audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new"})
+    audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new", "files": len(files)})
     db.commit()
     return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
 

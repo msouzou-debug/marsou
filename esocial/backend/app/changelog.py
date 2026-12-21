@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.32", "date": "2026-12-21",
+     "el": ["Το πρόχειρο πρόσκλησης έχει συνημμένο το υλικό της εκδήλωσης (όχι βίντεο, έως 20 MB). Βγάζετε το τικ αν δεν το θέλετε."],
+     "en": ["The invitation draft carries the event's material as attachments (no video, up to 20 MB). Untick the box to leave it out."]},
     {"v": "1.31", "date": "2026-12-21",
      "el": ["Προσκεκλημένοι: όσοι προστίθενται μετά το πρόχειρο πρόσκλησης σημειώνονται «Νέος» και το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς."],
      "en": ["Guests: those added after the invitation draft are marked “New”, and “Draft for the new guests only” makes a message for them alone."]},
