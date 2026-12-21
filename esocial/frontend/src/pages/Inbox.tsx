@@ -263,8 +263,9 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const [tone, setTone] = useState("");
   const [showTrends, setShowTrends] = useState(false);
   const [topic, setTopic] = useState("");
-  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&tone=${tone}&topic=${encodeURIComponent(topic)}&q=${encodeURIComponent(q)}`).then(setData).catch(err);
-  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q, tone, topic]);
+  const [since, setSince] = useState(""); const [until, setUntil] = useState("");
+  const load = () => api.get(`/inbox?view=${listen ? "listen" : "inbox"}&status=${status}&mine=${mine ? 1 : 0}&tone=${tone}&topic=${encodeURIComponent(topic)}&q=${encodeURIComponent(q)}${since ? "&since=" + since : ""}${until ? "&until=" + until : ""}`).then(setData).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, mine, q, tone, topic, since, until]);
   useEffect(() => { if (can("inbox.assign")) api.get("/inbox/agents").then(setAgents).catch(() => { }); }, []);
   useEffect(() => { if (arg && data) document.getElementById("item-" + arg)?.scrollIntoView({ block: "center" }); }, [arg, !!data]);
   if (!data) return <p role="status">…</p>;
@@ -288,6 +289,9 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
         <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
         <label className="check" style={{ padding: 0 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
         <label className="small">{L("Τόνος", "Tone")} <select value={tone} onChange={e => setTone(e.target.value)}><option value="">{L("Όλοι", "All")}</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}<option value="none">{L(TONE[""][0], TONE[""][1])}</option></select></label>
+        {listen && <><label className="small">{L("Από", "From")} <input type="date" value={since} max={until || undefined} onChange={e => setSince(e.target.value)} /></label>
+          <label className="small">{L("Έως", "To")} <input type="date" value={until} min={since || undefined} onChange={e => setUntil(e.target.value)} /></label>
+          {(since || until) && <button className="btn sm" onClick={() => { setSince(""); setUntil(""); }}>{L("Όλες οι ημερομηνίες", "All dates")}</button>}</>}
         <span className="sp" />
         <button className="btn" aria-expanded={showTrends} onClick={() => setShowTrends(!showTrends)}>{showTrends ? L("Απόκρυψη τάσεων", "Hide trends") : L("Τάσεις", "Trends")}</button>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στο κείμενο", "Search the text")} />

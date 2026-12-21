@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.22", "date": "2026-12-21",
+     "el": ["Παρακολούθηση αναφορών: φίλτρο ημερομηνίας «Από» και «Έως» στη λίστα."],
+     "en": ["Listening: a “From” and “To” date filter on the list."]},
     {"v": "1.21", "date": "2026-12-21",
      "el": ["Εγκρίσεις: λίστα με το πού, πότε, ποιος και το θέμα κάθε ανάρτησης. Η ανάρτηση ανοίγει με πάτημα στη γραμμή.",
             "Βιβλιοθήκη: φάκελοι της ομάδας που τους βλέπουν όλοι, με υποφακέλους. Νέοι φάκελοι «Φωτογραφίες και βιογραφικά ιατρών» και «Φωτογραφίες ιατρικού εξοπλισμού». Ο διαχειριστής προσθέτει κι άλλους.",

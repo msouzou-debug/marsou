@@ -206,3 +206,23 @@ def test_tone_and_trends(login, db, monkeypatch):
     assert t["tone"]["neg"][-1] + t["tone"]["neg"][-2] >= 1 and t["response"]["answered"] >= 1 and t["response"]["median_all"] is not None
     assert set(ed.get("/api/inbox/trends?view=listen").json()["source"]) <= {"news", "fb", "ig", "other"}
     assert login(VIEWER).get("/api/inbox/trends").status_code == 403 and login(VIEWER).get("/api/inbox/trends?view=listen").status_code == 200
+
+
+def test_listening_date_filter(login, db):
+    """Owner, 21/12/2026: the listening list takes a from/to date. Days are Cyprus days, both ends included."""
+    from datetime import datetime, timedelta
+    from app.common import TZ
+    from app.models import InboxItem
+    ed = login(EDITOR)
+    day = datetime(2026, 3, 10, 23, 30, tzinfo=TZ)   # 23:30 in Cyprus: the 10th there, whatever the server clock says
+    rows = [InboxItem(kind="news", source="manual", external_id=f"datetest-{i}", author="Δοκιμή", text=f"ΟΚΥπΥ δοκιμή ημερομηνίας {i}", url="", status="new", received_at=day + timedelta(days=i)) for i in range(3)]
+    db.add_all(rows); db.commit()
+    ids = lambda qs: {i["id"] for i in ed.get("/api/inbox?view=listen&status=all&q=δοκιμή ημερομηνίας" + qs).json()["items"]}  # noqa: E731
+    assert ids("") == {r.id for r in rows}
+    assert ids("&since=2026-03-11&until=2026-03-11") == {rows[1].id}
+    assert ids("&since=2026-03-11") == {rows[1].id, rows[2].id}
+    assert ids("&until=2026-03-10") == {rows[0].id}
+    assert ed.get("/api/inbox?view=listen&since=nonsense").status_code == 422
+    for r in rows:
+        db.delete(r)
+    db.commit()

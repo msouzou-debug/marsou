@@ -65,7 +65,7 @@ def _get(db: Session, user: User, iid: int, perm: str | None = None) -> InboxIte
 
 
 @router.get("/inbox")
-def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", tone: str = "", topic: str = "", user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q: str = "", tone: str = "", topic: str = "", since: Optional[date] = None, until: Optional[date] = None, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
     listen = view == "listen"
     base = _visible(db, user, listen)
     if base is None:
@@ -82,6 +82,11 @@ def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q:
         sel = sel.where(InboxItem.assignee_id == user.id)
     if tone in ("pos", "neu", "neg", "none"):
         sel = sel.where(InboxItem.tone == ("" if tone == "none" else tone))
+    # dates are Cyprus days, both ends included
+    if since:
+        sel = sel.where(InboxItem.received_at >= datetime.combine(since, datetime.min.time(), TZ))
+    if until:
+        sel = sel.where(InboxItem.received_at < datetime.combine(until + timedelta(days=1), datetime.min.time(), TZ))
     rows = db.scalars(sel.order_by(InboxItem.received_at.desc()).limit(300)).unique().all()
     if q.strip():
         needle = inbox.fold(q.strip())

@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.21", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.22", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -385,6 +385,7 @@ def greek():
     H2("Θέματα")
     P("Κάτω από τη γραμμή της συλλογής υπάρχουν κουμπιά με θέματα, π.χ. ΓεΣΥ, ΤΑΕΠ, απεργία. Πατώντας ένα, μένουν στην οθόνη μόνο όσες αναφορές το περιέχουν. Τα θέματα δεν φέρνουν νέες αναφορές· ξεχωρίζουν όσες έχουν ήδη έρθει. Τα ορίζει ο διαχειριστής στις «Ρυθμίσεις συνδέσεων».")
     P("Η «Καταγραφή δήλωσης» κάτω από μια είδηση γράφει τη θέση του Οργανισμού στο αρχείο δηλώσεων. Το αρχείο και όσα αφορούν τον Εκπρόσωπο Τύπου βρίσκονται στην οθόνη «Εκπρόσωπος Τύπου» (ενότητα 12).")
+    P("Στην «Παρακολούθηση αναφορών» τα πεδία «Από» και «Έως» κρατούν στη λίστα μόνο τις αναφορές και τις ειδήσεις των ημερών που διαλέξατε. Συμπληρώστε το ένα ή και τα δύο· οι δύο ημέρες περιλαμβάνονται. Το «Όλες οι ημερομηνίες» αφαιρεί το φίλτρο. Συνδυάζεται με την κατάσταση, τον τόνο, το θέμα και την αναζήτηση. Η λίστα δείχνει έως 300 εγγραφές, τις πιο πρόσφατες της περιόδου.")
     H2("Τόνος και τάσεις")
     P("Ο βοηθός εκτιμά τον τόνο κάθε νέου σχολίου, αναφοράς και είδησης απέναντι στον ΟΚΥπΥ: θετικός, ουδέτερος ή αρνητικός. Η εκτίμηση γίνεται μόνη της μέσα σε λίγα λεπτά και σημειώνεται με αστερίσκο. Στον βοηθό πηγαίνει μόνο το κείμενο, ποτέ το όνομα όποιου το έγραψε. Αν διαφωνείτε, αλλάξτε τον τόνο από το πεδίο «Τόνος»· η δική σας επιλογή δεν αλλάζει ξανά από τον βοηθό. Με το φίλτρο «Τόνος» βλέπετε, για παράδειγμα, μόνο τα αρνητικά.")
     P("Το κουμπί «Τάσεις», στα Εισερχόμενα και στην Παρακολούθηση αναφορών, ανοίγει ένα γράφημα με τον αριθμό ανά εβδομάδα και τόνο για 12, 26 ή 52 εβδομάδες. Από κάτω φαίνονται τα σύνολα ανά δίκτυο ή πηγή και ανά κατηγορία. Στα Εισερχόμενα γράφει και πόσα σχόλια απαντήθηκαν, τον διάμεσο χρόνο απάντησης και πόσα απαντήθηκαν μέσα σε 24 ώρες. Ο χρόνος μετριέται από την ώρα του σχολίου έως τη στιγμή που πατήθηκε το «Απαντήθηκε στο δίκτυο».")
@@ -670,6 +671,7 @@ def english():
     H2("Subjects")
     P("Under the collection line there are buttons with subjects, for example GeSY, A&E, strike. Click one and only the items that contain it stay on screen. Subjects bring in nothing new; they sort what has already come in. The administrator sets them in “Connection settings”.")
     P("“Record a statement” under a news item writes the organisation's position to the statements log. The log and everything else for the spokesperson are on the “Spokesperson” screen (section 12).")
+    P("In “Listening”, the “From” and “To” fields keep only the mentions and news items of the days you choose. Fill in one or both; both days are included. “All dates” removes the filter. It combines with status, tone, subject and search. The list shows up to 300 entries, the most recent of the period.")
     H2("Tone and trends")
     P("The assistant rates the tone of each new comment, mention and news item towards SHSO: positive, neutral or negative. It happens by itself within a few minutes and is marked with an asterisk. Only the text goes to the assistant, never the name of whoever wrote it. If you disagree, change it in the “Tone” field; the assistant does not change your choice again. The “Tone” filter shows, for example, only the negative ones.")
     P("The “Trends” button, on the Inbox and on Listening, opens a chart of the number per week by tone for 12, 26 or 52 weeks. Below it are the totals by network or source and by category. On the Inbox it also says how many comments were answered, the median time to answer and how many were answered within 24 hours. The time runs from the comment's time to the moment “Answered on the network” was clicked.")
