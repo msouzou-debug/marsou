@@ -85,6 +85,7 @@ class Post(Base):
     submitted_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
     reminded_version: Mapped[Optional[int]] = mapped_column(Integer)  # 24-hour reminder already sent for this version
     health_day_id: Mapped[Optional[int]] = mapped_column(ForeignKey("health_days.id", ondelete="SET NULL"), nullable=True)  # the calendar date this post is for
+    event_id: Mapped[Optional[int]] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"), nullable=True, index=True)  # the event this post is about
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
 
@@ -482,8 +483,32 @@ class Statement(Base):
     file_mime: Mapped[str] = mapped_column(String(100), default="", server_default="")
     tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, what kind of news the statement is for SHSO
     tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried
+    event_id: Mapped[Optional[int]] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"), nullable=True, index=True)  # said at this event
     created_by: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class Event(Base):
+    """An event the Organisation holds or takes part in: what is planned, who is invited, what was done and what came of it."""
+    __tablename__ = "events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(10), default="other")   # inaug|donation|press|seminar|awareness|visit|other
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    ends_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    place: Mapped[str] = mapped_column(String(300), default="")
+    unit_key: Mapped[str] = mapped_column(ForeignKey("units.key"), default="shso")
+    organiser: Mapped[str] = mapped_column(String(200), default="")
+    speaker: Mapped[str] = mapped_column(String(200), default="")     # who speaks for the Organisation
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="planned")   # planned|done|cancelled
+    checklist: Mapped[list] = mapped_column(JSON, default=list)   # [{el, en} or {text}, done, by, at]
+    attendees: Mapped[list] = mapped_column(JSON, default=list)   # [{name, org, email, status: invited|yes|no|came}]
+    keywords: Mapped[str] = mapped_column(String(300), default="")   # words that find the event in the listening items, comma separated
+    summary: Mapped[str] = mapped_column(Text, default="")           # after the event: what happened, in a few lines
+    created_by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
 
 
 class QaItem(Base):

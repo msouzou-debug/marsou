@@ -1,0 +1,239 @@
+"""Events: the register, the checklist, the guest list, the invitation draft and what came of the event."""
+import email
+import io
+import struct
+from datetime import datetime, timedelta, timezone
+
+from app import mailfile
+from app.models import Event, InboxItem, Post, Statement
+from app.routers import events as ev
+
+from .conftest import ADMIN, EDITOR, INBOX, VIEWER
+from .test_cards_desk import SPOKES
+
+WHEN = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+BASE = {"title": "Τελετή Εγκαινίων Νευρολογικής Κλινικής", "kind": "inaug", "starts_at": WHEN.isoformat(), "ends_at": (WHEN + timedelta(hours=1)).isoformat(),
+        "place": "ΓΝ Λευκωσίας", "speaker": "Εκπρόσωπος Τύπου", "keywords": "νευρολογικής κλινικής, stroke unit"}
+
+
+def _wipe(db):
+    for m in (Post, Statement):
+        for r in db.query(m).filter(m.event_id.isnot(None)):
+            db.delete(r)
+    db.query(InboxItem).filter(InboxItem.source == "test-ev").delete()
+    db.query(Event).delete()
+    db.commit()
+
+
+def test_who_reaches_events(login):
+    for who in (VIEWER, INBOX):
+        assert login(who).get("/api/events").status_code == 403
+    for who in (ADMIN, EDITOR, SPOKES):
+        assert login(who).get("/api/events").status_code == 200
+
+
+def test_register_checklist_and_guests(login, db):
+    c = login(SPOKES)
+    assert c.post("/api/events", json={**BASE, "title": "x"}).status_code == 422
+    assert c.post("/api/events", json={**BASE, "ends_at": (WHEN - timedelta(hours=1)).isoformat()}).status_code == 422
+    e = c.post("/api/events", json=BASE).json()
+    try:
+        labels = [i["el"] for i in e["checklist"]]
+        assert "Αποστολή προσκλήσεων" in labels and "Κορδέλα, ψαλίδι, αναμνηστική πλάκα" in labels and e["todo"] == len(labels) and e["done"] == 0
+        assert [x["id"] for x in c.get("/api/events").json()] == [e["id"]] and c.get("/api/events?when=past").json() == []
+        day = WHEN.astimezone(ev.TZ).date().isoformat()
+        assert len(c.get(f"/api/events?start={day}&end={day}").json()) == 1
+
+        # a tick is stamped by the server; an item the team adds keeps its one wording
+        cl = [{**i, "done": i["el"] == "Αποστολή προσκλήσεων"} for i in e["checklist"]] + [{"text": "Στάθμευση επισήμων", "done": False}]
+        e = login(EDITOR).put(f"/api/events/{e['id']}", json={"checklist": cl}).json()
+        ticked = next(i for i in e["checklist"] if i["done"])
+        assert e["done"] == 1 and ticked["by"] and ticked["at"] and e["checklist"][-1]["text"] == "Στάθμευση επισήμων" and e["title"] == BASE["title"]
+        again = c.put(f"/api/events/{e['id']}", json={"checklist": e["checklist"]}).json()
+        assert next(i for i in again["checklist"] if i["done"])["by"] == ticked["by"]   # the first tick stays on record
+
+        guests = [{"name": "Άννα Δοκιμαστή", "org": "Υπουργείο Υγείας", "email": "a.dokimasti@moh.example", "status": "yes"},
+                  {"name": "=Βασίλης Τεστ", "org": "", "email": "v.test@media.example", "status": "invited"},
+                  {"name": "Γιώργος Χωρίς", "org": "", "email": "", "status": "invited"},
+                  {"name": "Δέσποινα Όχι", "org": "", "email": "d.ochi@media.example", "status": "no"}]
+        assert c.put(f"/api/events/{e['id']}", json={"attendees": [{"name": "x", "email": "not an address"}]}).status_code == 422
+        e = c.put(f"/api/events/{e['id']}", json={"attendees": guests}).json()
+        assert e["guests"] == 4 and e["coming"] == 1
+
+        # the invitation is a draft for Outlook: unsent, guests in Bcc, nobody who declined
+        r = c.get(f"/api/events/{e['id']}/invitation")
+        m = email.message_from_bytes(r.content, policy=email.policy.default)
+        assert r.status_code == 200 and m["X-Unsent"] == "1" and "a.dokimasti@moh.example" in m["Bcc"] and "d.ochi" not in m["Bcc"] and not m["To"]
+        assert BASE["title"] in m["Subject"] and "ΓΝ Λευκωσίας" in m.get_content() and WHEN.astimezone(ev.TZ).strftime("%d/%m/%Y") in m.get_content()
+        assert "Venue: " in email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?lang=en").content, policy=email.policy.default).get_content()
+
+        csv = c.get(f"/api/events/{e['id']}/guests.csv").content.decode("utf-8-sig")
+        assert "Ονοματεπώνυμο;Φορέας" in csv and "'=Βασίλης Τεστ" in csv and "Θα έρθει" in csv
+
+        log = login(ADMIN).get("/api/admin/audit")
+        assert log.status_code == 200 and "event.update" in log.text and "Δοκιμαστή" not in log.text and "moh.example" not in log.text   # guests stay out of the activity log
+    finally:
+        _wipe(db)
+    assert c.get("/api/events").json() == []
+
+
+def test_no_addresses_no_draft(login, db):
+    c = login(SPOKES)
+    e = c.post("/api/events", json=BASE).json()
+    try:
+        assert c.get(f"/api/events/{e['id']}/invitation").status_code == 409
+    finally:
+        _wipe(db)
+
+
+def test_coverage_posts_statements_and_mentions(login, db):
+    c, ed = login(SPOKES), login(EDITOR)
+    past = {**BASE, "starts_at": (WHEN - timedelta(days=5)).isoformat(), "ends_at": None}
+    e = c.post("/api/events", json=past).json()
+    try:
+        assert c.get("/api/events?when=past").json()[0]["id"] == e["id"]
+        p = ed.post("/api/posts", json={"text_el": "Εγκαίνια της νέας κλινικής", "event_id": e["id"]}).json()
+        assert p["event_id"] == e["id"] and ed.post("/api/posts", json={"text_el": "x", "event_id": 999999}).status_code == 422
+        said = (WHEN - timedelta(days=5)).astimezone(ev.TZ).date().isoformat()
+        s = c.post("/api/statements", json={"said_on": said, "topic": "Εγκαίνια", "text": "Η νέα κλινική θα εξυπηρετεί όλη την Κύπρο."}).json()
+        db.add_all([InboxItem(kind="news", source="test-ev", external_id="ev1", text="Εγκαίνια Νευρολογικής Κλινικής και Stroke Unit στο ΓΝ Λευκωσίας", tone="pos", received_at=WHEN - timedelta(days=4)),
+                    InboxItem(kind="news", source="test-ev", external_id="ev2", text="Άσχετη είδηση για τα ΤΑΕΠ", tone="neg", received_at=WHEN - timedelta(days=4)),
+                    InboxItem(kind="news", source="test-ev", external_id="ev3", text="Stroke unit: παλιά είδηση", tone="neu", received_at=WHEN - timedelta(days=40))])
+        db.commit()
+        cov = c.get(f"/api/events/{e['id']}/coverage").json()
+        assert [x["id"] for x in cov["posts"]] == [p["id"]] and cov["statements"] == [] and s["id"] in [x["id"] for x in cov["near"]]
+        assert cov["mentions"]["n"] == 1 and cov["mentions"]["pos"] == 1 and cov["has_keywords"]
+        assert c.put(f"/api/events/{e['id']}/statements/{s['id']}").status_code == 200
+        cov = c.get(f"/api/events/{e['id']}/coverage").json()
+        assert [x["id"] for x in cov["statements"]] == [s["id"]] and s["id"] not in [x["id"] for x in cov["near"]]
+        assert c.get("/api/events?when=past").json()[0]["posts"] == 1
+
+        # removing the event keeps the post and the statement
+        assert c.delete(f"/api/events/{e['id']}").status_code == 204
+        assert ed.get(f"/api/posts/{p['id']}").json()["event_id"] is None
+        db.expire_all()
+        assert db.get(Statement, s["id"]).event_id is None
+        db.delete(db.get(Statement, s["id"]))
+        db.delete(db.get(Post, p["id"]))
+        db.commit()
+    finally:
+        _wipe(db)
+
+
+def test_today_box_shows_coming_events(login, db):
+    c = login(SPOKES)
+    e = c.post("/api/events", json=BASE).json()
+    try:
+        assert [x["id"] for x in c.get("/api/spokes/summary").json()["today"]["events"]] == [e["id"]]
+        assert "events" not in login(VIEWER).get("/api/spokes/summary").json()["today"]
+    finally:
+        _wipe(db)
+
+
+# --- a small compound file, enough to stand in for an invitation saved from Outlook -------------------------------
+
+def _cfb(root: dict) -> bytes:
+    """root: {stream name: bytes, storage name: {stream name: bytes}}. Every stream goes to the mini stream; 512-byte sectors."""
+    END, FREE = 0xFFFFFFFE, 0xFFFFFFFF
+    ents, mini = [], b""
+
+    def entry(name, kind, start=END, size=0):
+        raw = name.encode("utf-16-le") + b"\x00\x00"
+        return {"raw": raw, "kind": kind, "left": FREE, "right": FREE, "child": FREE, "start": start, "size": size}
+
+    def add(tree: dict) -> int:
+        """Adds the children as a right-leaning chain; the reader walks left and right alike. Returns the first child."""
+        first = prev = None
+        for name, val in tree.items():
+            nonlocal mini
+            if isinstance(val, dict):
+                e = entry(name, 1)
+                ents.append(e)
+                idx = len(ents) - 1
+                e["child"] = add(val)
+            else:
+                e = entry(name, 2, len(mini) // 64, len(val))
+                mini += val + b"\x00" * (-len(val) % 64)
+                ents.append(e)
+                idx = len(ents) - 1
+            if prev is None:
+                first = idx
+            else:
+                ents[prev]["right"] = idx
+            prev = idx
+        return first if first is not None else FREE
+
+    ents.append(entry("Root Entry", 5))
+    ents[0]["child"] = add(root)
+    n_dir = -(-len(ents) * 128 // 512)
+    n_mini = -(-len(mini) // 512)
+    n_minifat = -(-(len(mini) // 64) * 4 // 512)
+    # sector layout: 0 = FAT, then directory, mini FAT, mini stream
+    dir0, mf0, ms0 = 1, 1 + n_dir, 1 + n_dir + n_minifat
+    total = ms0 + n_mini
+    assert total <= 127
+    fat = [0xFFFFFFFD] + [FREE] * 127
+    for a, n in ((dir0, n_dir), (mf0, n_minifat), (ms0, n_mini)):
+        for i in range(n):
+            fat[a + i] = a + i + 1 if i < n - 1 else END
+    minifat = []
+    for e in ents:
+        if e["kind"] == 2:
+            k = -(-e["size"] // 64) or 1
+            minifat += [e["start"] + i + 1 for i in range(k - 1)] + [END]
+    ents[0]["start"], ents[0]["size"] = ms0, len(mini)
+    head = bytearray(512)
+    head[:8] = mailfile.CFB
+    struct.pack_into("<HHHHH", head, 0x18, 0x3E, 3, 0xFFFE, 9, 6)
+    struct.pack_into("<I", head, 0x2C, 1)
+    struct.pack_into("<I", head, 0x30, dir0)
+    struct.pack_into("<I", head, 0x38, 4096)
+    struct.pack_into("<II", head, 0x3C, mf0, n_minifat)
+    struct.pack_into("<II", head, 0x44, END, 0)
+    struct.pack_into("<109I", head, 0x4C, 0, *([FREE] * 108))
+    d = b""
+    for e in ents:
+        b = bytearray(128)
+        b[:len(e["raw"])] = e["raw"]
+        struct.pack_into("<H", b, 0x40, len(e["raw"]))
+        b[0x42] = e["kind"]
+        struct.pack_into("<III", b, 0x44, e["left"], e["right"], e["child"])
+        struct.pack_into("<I", b, 0x74, e["start"])
+        struct.pack_into("<Q", b, 0x78, e["size"])
+        d += bytes(b)
+    pad = lambda x: x + b"\x00" * (-len(x) % 512)  # noqa: E731
+    return bytes(head) + struct.pack("<128I", *fat) + pad(d) + pad(struct.pack("<%dI" % len(minifat), *minifat)) + pad(mini)
+
+
+def _invitation() -> bytes:
+    u = lambda s: s.encode("utf-16-le")  # noqa: E731
+    ft = lambda dt: int((dt - datetime(1601, 1, 1, tzinfo=timezone.utc)).total_seconds()) * 10_000_000  # noqa: E731
+    start, end = datetime(2026, 12, 11, 8, 0, tzinfo=timezone.utc), datetime(2026, 12, 11, 9, 30, tzinfo=timezone.utc)
+    # named properties of the appointment set: place is 0x8002, start 0x8003, end 0x8004 in this file
+    names = b"".join(struct.pack("<IHH", lid, 3 << 1, idx) for lid, idx in ((0x8208, 2), (0x820D, 3), (0x820E, 4)))
+    props = b"\x00" * 32 + b"".join(struct.pack("<HHIQ", 0x0040, pid, 6, ft(t)) for pid, t in ((0x8003, start), (0x8004, end)))
+    return _cfb({"__substg1.0_0037001F": u("FW: Τελετή Εγκαινίων Νευρολογικής Κλινικής"), "__substg1.0_001A001F": u("IPM.Schedule.Meeting.Request"),
+                 "__substg1.0_0C1A001F": u("Γραφείο Επικοινωνίας"), "__substg1.0_1000001F": u("Σας περιμένουμε.\r\n\r\nΤο περιεχόμενο αυτής της επιστολής είναι εμπιστευτικό."),
+                 "__substg1.0_8002001F": u("Νευρολογική Κλινική ΓΝ Λευκωσίας (4ος όροφος)"), "__properties_version1.0": props,
+                 "__nameid_version1.0": {"__substg1.0_00020102": ev.mailfile.APPOINTMENT, "__substg1.0_00030102": names},
+                 "__recip_version1.0_#00000000": {"__substg1.0_3001001F": u("Άννα Δοκιμαστή (Υπουργείο Υγείας)"), "__substg1.0_39FE001F": u("a.dokimasti@shso.example")},
+                 "__recip_version1.0_#00000001": {"__substg1.0_3001001F": u("Βασίλης Τεστ"), "__substg1.0_3003001F": u("/o=ExchangeLabs/ou=x/cn=vtest")}})
+
+
+def test_invitation_from_outlook(login):
+    c = login(SPOKES)
+    r = c.post("/api/events/mail", files={"file": ("x.msg", io.BytesIO(_invitation()), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["title"] == "Τελετή Εγκαινίων Νευρολογικής Κλινικής" and m["kind"] == "inaug" and m["is_meeting"]
+    assert m["place"].startswith("Νευρολογική Κλινική") and m["starts_at"].startswith("2026-12-11T08:00") and m["ends_at"].startswith("2026-12-11T09:30")
+    assert m["notes"] == "Σας περιμένουμε." and m["organiser"] == "Γραφείο Επικοινωνίας"
+    assert m["attendees"] == [{"name": "Άννα Δοκιμαστή", "org": "Υπουργείο Υγείας", "email": "a.dokimasti@shso.example", "status": "invited"}, {"name": "Βασίλης Τεστ", "org": "", "email": "", "status": "invited"}]
+    assert c.post("/api/events/mail", files={"file": ("x.msg", io.BytesIO(b"not a mail"), "application/octet-stream")}).status_code == 422
+    assert login(VIEWER).post("/api/events/mail", files={"file": ("x.msg", io.BytesIO(_invitation()), "application/octet-stream")}).status_code == 403
+
+
+def test_kind_is_guessed_from_the_title():
+    for title, kind in (("Δημοσιογραφική Διάσκεψη για την ανακαίνιση", "press"), ("Τελετή παράδοσης δωρεάς", "donation"), ("3ο Σεμινάριο Μεταμοσχευτικής", "seminar"),
+                        ("Φωταγώγηση ΓΝ Λάρνακας - Παγκόσμια Ημέρα Διαβήτη", "awareness"), ("Συνάντηση", "other")):
+        assert ev.guess_kind(title) == kind

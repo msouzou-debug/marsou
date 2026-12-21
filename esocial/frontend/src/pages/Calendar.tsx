@@ -35,6 +35,9 @@ export function Calendar() {
   };
   useEffect(load, [month, view, net, status, unit, camp, mine, accId]);
 
+  const [events, setEvents] = useState<any[]>([]);
+  useEffect(() => { if (can("events.view")) api.get(`/events?start=${ymd(days[0])}&end=${ymd(days[days.length - 1])}`).then(setEvents).catch(() => { }); }, [month, view]);
+  const evDay = (d: Date) => events.filter(x => x.status !== "cancelled" && ymd(new Date(x.starts_at)) === ymd(d));
   const byDay = useMemo(() => { const m: Record<string, any[]> = {}; posts.forEach(p => { if (p.scheduled_at) (m[ymd(new Date(p.scheduled_at))] ||= []).push(p); }); return m; }, [posts]);
   const hday = (d: Date) => meta.health_days.filter((h: any) => h.month === d.getMonth() + 1 && h.day === d.getDate());
   const today = ymd(new Date());
@@ -97,6 +100,7 @@ export function Calendar() {
           onDrop={e => { e.preventDefault(); drop(k, Number(e.dataTransfer.getData("text/plain"))); }}>
           <span className="n">{d.getDate()}</span>
           {hday(d).map((h: any) => <span key={h.id} className="hd">{B(h)}</span>)}
+          {evDay(d).map(x => <a key={"e" + x.id} className="evt" href={`#/events/${x.id}`} title={`${L("Εκδήλωση", "Event")}: ${x.title}${x.place ? ", " + x.place : ""}`}>{fmtTime(x.starts_at)} {x.title}</a>)}
           {(byDay[k] || []).map(p => <button key={p.id} className={"ev " + p.status} draggable={p.can.edit} title={`${L(...STATUS[p.status])}: ${p.text_el}`}
             onDragStart={e => e.dataTransfer.setData("text/plain", String(p.id))} onClick={() => go(`compose/${p.id}`)}>{label(p)}</button>)}
         </div>;
@@ -104,9 +108,10 @@ export function Calendar() {
     </div>}
 
     {view !== "list" && <div className="agenda card">
-      {days.filter(d => inPeriod(d) && (byDay[ymd(d)] || hday(d).length)).map(d => <div key={ymd(d)} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+      {days.filter(d => inPeriod(d) && (byDay[ymd(d)] || hday(d).length || evDay(d).length)).map(d => <div key={ymd(d)} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
         <b>{L(...DOW[(d.getDay() + 6) % 7])} {d.getDate()}/{d.getMonth() + 1}</b>
         {hday(d).map((h: any) => <div key={h.id} className="hd" style={{ color: "var(--green-ink)", fontWeight: "bold", fontSize: 14 }}>{B(h)}</div>)}
+        {evDay(d).map(x => <a key={"e" + x.id} className="evt" href={`#/events/${x.id}`}>{L("Εκδήλωση", "Event")} {fmtTime(x.starts_at)}: {x.title}</a>)}
         {(byDay[ymd(d)] || []).map(p => <a key={p.id} className="item" href={`#/compose/${p.id}`}>
           <div className="when" style={{ width: 52 }}>{fmtTime(p.scheduled_at)}</div>
           <div className="body"><div className="clamp">{p.text_el}</div><div className="row" style={{ marginTop: 6 }}><Nets ids={p.accounts} /><Pill s={p.status} /></div></div></a>)}
@@ -114,6 +119,6 @@ export function Calendar() {
       {!days.some(d => inPeriod(d) && byDay[ymd(d)]) && <Empty>{L("Καμία ανάρτηση σε αυτή την περίοδο.", "No posts in this period.")}</Empty>}
     </div>}
     <p className="muted small" style={{ margin: 0 }}>{L("Σύρετε μια ανάρτηση σε άλλη ημέρα για να αλλάξετε ημερομηνία, ή ανοίξτε την και αλλάξτε την εκεί. Μια εγκεκριμένη ανάρτηση που μετακινείται επιστρέφει για έγκριση. Οι ημέρες υγείας φαίνονται με πράσινο.",
-      "Drag a post to another day to change its date, or open it and change the date there. An approved post that moves goes back for approval. Health awareness days are in green.")}</p>
+      "Drag a post to another day to change its date, or open it and change the date there. An approved post that moves goes back for approval. Health awareness days are in green.")}{can("events.view") ? " " + L("Οι εκδηλώσεις είναι σε μοβ πλαίσιο· πατήστε για να ανοίξουν.", "Events are in a purple box; click to open one.") : ""}</p>
   </div>;
 }

@@ -51,7 +51,8 @@ function Briefing({ onTab }: { onTab: (t: string) => void }) {
   const todayText = () => [L(`Σήμερα, ${fmtDT(new Date().toISOString())}`, `Today, ${fmtDT(new Date().toISOString())}`), "",
     L("Ερωτήματα δημοσιογράφων που λήγουν:", "Journalists' enquiries due:"), ...(T.due.length ? T.due.map((x: any) => `- ${x.topic}${x.outlet ? " (" + x.outlet + ")" : ""}: ${fmtDT(x.deadline)}, ${left(x.deadline, L)}`) : [L("- κανένα", "- none")]), "",
     L(`Αρνητικές αναφορές, τελευταίες 24 ώρες: ${T.negative_n}`, `Negative items, last 24 hours: ${T.negative_n}`), ...T.negative.map((r: any) => `- ${r.text}`), "",
-    L("Δηλώσεις από χθες:", "Statements since yesterday:"), ...(T.statements.length ? T.statements.map((s: any) => `- ${fmtDay(s.said_on)}: ${s.topic}${s.outlet ? " (" + s.outlet + ")" : ""}`) : [L("- καμία", "- none")])].join("\n");
+    L("Δηλώσεις από χθες:", "Statements since yesterday:"), ...(T.statements.length ? T.statements.map((s: any) => `- ${fmtDay(s.said_on)}: ${s.topic}${s.outlet ? " (" + s.outlet + ")" : ""}`) : [L("- καμία", "- none")]),
+    ...(T.events?.length ? ["", L("Εκδηλώσεις, επόμενες 7 ημέρες:", "Events, next 7 days:"), ...T.events.map((x: any) => `- ${fmtDT(x.starts_at)}: ${x.title}${x.place ? " (" + x.place + ")" : ""}`)] : [])].join("\n");
   return <div className="stack">
     <div className="card stack today">
       <div className="row"><h2>{L("Σήμερα", "Today")}</h2><span className="sp" />
@@ -69,6 +70,8 @@ function Briefing({ onTab }: { onTab: (t: string) => void }) {
           {T.statements.length === 0 ? <p className="small muted" style={{ margin: "4px 0 0" }}>{L("Καμία.", "None.")}</p>
             : <ul className="plain">{T.statements.map((s: any) => <li key={s.id}>{s.topic}{s.outlet && <span className="small muted"> · {s.outlet}</span>}</li>)}</ul>}</div>
       </div>
+      {T.events && T.events.length > 0 && <div><b className="small">{L("Εκδηλώσεις, επόμενες 7 ημέρες", "Events, next 7 days")}</b>
+        <ul className="plain">{T.events.map((x: any) => <li key={x.id}><a href={`#/events/${x.id}`}>{x.title}</a><span className="small muted"> · {fmtDT(x.starts_at)}{x.place ? " · " + x.place : ""}</span></li>)}</ul></div>}
     </div>
     <div className="card stack">
       <div className="row"><b>{L(`Τι γράφεται για τον ΟΚΥπΥ: τελευταίες ${per}`, `What is being said about SHSO: last ${per}`)}</b><span className="sp" />

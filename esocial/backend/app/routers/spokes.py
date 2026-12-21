@@ -12,7 +12,7 @@ from . import library
 from ..common import TZ, iso
 from ..config import settings
 from ..db import get_db, now
-from ..models import Enquiry, InboxItem, QaItem, Statement, User, UserRole
+from ..models import Enquiry, Event, InboxItem, QaItem, Statement, User, UserRole
 
 router = APIRouter(prefix="/api", tags=["spokes"])
 view, edit = auth.require("spokes.view"), auth.require("spokes.edit")
@@ -33,6 +33,9 @@ def summary(days: int = 1, user: User = Depends(view), db: Session = Depends(get
     today = {"due": [{"id": e.id, "topic": e.topic, "outlet": e.outlet, "deadline": iso(e.deadline), "overdue": e.deadline < at} for e in due[:20]],
              "negative": [{"id": r.id, "text": r.text[:240], "author": r.author, "received_at": iso(r.received_at)} for r in day["negative"][:5]], "negative_n": len(day["negative"]),
              "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet} for x in db.scalars(select(Statement).where(Statement.said_on >= since).order_by(Statement.said_on.desc()).limit(10))]}
+    if auth.grant(user, "events.view"):   # the events of the next seven days, for those who work with events
+        today["events"] = [{"id": e.id, "title": e.title, "starts_at": iso(e.starts_at), "place": e.place, "speaker": e.speaker}
+                           for e in db.scalars(select(Event).where(Event.starts_at >= at - timedelta(hours=3), Event.starts_at < at + timedelta(days=7), Event.status != "cancelled").order_by(Event.starts_at).limit(10))]
     return {"days": days, "today": today, "from": iso(s["from"]), "to": iso(s["to"]), "now": s["now"], "before": s["before"],
             "negative": [{"id": r.id, "kind": r.kind, "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in s["negative"]],
             # every item of the period, so that a click on a tone box lists what is behind the number

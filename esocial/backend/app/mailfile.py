@@ -11,6 +11,7 @@ import re
 import struct
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr, parsedate_to_datetime
+from typing import Optional
 
 MAX_BYTES = 25 * 1024 * 1024
 CFB = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -21,8 +22,9 @@ class NotMail(ValueError):
     pass
 
 
-def _streams(data: bytes) -> dict[str, bytes]:
-    """The streams that sit directly under the root of a compound file, by name."""
+def _streams(data: bytes, deep: bool = False) -> dict[str, bytes]:
+    """The streams that sit directly under the root of a compound file, by name.
+    With deep, also the streams one level down, as "storage/stream" (attachments are left out)."""
     if len(data) < 512 or data[:8] != CFB:
         raise NotMail("not a compound file")
     ss, mss = 1 << struct.unpack_from("<H", data, 0x1E)[0], 1 << struct.unpack_from("<H", data, 0x20)[0]
@@ -78,21 +80,75 @@ def _streams(data: bytes) -> dict[str, bytes]:
         return b"".join(mini[n * mss:(n + 1) * mss] for n in chain(start, minifat, len(mini) // mss + 1))[:size]
 
     out: dict[str, bytes] = {}
-    todo, seen = [ents[0]["child"]], set()
-    while todo:   # the root's children form a binary tree linked by left and right
-        i = todo.pop()
+    todo, seen = [(ents[0]["child"], "")], set()
+    while todo:   # the children of a storage form a binary tree linked by left and right
+        i, pre = todo.pop()
         if i in (END, FREE) or i >= len(ents) or i in seen:
             continue
         seen.add(i)
         e = ents[i]
-        todo += [e["left"], e["right"]]
+        todo += [(e["left"], pre), (e["right"], pre)]
         if e["type"] == 2 and e["size"] <= MAX_BYTES:
-            out[e["name"]] = small(e["start"], e["size"]) if e["size"] < cutoff else big(e["start"], e["size"])
+            out[pre + e["name"]] = small(e["start"], e["size"]) if e["size"] < cutoff else big(e["start"], e["size"])
+        elif e["type"] == 1 and deep and not pre and not e["name"].startswith("__attach"):
+            todo.append((e["child"], e["name"] + "/"))
     return out
 
 
 def _msg(data: bytes) -> dict:
     st = _streams(data)
+    return _msg_fields(st)
+
+
+APPOINTMENT = bytes.fromhex("0220060000000000C000000000000046")   # the property set that holds a meeting's place and times
+
+
+def _utf16(b: bytes) -> str:
+    return b.decode("utf-16-le", "replace").rstrip("\x00").strip()
+
+
+def _filetime(ft: int) -> Optional[datetime]:
+    try:
+        return datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=ft // 10) if ft else None
+    except OverflowError:
+        return None
+
+
+def meeting(data: bytes) -> dict:
+    """A meeting invitation saved from Outlook (.msg): what, where, when, who sent it and who was invited.
+    Place and times are named properties: the name map says which property number each one has in this file."""
+    st = _streams(data, deep=True)
+    out = _msg_fields(st)
+    ids: dict[int, int] = {}
+    guids, ent = st.get("__nameid_version1.0/__substg1.0_00020102", b""), st.get("__nameid_version1.0/__substg1.0_00030102", b"")
+    for off in range(0, len(ent) - 7, 8):
+        lid, flags, idx = struct.unpack_from("<IHH", ent, off)
+        g = (flags >> 1) - 3
+        if not flags & 1 and 0 <= g and guids[g * 16:g * 16 + 16] == APPOINTMENT:
+            ids[lid] = 0x8000 + idx
+    times: dict[int, datetime] = {}
+    props = st.get("__properties_version1.0", b"")
+    for off in range(32, len(props) - 15, 16):
+        ptype, pid = struct.unpack_from("<HH", props, off)
+        if ptype == 0x0040:
+            t = _filetime(struct.unpack_from("<Q", props, off + 8)[0])
+            if t:
+                times[pid] = t
+    loc = ids.get(0x8208)
+    out["place"] = _utf16(st.get(f"__substg1.0_{loc:04X}001F", b"")) if loc else ""
+    out["starts_at"] = times.get(ids.get(0x820D, -1)) or times.get(0x0060)
+    out["ends_at"] = times.get(ids.get(0x820E, -1)) or times.get(0x0061)
+    out["is_meeting"] = "schedule.meeting" in _utf16(st.get("__substg1.0_001A001F", b"")).lower() or bool(out["starts_at"])
+    people = []
+    for k in sorted(k for k in st if k.startswith("__recip_version1.0_") and k.endswith("/__substg1.0_3001001F")):
+        pre = k.rsplit("/", 1)[0] + "/__substg1.0_"
+        mail = next((a for a in (_utf16(st.get(pre + t, b"")) for t in ("39FE001F", "5FF6001F", "3003001F")) if "@" in a and not a.startswith("/")), "")
+        people.append({"name": _utf16(st[k])[:200], "email": mail[:200]})
+    out["invited"] = people[:500]
+    return out
+
+
+def _msg_fields(st: dict[str, bytes]) -> dict:
 
     def text(pid: str) -> str:
         if f"__substg1.0_{pid}001F" in st:

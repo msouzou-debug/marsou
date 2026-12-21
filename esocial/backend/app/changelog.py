@@ -1,6 +1,15 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.24", "date": "2026-12-21",
+     "el": ["Νέα οθόνη «Εκδηλώσεις» για τον Εκπρόσωπο Τύπου και την ομάδα Επικοινωνίας: μητρώο εκδηλώσεων, λίστα ενεργειών, προσκεκλημένοι και αποτέλεσμα.",
+            "Σύρετε την πρόσκληση από το Outlook και η εκδήλωση συμπληρώνεται μόνη της, μαζί με τους προσκεκλημένους.",
+            "Πρόχειρο πρόσκλησης που ανοίγει στο Outlook και λίστα προσκεκλημένων για την υποδοχή. Το eSocial δεν στέλνει τίποτα.",
+            "Οι εκδηλώσεις φαίνονται στο Ημερολόγιο και στο «Σήμερα» του Εκπροσώπου Τύπου. Μια ανάρτηση μπορεί να συνδεθεί με εκδήλωση."],
+     "en": ["New “Events” screen for the spokesperson and the Communications team: register, checklist, guests and outcome.",
+            "Drag the invitation from Outlook and the event fills itself in, guests included.",
+            "An invitation draft that opens in Outlook and a guest list for the welcome desk. eSocial sends nothing.",
+            "Events show on the Calendar and in the spokesperson's “Today”. A post can be linked to an event."]},
     {"v": "1.23", "date": "2026-12-21",
      "el": ["Εισερχόμενα: φίλτρο ημερομηνίας «Από» και «Έως», όπως στην Παρακολούθηση αναφορών.",
             "Τα λογότυπα που υπήρχαν μπήκαν στην ομάδα τους με βάση το όνομά τους. Όσα δεν ταίριαξαν είναι στο «Χωρίς ομάδα».",

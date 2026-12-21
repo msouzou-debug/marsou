@@ -1,0 +1,234 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { fmtDate, fmtDT, fmtTime, toLocalInput, useApp } from "../ctx";
+import { ask, Empty, Field, Modal, More } from "../ui";
+
+/** Events of the Organisation: the register, what has to be done, who is invited and what came of it. Spokesperson and Marketing only. */
+export const EV_KIND: Record<string, [string, string]> = {
+  inaug: ["Εγκαίνια", "Inauguration"], donation: ["Τελετή δωρεάς", "Donation ceremony"], press: ["Δημοσιογραφική διάσκεψη", "Press conference"],
+  seminar: ["Ημερίδα, σεμινάριο ή συνέδριο", "Seminar or conference"], awareness: ["Ημέρα ευαισθητοποίησης", "Awareness day"], visit: ["Επίσκεψη", "Visit"], other: ["Άλλη εκδήλωση", "Other event"] };
+const EV_STATUS: Record<string, [string, string, string]> = { planned: ["Προγραμματισμένη", "Planned", "scheduled"], done: ["Έγινε", "Held", "approved"], cancelled: ["Ακυρώθηκε", "Cancelled", "failed"] };
+const GUEST: Record<string, [string, string]> = { invited: ["Προσκλήθηκε", "Invited"], yes: ["Θα έρθει", "Coming"], no: ["Δεν θα έρθει", "Not coming"], came: ["Παρευρέθηκε", "Attended"] };
+const TONE: Record<string, [string, string]> = { pos: ["Θετικές", "Positive"], neu: ["Ουδέτερες", "Neutral"], neg: ["Αρνητικές", "Negative"], none: ["Χωρίς εκτίμηση", "Not rated"] };
+const BLANK = { title: "", kind: "other", starts_at: "", ends_at: "", place: "", unit_key: "shso", organiser: "", speaker: "", notes: "", keywords: "", status: "planned", attendees: null as any[] | null };
+const toIso = (v: string) => v ? new Date(v).toISOString() : null;
+
+export function StatusPill({ s }: { s: string }) {
+  const { L } = useApp(); const x = EV_STATUS[s] || EV_STATUS.planned;
+  return <span className={"pill " + x[2]}>{L(x[0], x[1])}</span>;
+}
+
+function EventForm({ start, onClose, onSaved }: { start: any; onClose: () => void; onSaved: (e: any) => void }) {
+  const { L, B, meta, err } = useApp();
+  const [d, setD] = useState({ ...BLANK, ...start, starts_at: toLocalInput(start.starts_at), ends_at: toLocalInput(start.ends_at) });
+  const set = (p: any) => setD((x: any) => ({ ...x, ...p }));
+  const ready = d.title.trim().length >= 3 && d.starts_at && (!d.ends_at || d.ends_at >= d.starts_at);
+  const save = () => {
+    const body: any = { title: d.title, kind: d.kind, starts_at: toIso(d.starts_at), ends_at: toIso(d.ends_at), place: d.place, unit_key: d.unit_key, organiser: d.organiser, speaker: d.speaker, notes: d.notes, keywords: d.keywords, status: d.status };
+    if (!d.id && d.attendees?.length) body.attendees = d.attendees;
+    (d.id ? api.put(`/events/${d.id}`, body) : api.post("/events", body)).then(onSaved).catch(err);
+  };
+  return <Modal wide title={d.id ? L("Στοιχεία εκδήλωσης", "Event details") : L("Νέα εκδήλωση", "New event")} onClose={onClose}>
+    <div className="stack" style={{ gap: 10 }}>
+      {!d.id && start.title && <div className="box info">{L("Τα πεδία συμπληρώθηκαν από την πρόσκληση του Outlook. Ελέγξτε τα πριν αποθηκεύσετε.", "The fields were filled in from the Outlook invitation. Check them before you save.")}
+        {d.attendees?.length ? " " + L(`Θα προστεθούν ${d.attendees.length} προσκεκλημένοι από την πρόσκληση.`, `${d.attendees.length} guests from the invitation will be added.`) : ""}</div>}
+      <Field label={L("Τίτλος", "Title")}><input autoFocus value={d.title} maxLength={300} onChange={e => set({ title: e.target.value })} /></Field>
+      <div className="grid evform">
+        <Field label={L("Είδος", "Kind")}><select value={d.kind} onChange={e => set({ kind: e.target.value })}>{Object.entries(EV_KIND).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select></Field>
+        <Field label={L("Αφορά", "For")}><select value={d.unit_key} onChange={e => set({ unit_key: e.target.value })}>{meta.units.map((u: any) => <option key={u.key} value={u.key}>{B(u)}</option>)}</select></Field>
+        <Field label={L("Έναρξη", "Starts")}><input type="datetime-local" value={d.starts_at} onChange={e => set({ starts_at: e.target.value })} /></Field>
+        <Field label={L("Λήξη", "Ends")} opt={L("προαιρετικό", "optional")}><input type="datetime-local" value={d.ends_at} min={d.starts_at} onChange={e => set({ ends_at: e.target.value })} /></Field>
+        <Field label={L("Χώρος", "Venue")}><input value={d.place} maxLength={300} onChange={e => set({ place: e.target.value })} /></Field>
+        <Field label={L("Διοργανωτής", "Organiser")} opt={L("προαιρετικό", "optional")}><input value={d.organiser} maxLength={200} onChange={e => set({ organiser: e.target.value })} /></Field>
+        <Field label={L("Ποιος μιλά για τον Οργανισμό", "Who speaks for the Organisation")} opt={L("προαιρετικό", "optional")}><input value={d.speaker} maxLength={200} onChange={e => set({ speaker: e.target.value })} /></Field>
+        {d.id && <Field label={L("Κατάσταση", "Status")}><select value={d.status} onChange={e => set({ status: e.target.value })}>{Object.entries(EV_STATUS).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}</select></Field>}
+      </div>
+      <Field label={L("Σημειώσεις", "Notes")} opt={L("προαιρετικό", "optional")}><textarea rows={3} value={d.notes} maxLength={6000} onChange={e => set({ notes: e.target.value })} /></Field>
+      <Field label={L("Λέξεις για την παρακολούθηση αναφορών", "Words for listening")} opt={L("χωρισμένες με κόμμα· με αυτές βρίσκεται τι γράφτηκε για την εκδήλωση", "comma separated; they find what was written about the event")}>
+        <input value={d.keywords} maxLength={300} placeholder={L("π.χ. νευρολογική κλινική, stroke unit", "e.g. neurology clinic, stroke unit")} onChange={e => set({ keywords: e.target.value })} /></Field>
+      {d.ends_at && d.ends_at < d.starts_at && <div className="box err">{L("Η λήξη είναι πριν από την έναρξη.", "The end is before the start.")}</div>}
+      <div className="row"><span className="sp" /><button className="btn" onClick={onClose}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" disabled={!ready} onClick={save}>{L("Αποθήκευση", "Save")}</button></div>
+    </div>
+  </Modal>;
+}
+
+export function Events({ arg }: { arg?: string }) {
+  return arg ? <EventPage id={Number(arg)} /> : <EventList />;
+}
+
+function EventList() {
+  const { L, B, lang, meta, can, err, toast } = useApp();
+  const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [form, setForm] = useState<any>(null);
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const edit = can("events.edit");
+  const load = () => api.get("/events?when=" + when).then(setRows).catch(err);
+  useEffect(() => { load(); }, [when]);
+  const read = (f?: File | null) => {
+    if (!f || busy) return;
+    const fd = new FormData(); fd.append("file", f); setBusy(true);
+    api.post("/events/mail", fd).then((m: any) => { setBusy(false); setForm(m);
+      if (!m.is_meeting) toast(L("Το αρχείο δεν είναι πρόσκληση σε συνάντηση: συμπληρώστε ημερομηνία και χώρο.", "The file is not a meeting invitation: fill in the date and venue.")); })
+      .catch((e: any) => { setBusy(false); e?.message === "NOT_MAIL" ? toast(L("Το αρχείο δεν διαβάζεται. Δεκτά: πρόσκληση ή email από το Outlook (.msg, .eml).", "The file cannot be read. Accepted: an invitation or e-mail from Outlook (.msg, .eml).")) : err(e); });
+  };
+  const unit = (k: string) => { const u = meta.units.find((x: any) => x.key === k); return u ? B(u) : k; };
+  const day = (iso: string) => new Date(iso).toLocaleDateString(lang === "el" ? "el-GR" : "en-GB", { weekday: "long" });
+  return <div className="stack" onDragOver={e => { if (edit) e.preventDefault(); }} onDrop={e => { if (edit) { e.preventDefault(); read(e.dataTransfer.files?.[0]); } }}>
+    <div className="row">
+      <div className="seg" role="group" aria-label={L("Περίοδος", "Period")}>
+        <button aria-pressed={when === "upcoming"} onClick={() => setWhen("upcoming")}>{L("Επόμενες", "Upcoming")}</button>
+        <button aria-pressed={when === "past"} onClick={() => setWhen("past")}>{L("Προηγούμενες", "Past")}</button></div>
+      <span className="sp" />
+      {edit && <button className="btn p" onClick={() => setForm({})}>{L("+ Νέα εκδήλωση", "+ New event")}</button>}
+    </div>
+    {edit && <label className="maildrop" data-over={over || undefined}
+      onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
+      <b>{busy ? L("Διαβάζεται…", "Reading…") : L("Σύρετε εδώ την πρόσκληση από το Outlook", "Drag the invitation here from Outlook")}</b>
+      <span className="small muted">{L("Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη σε αυτό το πλαίσιο. Τίτλος, ημερομηνία, ώρα, χώρος και προσκεκλημένοι συμπληρώνονται μόνα τους. Αλλιώς πατήστε εδώ για να επιλέξετε αρχείο .msg ή .eml.", "Pick the invitation up in the Outlook list and let go over this box. Title, date, time, venue and guests fill themselves in. Or click here to choose a .msg or .eml file.")}</span>
+      <input type="file" accept=".msg,.eml" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; read(f); }} /></label>}
+    <div className="card">
+      {rows && !rows.length && <Empty>{when === "upcoming" ? L("Καμία προγραμματισμένη εκδήλωση.", "No events planned.") : L("Καμία προηγούμενη εκδήλωση.", "No past events.")}</Empty>}
+      {(rows || []).map(e => <div key={e.id} className="aprow"><a className="aphead evhead" href={`#/events/${e.id}`}>
+        <span className="apc"><small>{L("Πότε", "When")}</small><b>{fmtDate(e.starts_at)} {fmtTime(e.starts_at)}</b><span className="small muted">{day(e.starts_at)}</span></span>
+        <span className="apc wide"><small>{L("Εκδήλωση", "Event")}</small><b>{e.title}</b><span className="small muted">{L(...(EV_KIND[e.kind] || EV_KIND.other))} · {unit(e.unit_key)}</span></span>
+        <span className="apc"><small>{L("Πού", "Where")}</small><span>{e.place || "—"}</span></span>
+        <span className="apc"><small>{L("Προετοιμασία", "Preparation")}</small><span>{L(`${e.done} από ${e.todo} ενέργειες`, `${e.done} of ${e.todo} actions`)}</span>
+          <span className="small muted">{L(`${e.guests} προσκεκλημένοι · ${e.posts} αναρτήσεις`, `${e.guests} guests · ${e.posts} posts`)}</span></span>
+        <span className="apc flags"><StatusPill s={e.status} /></span>
+      </a></div>)}
+    </div>
+    {form && <EventForm start={form} onClose={() => setForm(null)} onSaved={(e: any) => { setForm(null); location.hash = `#/events/${e.id}`; }} />}
+  </div>;
+}
+
+function EventPage({ id }: { id: number }) {
+  const { L, B, lang, meta, can, err, toast } = useApp();
+  const [e, setE] = useState<any>(null);
+  const [cov, setCov] = useState<any>(null);
+  const [tab, setTab] = useState<"prep" | "guests" | "after">("prep");
+  const [form, setForm] = useState(false);
+  const [item, setItem] = useState("");
+  const [g, setG] = useState({ name: "", org: "", email: "" });
+  const [paste, setPaste] = useState<string | null>(null);
+  const [summary, setSummary] = useState("");
+  const [invLang, setInvLang] = useState<string>(lang);
+  const load = () => api.get(`/events/${id}`).then((x: any) => { setE(x); setSummary(x.summary || ""); }).catch(err);
+  const loadCov = () => api.get(`/events/${id}/coverage`).then(setCov).catch(err);
+  useEffect(() => { load(); }, [id]);
+  useEffect(() => { if (tab === "after") loadCov(); }, [tab]);
+  if (!e) return null;
+  const ed = e.can_edit;
+  const put = (body: any, done?: string) => api.put(`/events/${id}`, body).then((x: any) => { setE({ ...x, can_edit: ed }); if (done) toast(done); }).catch(err);
+  const label = (i: any) => i.text || L(i.el, i.en || i.el);
+  const tick = (n: number) => put({ checklist: e.checklist.map((i: any, k: number) => k === n ? { ...i, done: !i.done } : i) });
+  const addItem = () => { if (item.trim()) { put({ checklist: [...e.checklist, { text: item.trim(), done: false }] }); setItem(""); } };
+  const guests = (list: any[], done?: string) => put({ attendees: list }, done);
+  const okMail = (m: string) => !m || /^\S+@\S+\.\S+$/.test(m);
+  const addGuest = () => { if (g.name.trim() && okMail(g.email.trim())) { guests([...e.attendees, { name: g.name.trim(), org: g.org.trim(), email: g.email.trim(), status: "invited" }]); setG({ name: "", org: "", email: "" }); } };
+  const pasted = () => {
+    const have = new Set(e.attendees.map((a: any) => (a.email || a.name).toLowerCase()));
+    const add = (paste || "").split(/\r?\n/).map(line => {
+      const m = line.match(/[^\s<>;,()"]+@[^\s<>;,()"]+\.[^\s<>;,()"]+/); const email = m ? m[0] : "";
+      const parts = line.replace(email, "").replace(/[<>()"]/g, "").split(/[;\t,]/).map(s => s.trim()).filter(Boolean);
+      return { name: (parts[0] || email).slice(0, 200), org: (parts[1] || "").slice(0, 200), email, status: "invited" };
+    }).filter(a => a.name && !have.has((a.email || a.name).toLowerCase()) && have.add((a.email || a.name).toLowerCase()));
+    setPaste(null);
+    if (add.length) guests([...e.attendees, ...add], L(`Προστέθηκαν ${add.length}.`, `${add.length} added.`)); else toast(L("Δεν βρέθηκαν νέα ονόματα.", "No new names found."));
+  };
+  const mails = [...new Set<string>(e.attendees.filter((a: any) => a.email && a.status !== "no").map((a: any) => a.email))];
+  const copy = () => navigator.clipboard.writeText(mails.join("; ")).then(() => toast(L(`Αντιγράφηκαν ${mails.length} διευθύνσεις.`, `${mails.length} addresses copied.`))).catch(() => toast(mails.join("; ")));
+  const remove = async () => { if (await ask(L("Να διαγραφεί η εκδήλωση με τη λίστα ενεργειών και τους προσκεκλημένους; Οι αναρτήσεις και οι δηλώσεις μένουν.", "Delete the event with its checklist and guests? Posts and statements stay."))) api.del(`/events/${id}`).then(() => { location.hash = "#/events"; }).catch(err); };
+  const newPost = () => { try { sessionStorage.setItem("esocial_event", JSON.stringify({ id, title: e.title })); } catch { /* the post opens without the link */ } location.hash = "#/compose/new"; };
+  const link = (sid: number, on: boolean) => api.put(`/events/${id}/statements/${sid}?on=${on}`, {}).then(loadCov).catch(err);
+  const unit = meta.units.find((x: any) => x.key === e.unit_key);
+  const count = (s: string) => e.attendees.filter((a: any) => a.status === s).length;
+  return <div className="stack">
+    <div className="row"><a className="btn sm" href="#/events">{L("‹ Όλες οι εκδηλώσεις", "‹ All events")}</a><span className="sp" />
+      {ed && <><button className="btn sm" onClick={() => setForm(true)}>{L("Αλλαγή στοιχείων", "Edit details")}</button>
+        <More label={L("Περισσότερα", "More")} items={[[L("Διαγραφή εκδήλωσης", "Delete event"), remove]]} /></>}</div>
+    <div className="card stack" style={{ gap: 8 }}>
+      <div className="row"><h2 style={{ margin: 0 }}>{e.title}</h2><StatusPill s={e.status} /></div>
+      <div className="evfacts">
+        <span><small>{L("Πότε", "When")}</small>{fmtDate(e.starts_at)} {fmtTime(e.starts_at)}{e.ends_at ? " - " + fmtTime(e.ends_at) : ""}</span>
+        <span><small>{L("Πού", "Where")}</small>{e.place || "—"}</span>
+        <span><small>{L("Είδος", "Kind")}</small>{L(...(EV_KIND[e.kind] || EV_KIND.other))}</span>
+        <span><small>{L("Αφορά", "For")}</small>{unit ? B(unit) : e.unit_key}</span>
+        {e.organiser && <span><small>{L("Διοργανωτής", "Organiser")}</small>{e.organiser}</span>}
+        {e.speaker && <span><small>{L("Μιλά για τον Οργανισμό", "Speaks for the Organisation")}</small>{e.speaker}</span>}
+      </div>
+      {e.notes && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{e.notes}</p>}
+    </div>
+    <div className="card">
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "prep"} onClick={() => setTab("prep")}>{L("Προετοιμασία", "Preparation")} ({e.done}/{e.todo})</button>
+        <button role="tab" aria-selected={tab === "guests"} onClick={() => setTab("guests")}>{L("Προσκεκλημένοι", "Guests")} ({e.attendees.length})</button>
+        <button role="tab" aria-selected={tab === "after"} onClick={() => setTab("after")}>{L("Μετά την εκδήλωση", "After the event")}</button>
+      </div>
+
+      {tab === "prep" && <div className="stack" style={{ gap: 4 }}>
+        {e.checklist.map((i: any, n: number) => <div key={n} className="evitem">
+          <label className="check"><input type="checkbox" checked={!!i.done} disabled={!ed} onChange={() => tick(n)} /><span style={{ textDecoration: i.done ? "line-through" : undefined }}>{label(i)}</span></label>
+          {i.done && i.by && <span className="small muted">{i.by} · {fmtDT(i.at)}</span>}
+          {ed && <button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + label(i)} title={L("Αφαίρεση", "Remove")} onClick={() => put({ checklist: e.checklist.filter((_: any, k: number) => k !== n) })}>×</button>}
+        </div>)}
+        {!e.checklist.length && <Empty>{L("Η λίστα είναι άδεια.", "The list is empty.")}</Empty>}
+        {ed && <div className="row" style={{ marginTop: 8 }}><input style={{ flex: 1, minWidth: 180 }} value={item} maxLength={200} placeholder={L("Νέα ενέργεια", "New action")} aria-label={L("Νέα ενέργεια", "New action")}
+          onChange={x => setItem(x.target.value)} onKeyDown={x => { if (x.key === "Enter") addItem(); }} /><button className="btn" disabled={!item.trim()} onClick={addItem}>{L("Προσθήκη", "Add")}</button></div>}
+        <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Η λίστα ξεκινά με τις συνήθεις ενέργειες για το είδος της εκδήλωσης. Προσθέστε ή αφαιρέστε ό,τι χρειάζεται. Το τικ κρατά ποιος το έβαλε και πότε.", "The list starts with the usual actions for this kind of event. Add or remove what you need. A tick records who set it and when.")}</p>
+      </div>}
+
+      {tab === "guests" && <div className="stack" style={{ gap: 10 }}>
+        <div className="row small muted">{Object.keys(GUEST).map(s => <span key={s}>{L(...GUEST[s])}: <b>{count(s)}</b></span>)}</div>
+        {e.attendees.length > 0 && <div style={{ overflowX: "auto" }}><table className="t resp"><thead><tr><th>{L("Ονοματεπώνυμο", "Name")}</th><th>{L("Φορέας", "Organisation")}</th><th>E-mail</th><th>{L("Κατάσταση", "Status")}</th>{ed && <th />}</tr></thead>
+          <tbody>{e.attendees.map((a: any, n: number) => <tr key={n}><td>{a.name}</td><td>{a.org}</td><td>{a.email}</td>
+            <td>{ed ? <select value={a.status} aria-label={L("Κατάσταση: ", "Status: ") + a.name} onChange={x => guests(e.attendees.map((b: any, k: number) => k === n ? { ...b, status: x.target.value } : b))}>{Object.entries(GUEST).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select> : L(...GUEST[a.status])}</td>
+            {ed && <td><button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + a.name} title={L("Αφαίρεση", "Remove")} onClick={() => guests(e.attendees.filter((_: any, k: number) => k !== n))}>×</button></td>}</tr>)}</tbody></table></div>}
+        {!e.attendees.length && <Empty>{L("Κανένας προσκεκλημένος ακόμη.", "No guests yet.")}</Empty>}
+        {ed && <div className="row">
+          <input style={{ flex: 2, minWidth: 150 }} value={g.name} maxLength={200} placeholder={L("Ονοματεπώνυμο", "Name")} aria-label={L("Ονοματεπώνυμο", "Name")} onChange={x => setG({ ...g, name: x.target.value })} />
+          <input style={{ flex: 2, minWidth: 130 }} value={g.org} maxLength={200} placeholder={L("Φορέας", "Organisation")} aria-label={L("Φορέας", "Organisation")} onChange={x => setG({ ...g, org: x.target.value })} />
+          <input style={{ flex: 2, minWidth: 150 }} type="email" value={g.email} maxLength={200} placeholder="E-mail" aria-label="E-mail" onChange={x => setG({ ...g, email: x.target.value })} onKeyDown={x => { if (x.key === "Enter") addGuest(); }} />
+          <button className="btn" disabled={!g.name.trim() || !okMail(g.email.trim())} onClick={addGuest}>{L("Προσθήκη", "Add")}</button>
+          <button className="btn" onClick={() => setPaste("")}>{L("Επικόλληση λίστας", "Paste a list")}</button></div>}
+        <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+          {ed && <><select value={invLang} aria-label={L("Γλώσσα πρόσκλησης", "Invitation language")} onChange={x => setInvLang(x.target.value)}><option value="el">{L("Πρόσκληση στα ελληνικά", "Invitation in Greek")}</option><option value="en">{L("Πρόσκληση στα αγγλικά", "Invitation in English")}</option></select>
+            {mails.length ? <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}`} download>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
+              : <button className="btn p" disabled>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</button>}
+            <button className="btn" disabled={!mails.length} onClick={copy}>{L("Αντιγραφή διευθύνσεων", "Copy addresses")}</button></>}
+          <a className="btn" href={`/api/events/${id}/guests.csv?lang=${lang}`} download>{L("Λίστα για την υποδοχή (Excel)", "List for the welcome desk (Excel)")}</a>
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. The list holds personal data: keep only what the event needs.")}</p>
+      </div>}
+
+      {tab === "after" && <div className="stack" style={{ gap: 14 }}>
+        {e.status === "planned" && ed && <div className="box info row"><span>{L("Όταν γίνει η εκδήλωση, σημειώστε το εδώ.", "When the event has taken place, mark it here.")}</span><span className="sp" /><button className="btn sm" onClick={() => put({ status: "done" })}>{L("Η εκδήλωση έγινε", "The event was held")}</button></div>}
+        <div><h3 style={{ margin: "0 0 6px" }}>{L("Τι έγινε", "What happened")}</h3>
+          <textarea rows={3} value={summary} maxLength={6000} disabled={!ed} placeholder={L("Λίγες γραμμές: ποιοι μίλησαν, πόσοι ήρθαν, τι πήγε καλά, τι να αλλάξει την επόμενη φορά.", "A few lines: who spoke, how many came, what went well, what to change next time.")} onChange={x => setSummary(x.target.value)} />
+          {ed && summary !== (e.summary || "") && <div className="row" style={{ marginTop: 6 }}><span className="sp" /><button className="btn p sm" onClick={() => put({ summary }, L("Αποθηκεύτηκε.", "Saved."))}>{L("Αποθήκευση", "Save")}</button></div>}</div>
+        <div><div className="row"><h3 style={{ margin: 0 }}>{L("Αναρτήσεις", "Posts")}</h3><span className="sp" />{can("post.edit") && <button className="btn sm" onClick={newPost}>{L("+ Νέα ανάρτηση για την εκδήλωση", "+ New post for the event")}</button>}</div>
+          {cov && !cov.posts.length && <Empty>{L("Καμία ανάρτηση για αυτή την εκδήλωση.", "No posts for this event.")}</Empty>}
+          {(cov?.posts || []).map((p: any) => <a key={p.id} className="item" href={`#/compose/${p.id}`}><div className="when" style={{ width: 110 }}>{p.scheduled_at ? fmtDT(p.scheduled_at) : "—"}</div><div className="body"><div className="clamp">{p.text}</div></div></a>)}</div>
+        <div><h3 style={{ margin: "0 0 6px" }}>{L("Δηλώσεις", "Statements")}</h3>
+          {cov && !cov.statements.length && !cov.near.length && <Empty>{L("Καμία δήλωση κοντά στην ημερομηνία της εκδήλωσης. Οι δηλώσεις καταγράφονται στην οθόνη «Εκπρόσωπος Τύπου».", "No statement near the date of the event. Statements are recorded on the Spokesperson screen.")}</Empty>}
+          {(cov?.statements || []).map((s: any) => <div key={s.id} className="evitem"><span><b>{s.topic}</b> <span className="small muted">{fmtDate(s.said_on)}{s.outlet ? " · " + s.outlet : ""}</span></span>{ed && <button className="btn sm" onClick={() => link(s.id, false)}>{L("Αποσύνδεση", "Unlink")}</button>}</div>)}
+          {cov && cov.near.length > 0 && <><p className="small muted" style={{ margin: "8px 0 2px" }}>{L("Δηλώσεις εκείνων των ημερών που δεν έχουν συνδεθεί:", "Statements of those days, not linked:")}</p>
+            {cov.near.map((s: any) => <div key={s.id} className="evitem"><span>{s.topic} <span className="small muted">{fmtDate(s.said_on)}{s.outlet ? " · " + s.outlet : ""}</span></span>{ed && <button className="btn sm" onClick={() => link(s.id, true)}>{L("Σύνδεση με την εκδήλωση", "Link to the event")}</button>}</div>)}</>}</div>
+        <div><h3 style={{ margin: "0 0 6px" }}>{L("Τι γράφτηκε", "What was written")}</h3>
+          {cov && !cov.has_keywords && <div className="box warn">{L("Δεν έχουν οριστεί λέξεις για την παρακολούθηση. Προσθέστε τες από το «Αλλαγή στοιχείων» για να φανούν εδώ οι αναφορές.", "No words are set for listening. Add them under Edit details and the mentions will show here.")}</div>}
+          {cov && cov.has_keywords && <><div className="kpis">
+            <div className="kpi"><b>{cov.mentions.n}</b><span className="small muted">{L("Αναφορές", "Mentions")}</span></div>
+            {["pos", "neu", "neg", "none"].map(t => <div key={t} className="kpi"><b>{cov.mentions[t]}</b><span className="small muted">{L(...TONE[t])}</span></div>)}</div>
+            <p className="small muted" style={{ margin: "6px 0" }}>{L(`Από ${fmtDate(cov.from)} έως ${fmtDate(cov.to)}: μία ημέρα πριν και δύο εβδομάδες μετά την εκδήλωση, όσες αναφορές έχουν τις λέξεις «${e.keywords}».`, `From ${fmtDate(cov.from)} to ${fmtDate(cov.to)}: a day before and two weeks after the event, the mentions that carry the words "${e.keywords}".`)}</p>
+            {cov.mentions.rows.map((r: any) => <div key={r.id} className="evitem"><span><span className="clamp">{r.text}</span><span className="small muted">{r.author} · {fmtDT(r.received_at)}{r.tone ? " · " + L(...TONE[r.tone]) : ""}</span></span>{r.url && <a className="btn sm" href={r.url} target="_blank" rel="noreferrer">{L("Άνοιγμα", "Open")}</a>}</div>)}</>}</div>
+      </div>}
+    </div>
+    {form && <EventForm start={e} onClose={() => setForm(false)} onSaved={() => { setForm(false); load(); if (tab === "after") loadCov(); }} />}
+    {paste !== null && <Modal title={L("Επικόλληση λίστας προσκεκλημένων", "Paste a guest list")} onClose={() => setPaste(null)}>
+      <Field label={L("Ένας ανά γραμμή: ονοματεπώνυμο; φορέας; e-mail", "One per line: name; organisation; e-mail")} opt={L("και από το πεδίο «Προς» του Outlook ή από στήλες του Excel", "also from Outlook's To field or from Excel columns")}>
+        <textarea autoFocus rows={8} value={paste} onChange={x => setPaste(x.target.value)} /></Field>
+      <div className="row" style={{ marginTop: 12 }}><span className="sp" /><button className="btn" onClick={() => setPaste(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" disabled={!paste.trim()} onClick={pasted}>{L("Προσθήκη", "Add")}</button></div>
+    </Modal>}
+  </div>;
+}

@@ -56,6 +56,14 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await sp.goto(`${BASE}/#/spokes`); await sp.waitForSelector('.kpis'); await sp.getByRole('button', { name: /^7 ημέρες$|^7 days$/ }).click(); await sp.waitForTimeout(700); await sp.screenshot({ path: `${OUT}/spokes_${lang}.png` });
     await sp.goto(`${BASE}/#/spokes/enq`); await sp.waitForSelector('tr.pick'); await sp.locator('tr.pick').first().click(); await sp.waitForTimeout(700);
     await sp.screenshot({ path: `${OUT}/enquiry_${lang}.png` });
+    // an invented event, made once, so that the Events screen has something to show
+    const evs = await (await sp.request.get(`${BASE}/api/events`)).json();
+    let evId = evs.length ? evs[0].id : null;
+    if (!evId) { const st = new Date(Date.now() + 5 * 864e5); st.setHours(10, 0, 0, 0);
+      evId = (await (await sp.request.post(`${BASE}/api/events`, { headers: { 'X-ESocial': '1' }, data: { title: 'Εγκαίνια ανακαινισμένου Παιδιατρικού Θαλάμου', kind: 'inaug', starts_at: st.toISOString(), ends_at: new Date(+st + 36e5).toISOString(),
+        place: 'Γενικό Νοσοκομείο Αμμοχώστου, αίθουσα εκδηλώσεων', speaker: 'Εκπρόσωπος Τύπου', organiser: 'Γραφείο Επικοινωνίας', keywords: 'παιδιατρικός θάλαμος',
+        attendees: [{ name: 'Άννα Δοκιμαστική', org: 'Υπουργείο Υγείας', email: 'a.dokimastiki@example.org', status: 'yes' }, { name: 'Χρήστος Δοκιμαστικός', org: 'Δήμος', email: 'c.dokimastikos@example.org', status: 'invited' }] } })).json()).id; }
+    await sp.goto(`${BASE}/#/events/${evId}`); await sp.waitForSelector('.evitem'); await sp.waitForTimeout(500); await sp.screenshot({ path: `${OUT}/events_${lang}.png` });
     const ph = await open('editor', lang, { ...devices['iPhone 13'], deviceScaleFactor: 2 });
     await shot(ph, 'overview', `mobile_${lang}`);
   }

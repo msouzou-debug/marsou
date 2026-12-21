@@ -57,6 +57,7 @@ export const ICON: Record<string, JSX.Element> = {
   library: P("M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9.500h.010"),
   inbox: P("M4 5h16v14H4zM4 13h5l1 3h4l1-3h5"),
   spokes: P("M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"),
+  events: P("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"),
   listen: P("M4 12a8 8 0 0 1 16 0M4 12v5a2 2 0 0 0 2 2h1v-7H4zM20 12v5a2 2 0 0 1-2 2h-1v-7h3z"),
   stats: P("M4 20V10M10 20V4M16 20v-7M22 20H2"),
   help: P("M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM8 7h7M8 11h7"),

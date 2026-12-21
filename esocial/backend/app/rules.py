@@ -7,6 +7,7 @@ Column order: admin approver editor contrib inbox viewer spokes.
 
 The spokesperson column and the two spokes.* rows were added on 18/12/2026 at the owner's request: the role reads
 everything a read-only user reads and works in the spokesperson's screen; it writes no posts.
+The two events.* rows were added on 21/12/2026 at the owner's request ("spokesperson and marketing only").
 """
 import re as _re
 from datetime import date
@@ -52,6 +53,8 @@ PERMS = [
     ["g", {"el": "Εκπρόσωπος Τύπου", "en": "Spokesperson"}],
     ["spokes.view", {"el": "Προβολή ενημέρωσης, δηλώσεων και ερωτήσεων-απαντήσεων", "en": "View the briefing, statements and questions and answers"}, "y y y - y y y"],
     ["spokes.edit", {"el": "Καταγραφή δηλώσεων, ερωτήσεων-απαντήσεων και ερωτημάτων δημοσιογράφων, αποστολή ενημέρωσης", "en": "Record statements, questions and answers and journalists' enquiries; send the brief"}, "y y y - y - y"],
+    ["events.view", {"el": "Προβολή εκδηλώσεων και λίστας προσκεκλημένων", "en": "View events and guest lists"}, "y y y - - - y"],
+    ["events.edit", {"el": "Καταχώριση εκδηλώσεων, λίστα ενεργειών, προσκεκλημένοι, πρόχειρο πρόσκλησης", "en": "Record events, checklist, guests, invitation draft"}, "y y y - - - y"],
     ["g", {"el": "Διαχείριση", "en": "Administration"}],
     ["admin.users", {"el": "Χρήστες, ρόλοι και νοσοκομεία", "en": "Users, roles and hospitals"}, "y - - - - - -"],
     ["admin.accounts", {"el": "Σύνδεση λογαριασμών δικτύων και διαφημίσεων", "en": "Connect network and ad accounts"}, "y - - - - - -"],

@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.23", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.24", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -194,7 +194,7 @@ def greek():
     CUR["code"] = "el-GR"
     cover("Μέρος Α: Ελληνικά", "Εγχειρίδιο χρήσης eSocial",
           f"Για το Τμήμα Επικοινωνίας και Μάρκετινγκ, τους συνεργάτες των νοσοκομείων και τη Διοίκηση. Έκδοση {VERSION}, {DATE}. Περιγράφει την εφαρμογή όπως έχει κατασκευαστεί.")
-    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής την 14. Όποιος χειρίζεται σχόλια χρειάζεται τις ενότητες 10 και 11 και ο Εκπρόσωπος Τύπου τη 12. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 15.")
+    P("Το εγχειρίδιο είναι οργανωμένο ανά εργασία. Ο συντάκτης χρειάζεται κυρίως τις ενότητες 3 έως 6, ο υπεύθυνος έγκρισης την 7 και ο διαχειριστής τη 15. Όποιος χειρίζεται σχόλια χρειάζεται τις ενότητες 10 και 11 και ο Εκπρόσωπος Τύπου τις 12 και 13. Όσα δεν έχουν κατασκευαστεί ακόμη βρίσκονται στην ενότητα 16.")
     NOTE("Τα ονόματα στις εικόνες είναι ρόλοι («Συντάκτης 1», «Υπεύθυνος έγκρισης») και τα στοιχεία είναι δείγματα. Δεν αντιστοιχούν σε πραγματικά πρόσωπα ή αποτελέσματα. Οι σελίδες νοσοκομείων που φαίνονται στις εικόνες είναι επίσης δείγματα: ο ΟΚΥπΥ έχει σήμερα επτά λογαριασμούς, όλους κεντρικούς (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Ποιος κάνει τι")
@@ -428,10 +428,25 @@ def greek():
     NOTE("Το πρόχειρο είναι βοήθημα. Ο βοηθός δεν γνωρίζει στοιχεία που δεν έχουν γραφτεί στο eSocial και μπορεί να κάνει λάθη· κάθε απάντηση τη διαβάζει και την εγκρίνει άνθρωπος πριν σταλεί. Αν το email αναφέρει ασθενή με το όνομά του, σβήστε το από το «Τι ρωτά» πριν ζητήσετε πρόχειρο.")
     NOTE("Η ειδοποίηση για αρνητικές αναφορές και ο τόνος στηρίζονται στην εκτίμηση του βοηθού, που κάνει και λάθη. Μην γράφετε στοιχεία ασθενών σε δηλώσεις, απαντήσεις ή ερωτήματα. Το όνομα και τα στοιχεία επικοινωνίας του δημοσιογράφου σβήνονται μόνα τους όταν περάσουν οι μήνες διατήρησης από το κλείσιμο του ερωτήματος· το ερώτημα και η απάντηση μένουν.")
 
-    H1("13. Ιδέες")
+    H1("13. Εκδηλώσεις")
+    P("Οι «Εκδηλώσεις» είναι το μητρώο των εκδηλώσεων που διοργανώνει ο Οργανισμός ή στις οποίες συμμετέχει: εγκαίνια, τελετές δωρεάς, δημοσιογραφικές διασκέψεις, ημερίδες, ημέρες ευαισθητοποίησης, επισκέψεις. Την οθόνη τη βλέπουν ο Εκπρόσωπος Τύπου, οι συντάκτες, οι υπεύθυνοι έγκρισης και ο διαχειριστής. Οι υπόλοιποι ρόλοι δεν τη βλέπουν στο μενού.")
+    H2("Νέα εκδήλωση από την πρόσκληση του Outlook")
+    P("Οι περισσότερες εκδηλώσεις φτάνουν ως πρόσκληση στο Outlook. Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη στο γαλάζιο πλαίσιο της οθόνης. Η φόρμα ανοίγει με τίτλο, ημερομηνία, ώρα, χώρο και διοργανωτή, και κρατά όσους είχαν προσκληθεί ως λίστα προσκεκλημένων. Το είδος της εκδήλωσης προτείνεται από τον τίτλο. Ελέγξτε τα πεδία και πατήστε «Αποθήκευση». Αν δεν υπάρχει πρόσκληση, το «+ Νέα εκδήλωση» ανοίγει την ίδια φόρμα κενή.")
+    P("Η λίστα δείχνει τις «Επόμενες» εκδηλώσεις με τη σειρά που έρχονται και τις «Προηγούμενες» από την πιο πρόσφατη. Κάθε γραμμή γράφει πότε, ποια εκδήλωση, πού, πόσες ενέργειες έχουν γίνει και πόσοι είναι οι προσκεκλημένοι. Πατήστε τη γραμμή για να ανοίξει η εκδήλωση. Οι εκδηλώσεις φαίνονται και στο Ημερολόγιο, σε μοβ πλαίσιο, και όσες είναι μέσα στις επόμενες 7 ημέρες στο «Σήμερα» του Εκπροσώπου Τύπου.")
+    SHOT("events_el.png", "Εικόνα 17. Μια εκδήλωση: τα στοιχεία της και η λίστα ενεργειών")
+    H2("Προετοιμασία")
+    P("Η καρτέλα «Προετοιμασία» είναι η λίστα ενεργειών. Ξεκινά με τις συνήθεις για το είδος της εκδήλωσης, για παράδειγμα προσκλήσεις, ομιλία, φωτογράφος, συγκατάθεση για φωτογραφίες, ανάρτηση πριν και μετά. Προσθέστε δικές σας στο πεδίο «Νέα ενέργεια» και αφαιρέστε όσες δεν χρειάζονται με το «×». Όταν σημειώνετε μια ενέργεια, δίπλα της γράφεται ποιος τη σημείωσε και πότε.")
+    H2("Προσκεκλημένοι και πρόχειρο πρόσκλησης")
+    P("Στην καρτέλα «Προσκεκλημένοι» κρατάτε ονοματεπώνυμο, φορέα, e-mail και κατάσταση: προσκλήθηκε, θα έρθει, δεν θα έρθει, παρευρέθηκε. Προσθέτετε έναν έναν ή με την «Επικόλληση λίστας», που δέχεται μία γραμμή ανά άτομο, όπως την αντιγράφετε από το πεδίο «Προς» του Outlook ή από στήλες του Excel.")
+    P("Το eSocial δεν στέλνει προσκλήσεις. Το «Πρόχειρο πρόσκλησης για το Outlook» κατεβάζει ένα αρχείο· όταν το ανοίξετε, το Outlook το δείχνει ως νέο μήνυμα, με θέμα, πρώτο κείμενο και τους προσκεκλημένους στην κρυφή κοινοποίηση, ώστε να μη βλέπει ο ένας τη διεύθυνση του άλλου. Το διορθώνετε και το στέλνετε εσείς. Όσοι έχουν δηλώσει ότι δεν θα έρθουν μένουν εκτός. Η «Αντιγραφή διευθύνσεων» δίνει τις ίδιες διευθύνσεις για επικόλληση, και η «Λίστα για την υποδοχή» ανοίγει στο Excel.")
+    NOTE("Η λίστα προσκεκλημένων έχει προσωπικά δεδομένα. Κρατήστε μόνο όσα χρειάζονται για την εκδήλωση και μην γράφετε στοιχεία ασθενών. Τα ονόματα των προσκεκλημένων δεν γράφονται στο ημερολόγιο ελέγχου.")
+    H2("Μετά την εκδήλωση")
+    P("Η καρτέλα «Μετά την εκδήλωση» μαζεύει το αποτέλεσμα. Πατήστε «Η εκδήλωση έγινε» και γράψτε λίγες γραμμές στο «Τι έγινε». Το «+ Νέα ανάρτηση για την εκδήλωση» ανοίγει νέα ανάρτηση που μένει συνδεδεμένη με την εκδήλωση και φαίνεται εδώ. Στις «Δηλώσεις» συνδέετε όσα ειπώθηκαν εκείνες τις ημέρες. Το «Τι γράφτηκε» μετρά τις αναφορές της Παρακολούθησης που έχουν τις λέξεις της εκδήλωσης, από μία ημέρα πριν έως δύο εβδομάδες μετά, με τον τόνο τους. Τις λέξεις τις ορίζετε στο «Αλλαγή στοιχείων».")
+
+    H1("14. Ιδέες")
     P("Στις «Ιδέες» η ομάδα κρατά ιδέες και συνδέσμους σε παραδείγματα άλλων οργανισμών και ψηφίζει όσες αξίζουν. Το «Μετατροπή σε πρόχειρο» ανοίγει πρόχειρη ανάρτηση με το κείμενο της ιδέας.")
 
-    H1("14. Διαχείριση")
+    H1("15. Διαχείριση")
     P("Η οθόνη «Διαχείριση» έχει καρτέλες. Κάθε χρήστης βλέπει όσες του επιτρέπει ο ρόλος του.")
     T(["Καρτέλα", "Τι κάνετε εκεί"], [
         ["Χρήστες", "Προσθέτετε ένα άτομο με όνομα χρήστη και προσωρινό κωδικό, και του δίνετε ρόλους. Τον προσωρινό κωδικό τον δίνετε στο άτομο προφορικά ή με ξεχωριστό μήνυμα· το eSocial δεν τον στέλνει και δεν τον εμφανίζει ξανά. Από την «Αλλαγή» ορίζετε νέο προσωρινό κωδικό, όταν κάποιος ξεχάσει τον δικό του ή κλειδωθεί. Βλέπετε ρόλους, νοσοκομείο και τελευταία σύνδεση. Όποιος δεν έχει συνδεθεί για 60 ημέρες ή περισσότερο επισημαίνεται. Η εφαρμογή δεν απενεργοποιεί κανέναν μόνη της: αποφασίζει ο διαχειριστής."],
@@ -443,11 +458,11 @@ def greek():
         ["Αποστολή αναφορών", "Οι ίδιες ρυθμίσεις με την ενότητα 9."],
         ["Ημερολόγιο ελέγχου", "Κάθε δημιουργία, αλλαγή, έγκριση και διαγραφή, με χρήστη και ώρα. Δεν αλλάζει και δεν διαγράφεται. Κατεβαίνει ολόκληρο σε CSV."],
         ["Ημέρες υγείας", "Οι ημέρες που φαίνονται με πράσινο στο ημερολόγιο."]], [4.0, 12.5])
-    SHOT("users_el.png", "Εικόνα 17. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
-    SHOT("templates_el.png", "Εικόνα 18. Πρότυπα αναρτήσεων")
+    SHOT("users_el.png", "Εικόνα 18. Χρήστες, με επισήμανση όσων δεν έχουν συνδεθεί πρόσφατα")
+    SHOT("templates_el.png", "Εικόνα 19. Πρότυπα αναρτήσεων")
     P("Όποιος δεν χρειάζεται πια πρόσβαση απενεργοποιείται στην καρτέλα «Χρήστες» πριν από την επιβεβαίωση του τριμηνιαίου ελέγχου.")
 
-    H1("15. Τι δεν έχει κατασκευαστεί ακόμη")
+    H1("16. Τι δεν έχει κατασκευαστεί ακόμη")
     T(["Λειτουργία", "Πότε"], [
         ["Καταχώριση των δημοσιευμένων αναρτήσεων στο eArchive", "Έτοιμη· ενεργοποιείται όταν γίνουν οι ρυθμίσεις"],
         ["Αρχεία από OneDrive και SharePoint", "Έτοιμα, αλλά λειτουργούν μόνο με σύνδεση μέσω Entra ID. Δεν χρησιμοποιούνται προς το παρόν"],
@@ -456,7 +471,7 @@ def greek():
         ["Αυτόματη συλλογή σχολίων και αναφορών από Facebook και Instagram", "Έτοιμη, αλλά δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό. Ενεργοποιείται όταν οριστεί το κλειδί της Meta και περάσει η δοκιμή σύνδεσης"],
         ["Σχόλια και αναφορές από LinkedIn, TikTok, X και YouTube", "Προς το παρόν καταχωρίζονται με το χέρι"]], [12.0, 4.5])
 
-    H1("16. Όταν κάτι δεν λειτουργεί")
+    H1("17. Όταν κάτι δεν λειτουργεί")
     T(["Τι βλέπετε", "Τι κάνετε"], [
         ["Το κουμπί «Υποβολή για έγκριση» δεν πατιέται", "Διαβάστε το κίτρινο πλαίσιο δίπλα στο κουμπί και λύστε κάθε εμπόδιο που αναφέρει."],
         ["«Συμπληρώστε τα σημεία του κειμένου που είναι ακόμη σε αγκύλες»", "Το κείμενο προέρχεται από πρότυπο. Αντικαταστήστε κάθε [αγκύλη] με το πραγματικό στοιχείο."],
@@ -480,7 +495,7 @@ def english():
     CUR["code"] = "en-GB"
     cover("Part B: English", "eSocial user manual",
           f"For the Communications and Marketing team, hospital contributors and management. Version {VERSION}, {DATE}. It describes the application as built.")
-    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 14. Whoever handles comments needs sections 10 and 11, and the spokesperson section 12. What has not been built yet is listed in section 15.")
+    P("The manual is organised by task. Editors mostly need sections 3 to 6, approvers section 7 and the administrator section 15. Whoever handles comments needs sections 10 and 11, and the spokesperson sections 12 and 13. What has not been built yet is listed in section 16.")
     NOTE("The names in the figures are roles (“Συντάκτης 1”, “Υπεύθυνος έγκρισης”) and the figures are samples. They are not real people or real results. The hospital pages in the figures are samples too: SHSO has seven accounts today, all at head office (Facebook, Instagram, LinkedIn, X, YouTube, TikTok, Threads).")
 
     H1("1. Who does what")
@@ -714,10 +729,25 @@ def english():
     NOTE("The draft is an aid. The assistant does not know facts that have not been written in eSocial and it can be wrong; a person reads and approves every reply before it is sent. If the e-mail names a patient, delete the name from “What is asked” before asking for a draft.")
     NOTE("The alert on negative mentions and the tone rest on the assistant's estimate, which is sometimes wrong. Do not write patient details in statements, answers or enquiries. The journalist's name and contact details are erased by themselves once the retention months have passed since the enquiry was closed; the question and the answer stay.")
 
-    H1("13. Ideas")
+    H1("13. Events")
+    P("“Events” is the register of the events the Organisation holds or takes part in: inaugurations, donation ceremonies, press conferences, seminars, awareness days, visits. The screen is for the spokesperson, editors, approvers and the administrator. Other roles do not see it in the menu.")
+    H2("A new event from the Outlook invitation")
+    P("Most events arrive as an Outlook invitation. Pick the invitation up in the Outlook list and let go over the blue box on the screen. The form opens with the title, date, time, venue and organiser, and keeps those who were invited as the guest list. The kind of event is suggested from the title. Check the fields and click “Save”. With no invitation to hand, “+ New event” opens the same form empty.")
+    P("The list shows “Upcoming” events in the order they come and “Past” ones newest first. Each row says when, which event, where, how many actions are done and how many guests there are. Click a row to open the event. Events also show on the Calendar, in a purple box, and those within the next 7 days in the spokesperson's “Today”.")
+    SHOT("events_en.png", "Figure 17. An event: its details and the checklist")
+    H2("Preparation")
+    P("The “Preparation” tab is the checklist. It starts with the usual actions for that kind of event, such as invitations, speech, photographer, consent for photos, a post before and after. Add your own in “New action” and remove what you do not need with “×”. When you tick an action, the name of who ticked it and the time are written next to it.")
+    H2("Guests and the invitation draft")
+    P("The “Guests” tab holds name, organisation, e-mail and status: invited, coming, not coming, attended. Add people one by one or with “Paste a list”, which takes one line per person, as copied from Outlook's To field or from Excel columns.")
+    P("eSocial sends no invitations. “Invitation draft for Outlook” downloads a file; when you open it, Outlook shows it as a new message with a subject, a first text and the guests in Bcc, so that no one sees another guest's address. You correct it and send it yourself. Those marked as not coming are left out. “Copy addresses” gives the same addresses for pasting, and “List for the welcome desk” opens in Excel.")
+    NOTE("The guest list holds personal data. Keep only what the event needs and do not write patient details. Guests' names are not written to the audit log.")
+    H2("After the event")
+    P("The “After the event” tab gathers the result. Click “The event was held” and write a few lines under “What happened”. “+ New post for the event” opens a new post that stays linked to the event and shows here. Under “Statements” you link what was said on those days. “What was written” counts the Listening mentions that carry the event's words, from a day before to two weeks after, with their tone. You set the words under “Edit details”.")
+
+    H1("14. Ideas")
     P("In “Ideas” the team keeps ideas and links to examples from other organisations and votes for the ones worth doing. “Turn into a draft” opens a draft post with the idea's text.")
 
-    H1("14. Administration")
+    H1("15. Administration")
     P("The “Administration” screen has tabs. Each user sees the ones their role allows.")
     T(["Tab", "What you do there"], [
         ["Users", "Add a person with a user name and a temporary password, and give them roles. Pass the temporary password on in person or in a separate message; eSocial does not send it and does not show it again. Under “Edit” you set a new temporary password when someone forgets theirs or gets locked out. See roles, hospital and last sign-in. Anyone who has not signed in for 60 days or more is flagged. The application never switches a user off by itself: the administrator decides."],
@@ -729,11 +759,11 @@ def english():
         ["Reports by e-mail", "The same settings as in section 9."],
         ["Audit log", "Every creation, change, approval and deletion, with user and time. It cannot be changed or deleted. It downloads in full as CSV."],
         ["Health days", "The days shown in green in the calendar."]], [4.0, 12.5])
-    SHOT("users_en.png", "Figure 17. Users, with a flag on those who have not signed in recently")
-    SHOT("templates_en.png", "Figure 18. Post templates")
+    SHOT("users_en.png", "Figure 18. Users, with a flag on those who have not signed in recently")
+    SHOT("templates_en.png", "Figure 19. Post templates")
     P("Anyone who no longer needs access is switched off on the Users tab before the quarterly review is confirmed.")
 
-    H1("15. What has not been built yet")
+    H1("16. What has not been built yet")
     T(["Feature", "When"], [
         ["Filing published posts in eArchive", "Ready; switched on once the settings are made"],
         ["Files from OneDrive and SharePoint", "Ready, but they work only with Entra ID sign-in. Not in use for now"],
@@ -742,7 +772,7 @@ def english():
         ["Automatic collection of comments and mentions from Facebook and Instagram", "Ready, but not tested on a real account. Switched on once the Meta key is set and the link test passes"],
         ["Comments and mentions from LinkedIn, TikTok, X and YouTube", "Recorded by hand for now"]], [12.0, 4.5])
 
-    H1("16. When something doesn't work")
+    H1("17. When something doesn't work")
     T(["What you see", "What to do"], [
         ["“Submit for approval” can't be clicked", "Read the yellow box next to the button and clear each blocker it lists."],
         ["“Fill in the parts of the text still in square brackets”", "The text came from a template. Replace every [bracket] with the real detail."],

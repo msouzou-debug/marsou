@@ -14,6 +14,7 @@ import { Admin } from "./pages/Admin";
 import { Stats } from "./pages/Stats";
 import { Inbox, Listening } from "./pages/Inbox";
 import { Spokes } from "./pages/Spokes";
+import { Events } from "./pages/Events";
 import { Help, HELP } from "./pages/Help";
 import { Modal, setAsker } from "./ui";
 
@@ -177,6 +178,7 @@ export function App() {
     ["inbox", L("Εισερχόμενα", "Inbox"), "inbox", can("inbox.view"), "m"],
     ["listen", L("Παρακολούθηση αναφορών", "Listening"), "listen", can("stats.view"), "m"],
     ["spokes", L("Εκπρόσωπος Τύπου", "Spokesperson"), "spokes", can("spokes.view"), "m"],
+    ["events", L("Εκδηλώσεις", "Events"), "events", can("events.view"), "m"],
     ["stats", L("Στατιστικά και αναφορές", "Statistics and reports"), "stats", can("stats.view"), "r"],
     ["admin", L("Διαχείριση", "Administration"), "admin", can("admin.users") || can("admin.audit") || can("stats.share"), "s"],
     ["help", L("Εγχειρίδια", "Manuals"), "help", true, "s"],
@@ -185,7 +187,7 @@ export function App() {
   const nav = NAV.filter(n => n[3]);
   const title = route.view === "compose" ? L("Νέα ανάρτηση", "New post") : (nav.find(n => n[0] === route.view) || NAV[0])[1];
   const cur = (v: string) => route.view === v ? "page" as const : undefined;
-  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, spokes: Spokes, admin: Admin, help: Help }[route.view] as any || Overview;
+  const Page = { overview: Overview, calendar: Calendar, compose: Compose, approvals: Approvals, campaigns: Campaigns, ideas: Ideas, library: Library, stats: Stats, inbox: Inbox, listen: Listening, spokes: Spokes, events: Events, admin: Admin, help: Help }[route.view] as any || Overview;
   document.title = `${title} · eSocial`;
   const initials = (meta.me.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
   const roles = meta.me.roles.map((r: any) => L(meta.rnames[r.role].el, meta.rnames[r.role].en) + (r.unit ? ` (${ctx.B(meta.units.find((u: any) => u.key === r.unit))})` : "")).join(", ");

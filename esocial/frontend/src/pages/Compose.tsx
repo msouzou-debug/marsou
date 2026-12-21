@@ -22,7 +22,7 @@ const cardCaption = (text: string, f: any, el: boolean) => {
 };
 
 const blank = () => ({ id: null as number | null, text_el: "", text_en: "", accounts: [] as number[], asset_ids: [] as number[], formats: {} as Record<string, string>,
-  checks: {} as Record<string, boolean>, sensitive: false, scheduled_at: null as string | null, campaign_id: null as number | null, health_day_id: null as number | null, status: "draft" });
+  checks: {} as Record<string, boolean>, sensitive: false, scheduled_at: null as string | null, campaign_id: null as number | null, health_day_id: null as number | null, event_id: null as number | null, status: "draft" });
 
 export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const { L, B, meta, err, toast, can } = useApp();
@@ -48,7 +48,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const ro = isNew ? !can("post.edit") : !post?.can.edit;
   const set = (patch: any) => { dirty.current = true; setD((x: any) => ({ ...x, ...patch })); };
 
-  const fromServer = (p: any) => { setPost(p); dirty.current = false; setD({ id: p.id, text_el: p.text_el, text_en: p.text_en, accounts: p.accounts, asset_ids: p.asset_ids, formats: p.formats, checks: p.checks, sensitive: p.sensitive, scheduled_at: p.scheduled_at, campaign_id: p.campaign_id, health_day_id: p.health_day_id ?? null, status: p.status }); };
+  const [evName, setEvName] = useState("");
+  useEffect(() => { if (d.event_id && !evName && can("events.view")) api.get(`/events/${d.event_id}`).then((x: any) => setEvName(x.title)).catch(() => { }); }, [d.event_id]);
+  const fromServer = (p: any) => { setPost(p); dirty.current = false; setD({ id: p.id, text_el: p.text_el, text_en: p.text_en, accounts: p.accounts, asset_ids: p.asset_ids, formats: p.formats, checks: p.checks, sensitive: p.sensitive, scheduled_at: p.scheduled_at, campaign_id: p.campaign_id, health_day_id: p.health_day_id ?? null, event_id: p.event_id ?? null, status: p.status }); };
   const loadAssets = () => api.get("/assets").then(setAssets).catch(err);
   useEffect(() => {
     loadAssets();
@@ -58,6 +60,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
       if (k?.id) { setD((x: any) => ({ ...x, health_day_id: k.id, scheduled_at: new Date(k.date + "T10:00").toISOString() })); dirty.current = true;
         api.post(`/health-days/${k.id}/proposal`, {}).then((r: any) => { setD((x: any) => x.text_el.trim() ? x : { ...x, text_el: r.text });
           toast(r.stub ? L("Η ημερομηνία ορίστηκε. Ο βοηθός δεν είναι συνδεδεμένος: συμπληρώστε το κείμενο στις αγκύλες.", "The date is set. The assistant is not connected: complete the text in the brackets.") : L("Ο βοηθός πρότεινε κείμενο για την ημέρα. Ελέγξτε το πριν το υποβάλετε.", "The assistant proposed a text for the day. Check it before you submit.")); }).catch(err); } } catch { /* no reminder was handed over */ }
+    // from an event's page: the post keeps the link to the event
+    if (isNew) try { const k = JSON.parse(sessionStorage.getItem("esocial_event") || "null"); sessionStorage.removeItem("esocial_event");
+      if (k?.id) { setD((x: any) => ({ ...x, event_id: k.id })); setEvName(k.title || ""); dirty.current = true; } } catch { /* no event was handed over */ }
     if (can("camp.view")) api.get("/campaigns").then((cs: any[]) => {
       setCamps(cs);
       if (isNew && arg2) { const c = cs.find(x => String(x.id) === arg2); if (c) setD((x: any) => ({ ...x, campaign_id: c.id, accounts: c.accounts.filter((id: number) => myAccounts.some((a: any) => a.id === id)) })); }
@@ -84,7 +89,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
   const allBlockers = [...(d.scheduled_at ? [] : [{ el: "Ορίστε ημερομηνία και ώρα.", en: "Set a date and time." }]), ...blockers];
   const manual = nets.filter(n => { const f = d.formats[n] || meta.formats[n][0][0]; return (meta.formats[n].find((z: any) => z[0] === f) || [])[2] === "manual"; });
 
-  const payload = () => ({ text_el: d.text_el, text_en: d.text_en, accounts: d.accounts, asset_ids: d.asset_ids, formats: d.formats, checks: d.checks, sensitive: d.sensitive, scheduled_at: d.scheduled_at, campaign_id: d.campaign_id, health_day_id: d.health_day_id });
+  const payload = () => ({ text_el: d.text_el, text_en: d.text_en, accounts: d.accounts, asset_ids: d.asset_ids, formats: d.formats, checks: d.checks, sensitive: d.sensitive, scheduled_at: d.scheduled_at, campaign_id: d.campaign_id, health_day_id: d.health_day_id, event_id: d.event_id });
   const save = async (thenSubmit = false) => {
     setBusy(true);
     try {
@@ -181,6 +186,8 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         <div className="row" style={{ alignItems: "flex-end" }}>
           <Field label={L("Ημερομηνία και ώρα", "Date and time")}><input type="datetime-local" value={toLocalInput(d.scheduled_at)} onChange={e => set({ scheduled_at: e.target.value ? new Date(e.target.value).toISOString() : null })} /></Field>
           {keyDay && <label className="check" style={{ flexBasis: "100%" }}><input type="checkbox" disabled={ro} checked={d.health_day_id === keyDay.id} onChange={e => set({ health_day_id: e.target.checked ? keyDay.id : null })} /><span>{L("Η ανάρτηση είναι για: ", "This post is for: ")}<b>{B(keyDay)}</b> <span className="small muted">{L("(με το τικ σταματά η υπενθύμιση για την ημέρα)", "(the tick stops the reminder for this date)")}</span></span></label>}
+          {d.event_id && <div className="box info row" style={{ flexBasis: "100%" }}><span>{L("Η ανάρτηση είναι για την εκδήλωση: ", "This post is for the event: ")}{can("events.view") ? <a href={`#/events/${d.event_id}`}><b>{evName || "#" + d.event_id}</b></a> : <b>{evName || "#" + d.event_id}</b>}</span><span className="sp" />
+            {!ro && <button type="button" className="btn sm" onClick={() => set({ event_id: null })}>{L("Αποσύνδεση", "Unlink")}</button>}</div>}
           <button type="button" className="btn" onClick={bestTime}>{L("Καλύτερη ώρα", "Best time")}</button>
           {camps.length > 0 && <Field label={L("Εκστρατεία", "Campaign")}><select value={d.campaign_id || ""} onChange={e => set({ campaign_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">—</option>{camps.map(c => <option key={c.id} value={c.id}>{B(c)}</option>)}</select></Field>}

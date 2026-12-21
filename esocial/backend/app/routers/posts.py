@@ -13,7 +13,7 @@ from .. import archive, audit, auth, mailer, rules
 from ..common import asset_out, iso, post_assets, post_blockers, post_out, post_units, today
 from ..config import settings
 from ..db import get_db, now
-from ..models import (Account, Approval, ArchiveOutbox, Asset, Campaign, HealthDay, Post, PostAsset, PostComment,
+from ..models import (Account, Approval, ArchiveOutbox, Asset, Campaign, Event, HealthDay, Post, PostAsset, PostComment,
                       PostVersion, User, UserRole)
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
@@ -30,6 +30,7 @@ class PostIn(BaseModel):
     scheduled_at: Optional[datetime] = None
     campaign_id: Optional[int] = None
     health_day_id: Optional[int] = None   # the calendar date this post is for
+    event_id: Optional[int] = None        # the event this post is about
 
 
 def _load(db: Session, post_id: int, user: User, perm: str = "post.view") -> Post:
@@ -67,6 +68,10 @@ def _apply(db: Session, post: Post, body: PostIn, user: User) -> tuple[bool, dic
         if body.health_day_id and not db.get(HealthDay, body.health_day_id):
             raise HTTPException(422, "Unknown calendar date")
         post.health_day_id = body.health_day_id
+    if "event_id" in sent:
+        if body.event_id and not db.get(Event, body.event_id):
+            raise HTTPException(422, "Unknown event")
+        post.event_id = body.event_id
     edit = auth.grant(user, "post.edit")
     if "accounts" in sent and body.accounts is not None:
         accs = db.scalars(select(Account).where(Account.id.in_(body.accounts))).all()
