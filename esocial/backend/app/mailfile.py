@@ -22,7 +22,7 @@ class NotMail(ValueError):
     pass
 
 
-def _streams(data: bytes, deep: bool = False) -> dict[str, bytes]:
+def _streams(data: bytes, deep: bool = False, attach: bool = False) -> dict[str, bytes]:
     """The streams that sit directly under the root of a compound file, by name.
     With deep, also the streams one level down, as "storage/stream" (attachments are left out)."""
     if len(data) < 512 or data[:8] != CFB:
@@ -90,7 +90,7 @@ def _streams(data: bytes, deep: bool = False) -> dict[str, bytes]:
         todo += [(e["left"], pre), (e["right"], pre)]
         if e["type"] == 2 and e["size"] <= MAX_BYTES:
             out[pre + e["name"]] = small(e["start"], e["size"]) if e["size"] < cutoff else big(e["start"], e["size"])
-        elif e["type"] == 1 and deep and not pre and not e["name"].startswith("__attach"):
+        elif e["type"] == 1 and deep and not pre and (attach or not e["name"].startswith("__attach")):
             todo.append((e["child"], e["name"] + "/"))
     return out
 
@@ -145,6 +145,26 @@ def meeting(data: bytes) -> dict:
         mail = next((a for a in (_utf16(st.get(pre + t, b"")) for t in ("39FE001F", "5FF6001F", "3003001F")) if "@" in a and not a.startswith("/")), "")
         people.append({"name": _utf16(st[k])[:200], "email": mail[:200]})
     out["invited"] = people[:500]
+    return out
+
+
+def attachments(data: bytes) -> list[dict]:
+    """The files attached to a message saved from Outlook (.msg): name and content. Pictures of the signature and other
+    hidden attachments are left out, and so is anything that is not stored in the message itself (a link, an embedded message)."""
+    st = _streams(data, deep=True, attach=True)
+    out = []
+    for pre in sorted({k.split("/")[0] for k in st if k.startswith("__attach_version1.0_")}):
+        body = st.get(pre + "/__substg1.0_37010102")
+        name = _utf16(st.get(pre + "/__substg1.0_3707001F", b"")) or _utf16(st.get(pre + "/__substg1.0_3704001F", b""))
+        props, hidden, method = st.get(pre + "/__properties_version1.0", b""), False, 1
+        for off in range(8, len(props) - 15, 16):
+            pid = struct.unpack_from("<H", props, off + 2)[0]
+            if pid == 0x7FFE:
+                hidden = bool(props[off + 8])
+            elif pid == 0x3705:
+                method = struct.unpack_from("<I", props, off + 8)[0]
+        if body and name and not hidden and method == 1 and not st.get(pre + "/__substg1.0_3712001F"):
+            out.append({"name": re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name)[:200], "data": body})
     return out
 
 

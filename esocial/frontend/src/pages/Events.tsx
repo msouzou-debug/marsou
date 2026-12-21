@@ -69,31 +69,34 @@ function EventList() {
   const read = (f?: File | null) => {
     if (!f || busy) return;
     const fd = new FormData(); fd.append("file", f); setBusy(true);
-    api.post("/events/mail", fd).then((m: any) => { setBusy(false); setForm(m);
+    api.post("/events/mail", fd).then((m: any) => { setBusy(false); setForm({ ...m, _file: f });
       if (!m.is_meeting) toast(L("Το αρχείο δεν είναι πρόσκληση σε συνάντηση: συμπληρώστε ημερομηνία και χώρο.", "The file is not a meeting invitation: fill in the date and venue.")); })
       .catch((e: any) => { setBusy(false); e?.message === "NOT_MAIL" ? toast(L("Το αρχείο δεν διαβάζεται. Δεκτά: πρόσκληση ή email από το Outlook (.msg, .eml).", "The file cannot be read. Accepted: an invitation or e-mail from Outlook (.msg, .eml).")) : err(e); });
   };
+  const attach = (id: number, f: File): Promise<number> => { const fd = new FormData(); fd.append("file", f); return api.post(`/events/${id}/files`, fd).then((r: any) => r.added as number).catch(() => 0); };
   // Several invitations at once: each is saved as an event straight away. Past ones are saved as held; one already in the register is skipped.
   const many = async (files: File[]) => {
     if (busy) return; setBusy(true);
-    let added = 0, skipped = 0, bad = 0;
+    let added = 0, skipped = 0, bad = 0, nfiles = 0;
     try {
-      const have = new Set([...(await api.get("/events?when=upcoming")), ...(await api.get("/events?when=past"))].map((x: any) => x.title + "|" + x.starts_at));
+      const have = new Map<string, number>([...(await api.get("/events?when=upcoming")), ...(await api.get("/events?when=past"))].map((x: any) => [x.title + "|" + x.starts_at, x.id]));
       for (const f of files) {
         try {
           const fd = new FormData(); fd.append("file", f);
           const m: any = await api.post("/events/mail", fd);
           if (!m.starts_at || (m.title || "").trim().length < 3) { bad++; continue; }
           const key = m.title + "|" + m.starts_at;
-          if (have.has(key)) { skipped++; continue; }
-          await api.post("/events", { title: m.title, kind: m.kind, starts_at: m.starts_at, ends_at: m.ends_at, place: m.place, organiser: m.organiser, notes: m.notes, attendees: m.attendees,
-            status: new Date(m.starts_at) < new Date() ? "done" : "planned" });
-          have.add(key); added++;
+          let id = have.get(key);
+          if (id) skipped++;
+          else { id = (await api.post("/events", { title: m.title, kind: m.kind, starts_at: m.starts_at, ends_at: m.ends_at, place: m.place, organiser: m.organiser, notes: m.notes, attendees: m.attendees,
+            status: new Date(m.starts_at) < new Date() ? "done" : "planned" })).id as number;
+            have.set(key, id); added++; }
+          nfiles += await attach(id!, f);   // the invitation's attachments go to the event's folder in the library, also for an event already there
         } catch { bad++; }
       }
     } catch (e) { err(e); }
     setBusy(false); load();
-    toast(L(`Καταχωρίστηκαν ${added} εκδηλώσεις.`, `${added} events saved.`) + (skipped ? " " + L(`${skipped} υπήρχαν ήδη.`, `${skipped} were already there.`) : "") + (bad ? " " + L(`${bad} αρχεία δεν ήταν πρόσκληση με ημερομηνία.`, `${bad} files were not an invitation with a date.`) : ""));
+    toast(L(`Καταχωρίστηκαν ${added} εκδηλώσεις.`, `${added} events saved.`) + (skipped ? " " + L(`${skipped} υπήρχαν ήδη.`, `${skipped} were already there.`) : "") + (nfiles ? " " + L(`${nfiles} συνημμένα μπήκαν στη βιβλιοθήκη.`, `${nfiles} attachments went to the library.`) : "") + (bad ? " " + L(`${bad} αρχεία δεν ήταν πρόσκληση με ημερομηνία.`, `${bad} files were not an invitation with a date.`) : ""));
   };
   const take = (list?: FileList | null) => { const fs = Array.from(list || []); if (fs.length > 1) many(fs); else read(fs[0]); };
   const unit = (k: string) => { const u = meta.units.find((x: any) => x.key === k); return u ? B(u) : k; };
@@ -122,7 +125,7 @@ function EventList() {
         <span className="apc flags"><StatusPill s={e.status} /></span>
       </a></div>)}
     </div>
-    {form && <EventForm start={form} onClose={() => setForm(null)} onSaved={(e: any) => { setForm(null); location.hash = `#/events/${e.id}`; }} />}
+    {form && <EventForm start={form} onClose={() => setForm(null)} onSaved={async (e: any) => { const f = form._file; setForm(null); if (f) { const n = await attach(e.id, f); if (n) toast(L(`${n} συνημμένα της πρόσκλησης μπήκαν στη βιβλιοθήκη.`, `${n} attachments of the invitation went to the library.`)); } location.hash = `#/events/${e.id}`; }} />}
   </div>;
 }
 
@@ -135,6 +138,13 @@ function EventPage({ id }: { id: number }) {
   const [item, setItem] = useState("");
   const [g, setG] = useState({ name: "", org: "", email: "" });
   const [paste, setPaste] = useState<string | null>(null);
+  const [up, setUp] = useState(false);
+  const addFiles = async (fs: File[]) => {
+    if (!fs.length) return; setUp(true); let n = 0, no = 0;
+    for (const f of fs) { const fd = new FormData(); fd.append("file", f); try { const r: any = await api.post(`/events/${id}/files`, fd); n += r.added; no += r.skipped; } catch { no++; } }
+    setUp(false); load();
+    toast(L(`Μπήκαν ${n} αρχεία στον φάκελο της εκδήλωσης.`, `${n} files went to the event's folder.`) + (no ? " " + L(`${no} δεν μπήκαν (υπήρχαν ήδη, ή βίντεο: τα βίντεο ανεβαίνουν από τη Βιβλιοθήκη).`, `${no} were not added (already there, or video: upload video from the Library).`) : ""));
+  };
   const [people, setPeople] = useState<any[]>([]);   // guests of the events already in the register
   const [pick, setPick] = useState("");
   const [summary, setSummary] = useState("");
@@ -187,6 +197,12 @@ function EventPage({ id }: { id: number }) {
         {e.speaker && <span><small>{L("Μιλά για τον Οργανισμό", "Speaks for the Organisation")}</small>{e.speaker}</span>}
       </div>
       {e.notes && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{e.notes}</p>}
+      <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+        <span><b>{L("Υλικό στη βιβλιοθήκη", "Material in the library")}</b> <span className="small muted">{e.files ? L(`${e.files} αρχεία`, `${e.files} files`) : L("κανένα αρχείο ακόμη", "no files yet")}</span></span><span className="sp" />
+        {e.folder_id && e.can_library && <a className="btn sm" href={`#/library/f${e.folder_id}`}>{L("Άνοιγμα φακέλου", "Open the folder")}</a>}
+        {ed && <label className="btn sm" style={{ cursor: "pointer" }}>{up ? "…" : L("+ Προσθήκη αρχείων", "+ Add files")}
+          <input type="file" multiple style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={up} onChange={x => { const fs = Array.from(x.target.files || []); x.target.value = ""; addFiles(fs); }} /></label>}
+      </div>
     </div>
     <div className="card">
       <div className="tabs" role="tablist">

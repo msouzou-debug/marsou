@@ -2,6 +2,7 @@
 Owner, 21/12/2026: for the spokesperson and Marketing only. Invitations still go out from Outlook; this screen prepares the draft."""
 import csv
 import io
+import mimetypes
 import re
 from datetime import date, datetime, timedelta
 from email.message import EmailMessage
@@ -12,11 +13,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, mailfile
+from .. import audit, auth, convert, mailfile, rules
 from .. import inbox as listen
 from ..common import TZ, iso
 from ..db import get_db, now
-from ..models import Event, InboxItem, Post, Statement, Unit, User
+from ..models import Asset, Event, Folder, FolderItem, InboxItem, Post, Statement, Unit, User
+from ..storage import new_key, store
+from .assets import _thumb
 
 router = APIRouter(prefix="/api", tags=["events"])
 view, edit = auth.require("events.view"), auth.require("events.edit")
@@ -99,6 +102,7 @@ def _out(e: Event, full: bool = True, posts: int = 0) -> dict:
     d = {"id": e.id, "title": e.title, "kind": e.kind, "starts_at": iso(e.starts_at), "ends_at": iso(e.ends_at), "place": e.place, "unit_key": e.unit_key,
          "organiser": e.organiser, "speaker": e.speaker, "status": e.status, "done": sum(1 for i in cl if i.get("done")), "todo": len(cl),
          "guests": len(at), "coming": sum(1 for a in at if a.get("status") in ("yes", "came")), "posts": posts}
+    d["folder_id"] = e.folder_id
     if full:
         d.update({"notes": e.notes, "keywords": e.keywords, "summary": e.summary, "checklist": cl, "attendees": at, "created_by": e.created_by, "created_at": iso(e.created_at)})
     return d
@@ -238,7 +242,9 @@ def people(user: User = Depends(edit), db: Session = Depends(get_db)):
 @router.get("/events/{eid}")
 def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db)):
     e = _get(db, eid)
-    return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "can_edit": bool(auth.grant(user, "events.edit"))}
+    files = db.scalar(select(func.count()).select_from(FolderItem).where(FolderItem.folder_id == e.folder_id)) if e.folder_id else 0
+    return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": files or 0,
+            "can_edit": bool(auth.grant(user, "events.edit")), "can_library": bool(auth.grant(user, "lib.view"))}
 
 
 @router.put("/events/{eid}")
@@ -298,6 +304,76 @@ def link_statement(eid: int, sid: int, on: bool = True, user: User = Depends(edi
     s.event_id = e.id if on else None
     db.commit()
     return {"ok": True}
+
+
+TEAM_FOLDER = ("Εκδηλώσεις", "Events")
+MAX_FILE = 100 * 1024 * 1024
+
+
+def _folder(db: Session, e: Event) -> Folder:
+    """The event's own folder in the library, under the team folder "Events". Made the first time a file is added."""
+    f = db.get(Folder, e.folder_id) if e.folder_id else None
+    if f:
+        return f
+    top = db.scalar(select(Folder).where(Folder.shared.is_(True), Folder.parent_id.is_(None), Folder.shelf == "", Folder.name == TEAM_FOLDER[0]))
+    if not top:
+        top = Folder(owner_id=None, parent_id=None, name=TEAM_FOLDER[0], name_en=TEAM_FOLDER[1], shared=True)
+        db.add(top)
+        db.flush()
+    f = Folder(owner_id=None, parent_id=top.id, name=f"{e.starts_at.astimezone(TZ).strftime('%Y-%m-%d')} {e.title}"[:80], shared=True)
+    db.add(f)
+    db.flush()
+    e.folder_id = f.id
+    return f
+
+
+@router.post("/events/{eid}/files")
+async def add_files(eid: int, file: UploadFile = File(...), user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Files the event's material in the library, in the event's folder: a poster, the invitation, the programme, photos.
+    From an Outlook invitation (.msg) its attachments are filed, not the message. Video goes through the library, where captions are asked for."""
+    e = _get(db, eid)
+    data = await file.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise HTTPException(413, "The file is larger than 100 MB")
+    name = (file.filename or "file").replace("\\", "/").rsplit("/", 1)[-1]
+    if name.lower().endswith(".msg"):
+        try:
+            items = mailfile.attachments(data)
+        except mailfile.NotMail:
+            raise HTTPException(422, "NOT_MAIL")
+    else:
+        items = [{"name": name, "data": data}]
+    folder, added, skipped = None, 0, 0
+    for it in items:
+        kind = rules.kind_of(it["name"])
+        if not it["data"] or kind == "video":
+            skipped += 1
+            continue
+        folder = folder or _folder(db, e)
+        same = db.scalar(select(Asset.id).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == folder.id, Asset.filename == it["name"], Asset.size == len(it["data"])))
+        if same:   # the same invitation dropped a second time
+            skipped += 1
+            continue
+        key = new_key(e.unit_key, it["name"])
+        thumb_key = None
+        if kind == "image":
+            t = _thumb(it["data"])
+            if t:
+                thumb_key = key.rsplit(".", 1)[0] + "_thumb.jpg"
+                store().put(thumb_key, io.BytesIO(t), "image/jpeg")
+        mime = {"pdf": "application/pdf"}.get(kind) or mimetypes.guess_type(it["name"])[0] or "application/octet-stream"
+        store().put(key, io.BytesIO(it["data"]), mime)
+        title = it["name"].rsplit(".", 1)[0][:300]
+        a = Asset(name_el=title, storage_key=key, thumb_key=thumb_key, filename=it["name"], mime=mime, kind=kind, size=len(it["data"]), source="pc", tags=["εκδήλωση"],
+                  unit_key=e.unit_key, alt_el=f"Υλικό της εκδήλωσης «{e.title}»"[:500], alt_en=f"Material of the event \"{e.title}\""[:500], has_people=False, uploaded_by=user.id,
+                  convert_status="pending" if convert.needed(it["name"], kind) else "none")
+        db.add(a)
+        db.flush()
+        db.add(FolderItem(folder_id=folder.id, asset_id=a.id))
+        audit.log(db, user, "asset.upload", "asset", a.id, None, {"name": a.name_el, "file": a.filename, "size": a.size, "unit": a.unit_key, "event": e.id})
+        added += 1
+    db.commit()
+    return {"added": added, "skipped": skipped, "folder_id": e.folder_id}
 
 
 def _when(e: Event, lang: str) -> tuple[str, str]:

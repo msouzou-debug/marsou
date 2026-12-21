@@ -506,6 +506,7 @@ class Event(Base):
     attendees: Mapped[list] = mapped_column(JSON, default=list)   # [{name, org, email, status: invited|yes|no|came}]
     keywords: Mapped[str] = mapped_column(String(300), default="")   # words that find the event in the listening items, comma separated
     summary: Mapped[str] = mapped_column(Text, default="")           # after the event: what happened, in a few lines
+    folder_id: Mapped[Optional[int]] = mapped_column(ForeignKey("folders.id", ondelete="SET NULL"), nullable=True)   # its folder in the library, under the team folder "Events"
     created_by: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)

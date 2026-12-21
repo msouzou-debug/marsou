@@ -5,7 +5,7 @@ import struct
 from datetime import datetime, timedelta, timezone
 
 from app import mailfile
-from app.models import Event, InboxItem, Post, Statement
+from app.models import Asset, Event, Folder, FolderItem, InboxItem, Post, Statement
 from app.routers import events as ev
 
 from .conftest import ADMIN, EDITOR, INBOX, VIEWER
@@ -238,6 +238,48 @@ def test_invitation_from_outlook(login):
     assert m["attendees"] == [{"name": "Άννα Δοκιμαστή", "org": "Υπουργείο Υγείας", "email": "a.dokimasti@shso.example", "status": "invited"}, {"name": "Βασίλης Τεστ", "org": "", "email": "", "status": "invited"}]
     assert c.post("/api/events/mail", files={"file": ("x.msg", io.BytesIO(b"not a mail"), "application/octet-stream")}).status_code == 422
     assert login(VIEWER).post("/api/events/mail", files={"file": ("x.msg", io.BytesIO(_invitation()), "application/octet-stream")}).status_code == 403
+
+
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc000000301010018dd8db00000000049454e44ae426082")
+
+
+def test_event_material_goes_to_its_library_folder(login, db):
+    c = login(SPOKES)   # the spokesperson cannot upload to the library, but can file an event's material
+    e = c.post("/api/events", json=BASE).json()
+    try:
+        attach = lambda n, name, data, extra={}: {f"__attach_version1.0_#0000000{n}": {"__substg1.0_3707001F": name.encode("utf-16-le"), "__substg1.0_37010102": data,  # noqa: E731
+                                                                                       "__properties_version1.0": b"\x00" * 8 + struct.pack("<HHIQ", 0x0003, 0x3705, 6, 1), **extra}}
+        msg = _cfb({"__substg1.0_0037001F": "Πρόσκληση".encode("utf-16-le"), **attach(0, "Αφίσα.png", PNG), **attach(1, "Πρόγραμμα.pdf", b"%PDF-1.4 test"),
+                    **attach(2, "logo.png", PNG, {"__substg1.0_3712001F": "image001@x".encode("utf-16-le")}), **attach(3, "clip.mp4", b"0000")})
+        r = c.post(f"/api/events/{e['id']}/files", files={"file": ("x.msg", io.BytesIO(msg), "application/octet-stream")})
+        assert r.status_code == 200 and r.json()["added"] == 2 and r.json()["skipped"] == 1, r.text   # the signature picture is not an attachment; video goes through the library
+        fid = r.json()["folder_id"]
+        db.expire_all()
+        f = db.get(Folder, fid)
+        top = db.get(Folder, f.parent_id)
+        assert f.shared and BASE["title"] in f.name and top.name == "Εκδηλώσεις" and top.name_en == "Events" and top.parent_id is None
+        rows = login(EDITOR).get(f"/api/assets?folder={fid}").json()
+        assert sorted(a["filename"] for a in rows) == ["Αφίσα.png", "Πρόγραμμα.pdf"] and {a["kind"] for a in rows} == {"image", "pdf"}
+        assert c.get(f"/api/events/{e['id']}").json()["files"] == 2
+        # the same invitation again adds nothing; a plain file is filed as it is
+        assert c.post(f"/api/events/{e['id']}/files", files={"file": ("x.msg", io.BytesIO(msg), "application/octet-stream")}).json()["added"] == 0
+        assert c.post(f"/api/events/{e['id']}/files", files={"file": ("Φωτογραφία.png", io.BytesIO(PNG), "image/png")}).json() == {"added": 1, "skipped": 0, "folder_id": fid}
+        assert login(VIEWER).post(f"/api/events/{e['id']}/files", files={"file": ("a.png", io.BytesIO(PNG), "image/png")}).status_code == 403
+        assert c.delete(f"/api/events/{e['id']}").status_code == 204   # the files stay in the library
+        assert len(login(EDITOR).get(f"/api/assets?folder={fid}").json()) == 3
+    finally:
+        db.expire_all()
+        for a in db.query(Asset).filter(Asset.tags.isnot(None)).all():
+            if "εκδήλωση" in (a.tags or []):
+                db.query(FolderItem).filter(FolderItem.asset_id == a.id).delete()
+                db.delete(a)
+        for f in db.query(Folder).filter(Folder.shared.is_(True), Folder.name.like("%" + BASE["title"] + "%")).all():
+            db.delete(f)
+        db.flush()
+        for f in db.query(Folder).filter(Folder.shared.is_(True), Folder.name == "Εκδηλώσεις", Folder.parent_id.is_(None)).all():
+            db.delete(f)
+        db.commit()
+        _wipe(db)
 
 
 def test_kind_is_guessed_from_the_title():

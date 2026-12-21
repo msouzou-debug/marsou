@@ -205,11 +205,11 @@ const SHELF: [string, string, string, string?, string?][] = [
   ["guide", "Οδηγός ταυτότητας ΟΚΥπΥ", "SHSO brand guidelines", "Τα έγγραφα του οδηγού ταυτότητας (brand guidelines). Οι κανόνες που ακολουθεί ο βοηθός γράφονται στο κουμπί «Κανόνες για τον βοηθό». Ό,τι ανεβάσετε τώρα μπαίνει σε αυτόν τον φάκελο.", "The brand guideline documents. The rules the assistant follows are typed under “Rules for the assistant”. Whatever you upload now goes into this folder."],
 ];
 
-export function Library() {
+export function Library({ arg }: { arg?: string }) {
   const { L, B, lang, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(""); const [shelf, setShelf] = useState(""); const [counts, setCounts] = useState<any>({});
-  const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0); const [loose, setLoose] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(() => /^f\d+$/.test(arg || "") ? Number(arg!.slice(1)) : 0); /* #/library/f12 opens folder 12, e.g. from an event */ const [loose, setLoose] = useState(false);
   const mine = folders.filter(f => !f.shared), team = folders.filter(f => f.shared), tops = team.filter(f => !f.parent_id && !f.shelf);
   const groupIds = team.filter(f => f.shelf === "logo").map(f => f.id);
   const topOf = (id: number) => { let f = team.find(x => x.id === id); while (f?.parent_id) f = team.find(x => x.id === f!.parent_id); return f?.id || 0; };

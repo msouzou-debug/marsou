@@ -196,7 +196,8 @@ export function App() {
     <div className="app">
       {drawer && <div className="scrim" style={{ zIndex: 25, background: "rgba(20,30,40,.4)" }} onClick={() => setDrawer(false)} />}
       {userOpen && <div style={{ position: "fixed", inset: 0, zIndex: 29 }} onClick={() => setUserOpen(false)} />}
-      <aside className={"side" + (drawer ? " open" : "")}>
+      {/* while the account menu is open the side menu sits above the layer that closes it on an outside click; otherwise that layer covered the menu's own buttons on a computer screen */}
+      <aside className={"side" + (drawer ? " open" : "")} style={userOpen ? { zIndex: 30 } : undefined}>
         <div className="brand"><a href="#/overview"><img src="/logo/esocial_logo.svg" alt="eSocial" /></a></div>
         {can("post.edit") && <div className="newpost"><a className="btn p" href="#/compose">{ICON.compose}{L("Νέα ανάρτηση", "New post")}</a></div>}
         <nav className="nav" aria-label={L("Κύριο μενού", "Main menu")}>

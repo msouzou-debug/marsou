@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.27", "date": "2026-12-21",
+     "el": ["Διόρθωση: η αλλαγή γλώσσας και τα υπόλοιπα κουμπιά στο μενού με το όνομά σας δεν πατιόνταν σε υπολογιστή.",
+            "Κάθε εκδήλωση έχει δικό της φάκελο στη Βιβλιοθήκη, μέσα στις «Εκδηλώσεις». Τα συνημμένα της πρόσκλησης του Outlook μπαίνουν εκεί μόνα τους.",
+            "Στην εκδήλωση: «+ Προσθήκη αρχείων» και «Άνοιγμα φακέλου»."],
+     "en": ["Fix: the language switch and the other buttons in the menu behind your name could not be clicked on a computer.",
+            "Each event has its own folder in the Library, under “Events”. The attachments of the Outlook invitation go there by themselves.",
+            "On the event: “+ Add files” and “Open the folder”."]},
     {"v": "1.26", "date": "2026-12-21",
      "el": ["Εκδηλώσεις: προσθέτετε προσκεκλημένους από λίστα με όσους είχαν προσκληθεί σε προηγούμενες εκδηλώσεις, έναν έναν ή όλους μαζί.",
             "Το «Διαγραφή εκδήλωσης» είναι πλέον κουμπί πάνω δεξιά στην εκδήλωση."],
