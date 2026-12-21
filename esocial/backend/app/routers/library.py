@@ -24,6 +24,7 @@ MAX_DEPTH, MAX_FOLDERS, RULES_KEY, RULES_MAX = 4, 200, "_brand_rules", 4000
 
 class FolderIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    name_en: str = Field(default="", max_length=80)
     parent_id: Optional[int] = None
     shared: bool = False          # a team folder at the top; inside a folder the parent decides
     shelf: str = ""               # "logo": a group inside Logos
@@ -31,6 +32,7 @@ class FolderIn(BaseModel):
 
 class FolderName(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    name_en: Optional[str] = Field(default=None, max_length=80)   # left out: stays as it is
 
 
 def _admin(user: User) -> bool:
@@ -103,7 +105,7 @@ def _below(pool: list[Folder], fid: int) -> set[int]:
 
 
 def _out(f: Folder, user: User, count: int = 0) -> dict:
-    return {"id": f.id, "parent_id": f.parent_id, "name": f.name, "count": count, "shared": f.shared, "shelf": f.shelf, "can_edit": _can_change(f, user)}
+    return {"id": f.id, "parent_id": f.parent_id, "name": f.name, "name_en": f.name_en, "count": count, "shared": f.shared, "shelf": f.shelf, "can_edit": _can_change(f, user)}
 
 
 @router.get("/folders")
@@ -132,7 +134,7 @@ def folder_add(body: FolderIn, user: User = Depends(auth.require("lib.view")), d
     pool = _team(db) if shared else _mine(db, user)
     if len(pool) >= MAX_FOLDERS:
         raise HTTPException(422, f"At most {MAX_FOLDERS} folders")
-    f = Folder(owner_id=user.id, parent_id=parent.id if parent else None, shared=shared, shelf=shelf,
+    f = Folder(owner_id=user.id, parent_id=parent.id if parent else None, shared=shared, shelf=shelf, name_en=" ".join(body.name_en.split()),
                name=_name(pool, body.name, parent.id if parent else None, shelf))
     db.add(f)
     db.flush()
@@ -146,6 +148,8 @@ def folder_rename(fid: int, body: FolderName, user: User = Depends(auth.require(
     f = _change(db, fid, user)
     before = f.name
     f.name = _name(_team(db) if f.shared else _mine(db, user), body.name, f.parent_id, f.shelf, skip=f.id)
+    if body.name_en is not None:
+        f.name_en = " ".join(body.name_en.split())
     if f.shared:
         audit.log(db, user, "folder.rename", "folder", f.id, {"name": before}, {"name": f.name})
     return _out(f, user)

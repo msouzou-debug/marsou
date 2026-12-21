@@ -253,7 +253,11 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   purpose. The card maker picks logos by group or search. Approvals is a click-to-open list; "theme" is the
   campaign, else the health day, else the start of the text (posts have no theme field).
 - **v1.22 (21/12/2026).** Listening list takes `since` and `until` (Cyprus days, inclusive) on `GET /api/inbox`;
-  the two date fields show on the Listening screen only.
+  the two date fields show on Listening and, from v1.23, on the Inbox.
+- **v1.23 (21/12/2026).** `folders.name_en` (team folders show it in English mode; `fname()` in `LibraryExtras.tsx`).
+  Migration 0023 files existing logos into the seeded groups once, by title, file name and tags (owner: "physically move
+  the logos to their folders"); rules are in the migration. English-mode scan of every screen found no other label in
+  Greek; what remains Greek is content people typed (posts, subjects, file titles, listening words).
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -372,8 +376,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.22.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.22.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.22.xlsx` | 186 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.22.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.23.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.23.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.23.xlsx` | 189 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.23.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

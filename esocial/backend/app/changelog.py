@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.23", "date": "2026-12-21",
+     "el": ["Εισερχόμενα: φίλτρο ημερομηνίας «Από» και «Έως», όπως στην Παρακολούθηση αναφορών.",
+            "Τα λογότυπα που υπήρχαν μπήκαν στην ομάδα τους με βάση το όνομά τους. Όσα δεν ταίριαξαν είναι στο «Χωρίς ομάδα».",
+            "Οι φάκελοι της ομάδας έχουν και αγγλικό όνομα, για όσους βλέπουν το eSocial στα αγγλικά."],
+     "en": ["Inbox: a “From” and “To” date filter, as in Listening.",
+            "Existing logos were put in their group by name. Those that matched none are under “Not in a group”.",
+            "Team folders now have an English name too, for those who use eSocial in English."]},
     {"v": "1.22", "date": "2026-12-21",
      "el": ["Παρακολούθηση αναφορών: φίλτρο ημερομηνίας «Από» και «Έως» στη λίστα."],
      "en": ["Listening: a “From” and “To” date filter on the list."]},

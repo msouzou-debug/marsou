@@ -289,7 +289,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
         <div className="seg" role="group" aria-label={L("Κατάσταση", "Status")}>{tabs.map(([k, label, n]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{label} ({n})</button>)}</div>
         <label className="check" style={{ padding: 0 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
         <label className="small">{L("Τόνος", "Tone")} <select value={tone} onChange={e => setTone(e.target.value)}><option value="">{L("Όλοι", "All")}</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}<option value="none">{L(TONE[""][0], TONE[""][1])}</option></select></label>
-        {listen && <><label className="small">{L("Από", "From")} <input type="date" value={since} max={until || undefined} onChange={e => setSince(e.target.value)} /></label>
+        {<><label className="small">{L("Από", "From")} <input type="date" value={since} max={until || undefined} onChange={e => setSince(e.target.value)} /></label>
           <label className="small">{L("Έως", "To")} <input type="date" value={until} min={since || undefined} onChange={e => setUntil(e.target.value)} /></label>
           {(since || until) && <button className="btn sm" onClick={() => { setSince(""); setUntil(""); }}>{L("Όλες οι ημερομηνίες", "All dates")}</button>}</>}
         <span className="sp" />

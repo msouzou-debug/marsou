@@ -17,7 +17,10 @@ def test_team_folders(login):
     admin, ed, viewer = login(ADMIN), login(EDITOR), login(VIEWER)
     # only the administrator adds a team folder at the top or a group inside Logos
     assert ed.post("/api/folders", json={"name": "Ιατροί", "shared": True}).status_code == 403
-    top = admin.post("/api/folders", json={"name": "Ιατροί δοκιμή", "shared": True}).json()
+    top = admin.post("/api/folders", json={"name": "Ιατροί δοκιμή", "name_en": "Doctors test", "shared": True}).json()
+    assert top["name_en"] == "Doctors test"
+    assert admin.put(f"/api/folders/{top['id']}", json={"name": "Ιατροί δοκιμή"}).json()["name_en"] == "Doctors test"   # left out: kept
+    assert admin.put(f"/api/folders/{top['id']}", json={"name": "Ιατροί δοκιμή", "name_en": "Doctors"}).json()["name_en"] == "Doctors"
     grp = admin.post("/api/folders", json={"name": "Σημαίες δοκιμή", "shared": True, "shelf": "logo"}).json()
     assert top["shared"] and grp["shelf"] == "logo"
     assert admin.post("/api/folders", json={"name": "ιατροί  δοκιμή", "shared": True}).status_code == 409

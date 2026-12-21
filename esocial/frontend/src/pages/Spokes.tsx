@@ -127,7 +127,7 @@ function Qa() {
     (edit.id ? api.put(`/qa/${edit.id}`, body) : api.post("/qa", body)).then(() => { setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); }).catch(err); };
   const del = async (x: any) => { if (await ask(L(`Διαγραφή της ερώτησης «${x.question}»;`, `Delete the question “${x.question}”?`))) api.del(`/qa/${x.id}`).then(load).catch(err); };
   const qaFile = (f: File) => setEdit((x: any) => x ? { ...x, file: f } : { topic: "", question: "", answer: "", file: f });
-  const sheet = (t: string) => `${t}\n\n` + d.items.filter((x: any) => x.topic === t).map((x: any) => `Ε: ${x.question}\nΑ: ${x.answer}`).join("\n\n");
+  const sheet = (t: string) => `${t}\n\n` + d.items.filter((x: any) => x.topic === t).map((x: any) => `${L("Ε", "Q")}: ${x.question}\n${L("Α", "A")}: ${x.answer}`).join("\n\n");
   return <div className="stack" {...(d.can_edit ? dropOn(qaFile) : {})}>
     <div className="card stack">
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, ερώτηση, απάντηση", "Search subject, question, answer")} aria-label={L("Αναζήτηση στις ερωτήσεις", "Search the questions")} />

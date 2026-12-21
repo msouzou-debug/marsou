@@ -3,7 +3,7 @@ import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
 import { Empty, Field, ICON, Modal, ask } from "../ui";
 import { CardMaker } from "./Cards";
-import { BrandGuide, Folder, FolderBar, FolderPick, TeamBar } from "./LibraryExtras";
+import { BrandGuide, Folder, FolderBar, FolderPick, TeamBar, fname } from "./LibraryExtras";
 
 export function ConsentLine({ a }: { a: any }) {
   const { L } = useApp();
@@ -206,7 +206,7 @@ const SHELF: [string, string, string, string?, string?][] = [
 ];
 
 export function Library() {
-  const { L, B, meta, can, err, toast } = useApp();
+  const { L, B, lang, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(""); const [shelf, setShelf] = useState(""); const [counts, setCounts] = useState<any>({});
   const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0); const [loose, setLoose] = useState(false);
@@ -214,9 +214,10 @@ export function Library() {
   const groupIds = team.filter(f => f.shelf === "logo").map(f => f.id);
   const topOf = (id: number) => { let f = team.find(x => x.id === id); while (f?.parent_id) f = team.find(x => x.id === f!.parent_id); return f?.id || 0; };
   const addTop = async () => {
-    const name = prompt(L("Όνομα νέου φακέλου της ομάδας. Θα τον βλέπουν όλοι.", "Name of the new team folder. Everyone will see it."));
+    const name = prompt(L("Όνομα νέου φακέλου της ομάδας, στα ελληνικά. Θα τον βλέπουν όλοι.", "Name of the new team folder, in Greek. Everyone will see it."));
     if (!name?.trim()) return;
-    try { const f = await api.post("/folders", { name, shared: true }); loadFolders(); setShelf(""); setFolder(f.id); } catch (e) { err(e); }
+    const name_en = prompt(L("Το ίδιο όνομα στα αγγλικά. Αφήστε το κενό για να φαίνεται το ελληνικό.", "The same name in English. Leave it empty to show the Greek name.")) ?? "";
+    try { const f = await api.post("/folders", { name, name_en, shared: true }); loadFolders(); setShelf(""); setFolder(f.id); } catch (e) { err(e); }
   };
   const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
   useEffect(() => { loadFolders(); }, []);
@@ -231,7 +232,7 @@ export function Library() {
   // what is uploaded while a folder is open goes into that folder as well
   const file = async (list: any[]) => { if (folder) { for (const a of list) await api.put(`/folders/${folder}/assets/${a.id}`).catch(err); loadFolders(); } };
   const del = async (a: any) => {
-    if (!await ask(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${a.name_el}”? The file is removed for good and posts that use it go back to the editor.`))) return;
+    if (!await ask(L(`Διαγραφή του «${a.name_el}»; Το αρχείο αφαιρείται οριστικά και οι αναρτήσεις που το περιέχουν επιστρέφουν στον συντάκτη.`, `Delete “${B(a)}”? The file is removed for good and posts that use it go back to the editor.`))) return;
     try { await api.del(`/assets/${a.id}`); toast(L("Το αρχείο διαγράφηκε.", "File deleted.")); load(); } catch (e) { err(e); }
   };
   return <div className={"stack" + (over ? " dropping" : "")} onDragOver={e => { if (up && !modal && hasFiles(e)) { e.preventDefault(); setOver(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={drop}>
@@ -244,7 +245,7 @@ export function Library() {
     </div>
     <div className="shelves" role="group" aria-label={L("Φάκελοι της βιβλιοθήκης", "Library folders")}>
       {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k && !topOf(folder)} onClick={() => { setShelf(k); setLoose(false); if (team.some(f => f.id === folder)) setFolder(0); }}>{k ? ICON.folder : ICON.stack}{L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
-      {tops.map(f => <button key={f.id} type="button" aria-pressed={topOf(folder) === f.id} onClick={() => { setShelf(""); setLoose(false); setFolder(f.id); }}>{ICON.folder}{f.name} <span className="n">{f.count}</span></button>)}
+      {tops.map(f => <button key={f.id} type="button" aria-pressed={topOf(folder) === f.id} onClick={() => { setShelf(""); setLoose(false); setFolder(f.id); }}>{ICON.folder}{fname(f, lang)} <span className="n">{f.count}</span></button>)}
       {can("admin.settings") && <button type="button" className="addshelf" aria-pressed={false} onClick={addTop} title={L("Νέος φάκελος της ομάδας", "New team folder")}>+ {L("Φάκελος", "Folder")}</button>}
     </div>
     {SHELF.find(x => x[0] === shelf)?.[3] && <p className="small muted" style={{ margin: 0 }}>{L(SHELF.find(x => x[0] === shelf)![3]!, SHELF.find(x => x[0] === shelf)![4]!)}</p>}

@@ -152,7 +152,7 @@ export function Templates({ start, onChange }: { start?: { text_el: string; text
     const body = { name_el: edit.name_el, name_en: edit.name_en === edit.name_el ? "" : edit.name_en || "", text_el: edit.text_el, text_en: edit.text_en || "", active: edit.active };
     try { edit.id ? await api.put(`/templates/${edit.id}`, body) : await api.post("/templates", body); setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); } catch (x) { err(x); }
   };
-  const del = async (t: any) => { if (!await ask(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${t.name_el}”?`))) return; try { await api.del(`/templates/${t.id}`); load(); } catch (x) { err(x); } };
+  const del = async (t: any) => { if (!await ask(L(`Διαγραφή του προτύπου «${t.name_el}»;`, `Delete the template “${B(t, "name")}”?`))) return; try { await api.del(`/templates/${t.id}`); load(); } catch (x) { err(x); } };
   return <>
     <div className="row" style={{ marginBottom: 8 }}><p className="muted small" style={{ margin: 0, flex: "1 1 260px" }}>{L("Έτοιμα κείμενα για αναρτήσεις που επαναλαμβάνονται. Ό,τι είναι σε αγκύλες [ ] το συμπληρώνει ο συντάκτης· η ανάρτηση δεν υποβάλλεται όσο μένουν αγκύλες.",
       "Ready texts for recurring posts. The editor fills in whatever is in square brackets [ ]; a post can't be submitted while any brackets remain.")}</p>
@@ -160,7 +160,7 @@ export function Templates({ start, onChange }: { start?: { text_el: string; text
     <div className="list">{rows.map(t => <div key={t.id} className="item"><div className="body"><b>{B(t)}</b> {!t.active && <span className="pill draft">{L("Εκτός χρήσης", "Not in use")}</span>}{t.card && <span className="pill scheduled" title={L("Δεν εμφανίζεται στη λίστα προτύπων. Μπαίνει στην ανάρτηση όταν αποθηκεύεται κάρτα αυτού του είδους.", "Not shown in the template list. It is written into the post when a card of this kind is saved.")}>{L("Κείμενο κάρτας", "Card caption")}</span>}
       <div className="small" style={{ whiteSpace: "pre-wrap" }}>{t.text_el}</div></div>
       <div className="row" style={{ gap: 6 }}><button className="btn sm" onClick={() => setEdit({ ...t })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(t)}>{L("Διαγραφή", "Delete")}</button></div></div>)}</div>
-    {edit && <Modal wide title={edit.id ? edit.name_el : L("Νέο πρότυπο", "New template")} onClose={() => setEdit(null)}><form onSubmit={save}>
+    {edit && <Modal wide title={edit.id ? B(edit, "name") : L("Νέο πρότυπο", "New template")} onClose={() => setEdit(null)}><form onSubmit={save}>
       <div className="row"><Field label={L("Όνομα", "Name")}><input type="text" value={edit.name_el} onChange={e => setEdit({ ...edit, name_el: e.target.value })} required minLength={2} /></Field>
         <Field label={L("Όνομα στα αγγλικά", "Name in English")} opt={L("προαιρετικό", "optional")}><input type="text" value={edit.name_en || ""} onChange={e => setEdit({ ...edit, name_en: e.target.value })} /></Field></div>
       <Field label={L("Κείμενο στα ελληνικά", "Greek text")} opt={L("βάλτε σε αγκύλες ό,τι αλλάζει κάθε φορά, π.χ. [ονοματεπώνυμο]", "put whatever changes each time in square brackets, e.g. [name]")}><textarea lang="el" value={edit.text_el} onChange={e => setEdit({ ...edit, text_el: e.target.value })} required minLength={5} style={{ minHeight: 160 }} /></Field>

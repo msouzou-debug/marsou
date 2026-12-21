@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { fname } from "./LibraryExtras";
 import { useApp } from "../ctx";
 import { Empty, Field, Modal } from "../ui";
 
@@ -12,7 +13,7 @@ function Group({ label, opt, children }: { label: string; opt?: string; children
 }
 
 export function CardMaker({ onDone, onClose }: { onDone: (asset: any, form?: any) => void; onClose: () => void }) {
-  const { L, B, meta, err } = useApp();
+  const { L, B, lang, meta, err } = useApp();
   const [assets, setAssets] = useState<any[] | null>(null);
   const [f, setF] = useState<any>({ kind: "doctor", photo_id: 0, logo_ids: [] as number[], focus: "", cover: false, prefix: "Δρ.", name: "", specialty: "", hospital: "", website: "www.shso.org.cy",
     headline: "Χτίζουμε σήμερα\nτη φροντίδα του αύριο", caption_el: "", caption_en: "", title: "", alt_el: "" });
@@ -88,7 +89,7 @@ export function CardMaker({ onDone, onClose }: { onDone: (asset: any, form?: any
               <div className="row" style={{ gap: 6 }}>
                 <select value={grp} onChange={e => setGrp(Number(e.target.value))} aria-label={L("Ομάδα λογοτύπων", "Logo group")}>
                   <option value={0}>{L("Όλες οι ομάδες", "All groups")} ({logos.length})</option>
-                  {groups.filter(g => !g.parent_id).map(g => <option key={g.id} value={g.id}>{g.name} ({g.count})</option>)}
+                  {groups.filter(g => !g.parent_id).map(g => <option key={g.id} value={g.id}>{fname(g, lang)} ({g.count})</option>)}
                   {groups.length > 0 && <option value={-1}>{L("Χωρίς ομάδα", "Not in a group")}</option>}</select>
                 <input type="search" value={lq} onChange={e => setLq(e.target.value)} placeholder={L("Αναζήτηση λογοτύπου", "Search logos")} aria-label={L("Αναζήτηση λογοτύπου", "Search logos")} style={{ flex: "1 1 140px" }} /></div>
               <div className="logopick">{shown.length === 0 ? <span className="small muted">{L("Κανένα λογότυπο εδώ.", "No logos here.")}</span>
