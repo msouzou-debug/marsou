@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.28", "date": "2026-12-21",
+     "el": ["Προσκεκλημένοι από προηγούμενες εκδηλώσεις: λίστα με κουτάκια, όπως στο Excel. Τικ έναν έναν ή «Επιλογή όλων», με αναζήτηση, και «Προσθήκη επιλεγμένων»."],
+     "en": ["Guests from earlier events: a tick list, as in Excel. Tick one by one or “Select all”, with a search, then “Add ticked”."]},
     {"v": "1.27", "date": "2026-12-21",
      "el": ["Διόρθωση: η αλλαγή γλώσσας και τα υπόλοιπα κουμπιά στο μενού με το όνομά σας δεν πατιόνταν σε υπολογιστή.",
             "Κάθε εκδήλωση έχει δικό της φάκελο στη Βιβλιοθήκη, μέσα στις «Εκδηλώσεις». Τα συνημμένα της πρόσκλησης του Outlook μπαίνουν εκεί μόνα τους.",

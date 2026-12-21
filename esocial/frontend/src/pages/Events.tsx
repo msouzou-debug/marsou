@@ -146,7 +146,8 @@ function EventPage({ id }: { id: number }) {
     toast(L(`Μπήκαν ${n} αρχεία στον φάκελο της εκδήλωσης.`, `${n} files went to the event's folder.`) + (no ? " " + L(`${no} δεν μπήκαν (υπήρχαν ήδη, ή βίντεο: τα βίντεο ανεβαίνουν από τη Βιβλιοθήκη).`, `${no} were not added (already there, or video: upload video from the Library).`) : ""));
   };
   const [people, setPeople] = useState<any[]>([]);   // guests of the events already in the register
-  const [pick, setPick] = useState("");
+  const [sel, setSel] = useState<Set<string>>(new Set());   // ticked in the list of earlier guests
+  const [pq, setPq] = useState("");
   const [summary, setSummary] = useState("");
   const [invLang, setInvLang] = useState<string>(lang);
   const load = () => api.get(`/events/${id}`).then((x: any) => { setE(x); setSummary(x.summary || ""); }).catch(err);
@@ -236,12 +237,27 @@ function EventPage({ id }: { id: number }) {
           <input style={{ flex: 2, minWidth: 150 }} type="email" value={g.email} maxLength={200} placeholder="E-mail" aria-label="E-mail" onChange={x => setG({ ...g, email: x.target.value })} onKeyDown={x => { if (x.key === "Enter") addGuest(); }} />
           <button className="btn" disabled={!g.name.trim() || !okMail(g.email.trim())} onClick={addGuest}>{L("Προσθήκη", "Add")}</button>
           <button className="btn" onClick={() => setPaste("")}>{L("Επικόλληση λίστας", "Paste a list")}</button></div>}
-        {ed && known.length > 0 && <div className="row">
-          <select style={{ flex: 1, minWidth: 220 }} value={pick} aria-label={L("Προσκεκλημένοι προηγούμενων εκδηλώσεων", "Guests of earlier events")} onChange={x => setPick(x.target.value)}>
-            <option value="">{L(`Από προηγούμενες εκδηλώσεις (${known.length})…`, `From earlier events (${known.length})…`)}</option>
-            {known.map((p: any) => <option key={pkey(p)} value={pkey(p)}>{p.name}{p.org ? " · " + p.org : ""}{p.email ? " · " + p.email : ""}</option>)}</select>
-          <button className="btn" disabled={!pick} onClick={() => { const p = known.find((x: any) => pkey(x) === pick); if (p) guests([...e.attendees, { name: p.name, org: p.org, email: p.email, status: "invited" }]); setPick(""); }}>{L("Προσθήκη", "Add")}</button>
-          <button className="btn" onClick={async () => { if (await ask(L(`Να προστεθούν και οι ${known.length} από τις προηγούμενες εκδηλώσεις;`, `Add all ${known.length} from earlier events?`))) guests([...e.attendees, ...known.map((p: any) => ({ name: p.name, org: p.org, email: p.email, status: "invited" }))], L(`Προστέθηκαν ${known.length}.`, `${known.length} added.`)); }}>{L("Προσθήκη όλων", "Add all")}</button></div>}
+        {ed && known.length > 0 && (() => {
+          // A tick list like the filter of a spreadsheet: search, "select all", one box per person.
+          const q = pq.trim().toLowerCase();
+          const shown = q ? known.filter((p: any) => `${p.name} ${p.org || ""} ${p.email || ""}`.toLowerCase().includes(q)) : known;
+          const picked = known.filter((p: any) => sel.has(pkey(p)));
+          const allOn = shown.length > 0 && shown.every((p: any) => sel.has(pkey(p)));
+          const flip = (keys: string[], on: boolean) => { const n = new Set(sel); keys.forEach(k => on ? n.add(k) : n.delete(k)); setSel(n); };
+          return <details className="evpick">
+            <summary>{L(`Από προηγούμενες εκδηλώσεις (${known.length})`, `From earlier events (${known.length})`)}{picked.length > 0 && <b> · {L(`${picked.length} επιλεγμένοι`, `${picked.length} ticked`)}</b>}</summary>
+            <input type="search" value={pq} placeholder={L("Αναζήτηση ονόματος, φορέα ή e-mail", "Search name, organisation or e-mail")} aria-label={L("Αναζήτηση", "Search")} onChange={x => setPq(x.target.value)} />
+            <label className="check evall"><input type="checkbox" checked={allOn} disabled={!shown.length} onChange={x => flip(shown.map(pkey), x.target.checked)} />
+              <b>{q ? L(`Επιλογή όλων όσων φαίνονται (${shown.length})`, `Select all shown (${shown.length})`) : L("Επιλογή όλων", "Select all")}</b></label>
+            <div className="evpicklist">
+              {shown.map((p: any) => <label className="check" key={pkey(p)}><input type="checkbox" checked={sel.has(pkey(p))} onChange={x => flip([pkey(p)], x.target.checked)} />
+                <span>{p.name}{p.org ? " · " + p.org : ""}{p.email ? <span className="muted"> · {p.email}</span> : null}</span></label>)}
+              {!shown.length && <p className="muted">{L("Κανένα αποτέλεσμα.", "No match.")}</p>}</div>
+            <div className="row">
+              <button className="btn p" disabled={!picked.length} onClick={() => { guests([...e.attendees, ...picked.map((p: any) => ({ name: p.name, org: p.org, email: p.email, status: "invited" }))], L(`Προστέθηκαν ${picked.length}.`, `${picked.length} added.`)); setSel(new Set()); setPq(""); }}>{L(`Προσθήκη επιλεγμένων (${picked.length})`, `Add ticked (${picked.length})`)}</button>
+              {picked.length > 0 && <button className="btn" onClick={() => setSel(new Set())}>{L("Καθαρισμός", "Clear")}</button>}</div>
+          </details>;
+        })()}
         <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
           {ed && <><select value={invLang} aria-label={L("Γλώσσα πρόσκλησης", "Invitation language")} onChange={x => setInvLang(x.target.value)}><option value="el">{L("Πρόσκληση στα ελληνικά", "Invitation in Greek")}</option><option value="en">{L("Πρόσκληση στα αγγλικά", "Invitation in English")}</option></select>
             {mails.length ? <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}`} download>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
