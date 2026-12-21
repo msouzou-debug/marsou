@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDate, fmtDT, fmtTime, toLocalInput, useApp } from "../ctx";
-import { ask, Empty, Field, Modal } from "../ui";
+import { ask, Empty, Field, Modal, Thumb } from "../ui";
 
 /** Events of the Organisation: the register, what has to be done, who is invited and what came of it. Spokesperson and Marketing only. */
 export const EV_KIND: Record<string, [string, string]> = {
@@ -139,6 +139,7 @@ function EventPage({ id }: { id: number }) {
   const [g, setG] = useState({ name: "", org: "", email: "" });
   const [paste, setPaste] = useState<string | null>(null);
   const [up, setUp] = useState(false);
+  const [lib, setLib] = useState(false);   // the "from the library" chooser is open
   const addFiles = async (fs: File[]) => {
     if (!fs.length) return; setUp(true); let n = 0, no = 0;
     for (const f of fs) { const fd = new FormData(); fd.append("file", f); try { const r: any = await api.post(`/events/${id}/files`, fd); n += r.added; no += r.skipped; } catch { no++; } }
@@ -201,7 +202,8 @@ function EventPage({ id }: { id: number }) {
       <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
         <span><b>{L("Υλικό στη βιβλιοθήκη", "Material in the library")}</b> <span className="small muted">{e.files ? L(`${e.files} αρχεία`, `${e.files} files`) : L("κανένα αρχείο ακόμη", "no files yet")}</span></span><span className="sp" />
         {e.folder_id && e.can_library && <a className="btn sm" href={`#/library/f${e.folder_id}`}>{L("Άνοιγμα φακέλου", "Open the folder")}</a>}
-        {ed && <label className="btn sm" style={{ cursor: "pointer" }}>{up ? "…" : L("+ Προσθήκη αρχείων", "+ Add files")}
+        {ed && e.can_library && <button className="btn sm" onClick={() => setLib(true)}>{L("+ Από τη βιβλιοθήκη", "+ From the library")}</button>}
+        {ed && <label className="btn sm" style={{ cursor: "pointer" }}>{up ? "…" : L("+ Από τον υπολογιστή", "+ From the computer")}
           <input type="file" multiple style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={up} onChange={x => { const fs = Array.from(x.target.files || []); x.target.value = ""; addFiles(fs); }} /></label>}
       </div>
     </div>
@@ -296,5 +298,30 @@ function EventPage({ id }: { id: number }) {
         <textarea autoFocus rows={8} value={paste} onChange={x => setPaste(x.target.value)} /></Field>
       <div className="row" style={{ marginTop: 12 }}><span className="sp" /><button className="btn" onClick={() => setPaste(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" disabled={!paste.trim()} onClick={pasted}>{L("Προσθήκη", "Add")}</button></div>
     </Modal>}
+    {lib && <LibPick eventId={id} onClose={() => setLib(false)} onDone={(n: number, no: number) => { setLib(false); load(); toast(L(`Μπήκαν ${n} αρχεία στον φάκελο της εκδήλωσης.`, `${n} files went to the event's folder.`) + (no ? " " + L(`${no} ήταν ήδη εκεί.`, `${no} were already there.`) : "")); }} />}
   </div>;
+}
+
+
+/** Choose files that are already in the media library for the event's folder. */
+function LibPick({ eventId, onClose, onDone }: { eventId: number | string; onClose: () => void; onDone: (added: number, skipped: number) => void }) {
+  const { L, B, err } = useApp();
+  const [q, setQ] = useState(""); const [rows, setRows] = useState<any[] | null>(null); const [on, setOn] = useState<number[]>([]); const [busy, setBusy] = useState(false);
+  useEffect(() => { const t = setTimeout(() => api.get(`/assets?q=${encodeURIComponent(q)}`).then(setRows).catch(err), 250); return () => clearTimeout(t); }, [q]);
+  const shown = (rows || []).slice(0, 120);
+  const save = async () => { setBusy(true); try { const r: any = await api.post(`/events/${eventId}/library`, { asset_ids: on }); onDone(r.added, r.skipped); } catch (e) { setBusy(false); err(e); } };
+  return <Modal title={L("Υλικό από τη βιβλιοθήκη", "Material from the library")} onClose={onClose} wide>
+    <div className="stack" style={{ gap: 10 }}>
+      <input type="search" autoFocus value={q} placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} onChange={x => setQ(x.target.value)} />
+      <div className="libpick">
+        {shown.map(a => <label key={a.id} className={on.includes(a.id) ? "on" : ""}>
+          <input type="checkbox" checked={on.includes(a.id)} disabled={!on.includes(a.id) && on.length >= 50} onChange={x => setOn(x.target.checked ? [...on, a.id] : on.filter(i => i !== a.id))} />
+          <Thumb a={a} /><span>{B(a)}</span></label>)}
+        {rows && !rows.length && <Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty>}
+      </div>
+      {rows && rows.length > shown.length && <p className="small muted" style={{ margin: 0 }}>{L(`Φαίνονται τα πρώτα ${shown.length} από ${rows.length}. Γράψτε στην αναζήτηση για να τα περιορίσετε.`, `The first ${shown.length} of ${rows.length} are shown. Type in the search to narrow them down.`)}</p>}
+      <p className="small muted" style={{ margin: 0 }}>{L("Τα αρχεία δεν αντιγράφονται: μένουν στη βιβλιοθήκη και φαίνονται και στον φάκελο της εκδήλωσης.", "The files are not copied: they stay in the library and also show in the event's folder.")}</p>
+      <div className="row"><span className="sp" /><button className="btn" onClick={onClose}>{L("Άκυρο", "Cancel")}</button>
+        <button className="btn p" disabled={!on.length || busy} onClick={save}>{L(`Προσθήκη (${on.length})`, `Add (${on.length})`)}</button></div>
+    </div></Modal>;
 }

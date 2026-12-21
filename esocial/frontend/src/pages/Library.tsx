@@ -220,7 +220,8 @@ export function Library({ arg }: { arg?: string }) {
     try { const f = await api.post("/folders", { name, name_en, shared: true }); loadFolders(); setShelf(""); setFolder(f.id); } catch (e) { err(e); }
   };
   const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
-  useEffect(() => { loadFolders(); }, []);
+  const [ev, setEv] = useState<{ top: number | null; events: any[] }>({ top: null, events: [] });   // the folders inside the team folder Events, by date
+  useEffect(() => { loadFolders(); api.get("/events/folders").then(setEv).catch(() => { }); }, []);
   const [modal, setModal] = useState<any>(null);
   const [over, setOver] = useState(false);
   const up = can("lib.upload");
@@ -249,7 +250,16 @@ export function Library({ arg }: { arg?: string }) {
       {can("admin.settings") && <button type="button" className="addshelf" aria-pressed={false} onClick={addTop} title={L("Νέος φάκελος της ομάδας", "New team folder")}>+ {L("Φάκελος", "Folder")}</button>}
     </div>
     {SHELF.find(x => x[0] === shelf)?.[3] && <p className="small muted" style={{ margin: 0 }}>{L(SHELF.find(x => x[0] === shelf)![3]!, SHELF.find(x => x[0] === shelf)![4]!)}</p>}
-    <TeamBar team={team} cur={folder} setCur={setFolder} logo={shelf === "logo"} loose={loose} setLoose={setLoose} reload={loadFolders} />
+    <TeamBar team={team} cur={folder} setCur={setFolder} logo={shelf === "logo"} loose={loose} setLoose={setLoose} reload={loadFolders} listed={!!ev.top && folder === ev.top} />
+    {!!ev.top && folder === ev.top && <div className="card evfolders">
+      <b>{L("Εκδηλώσεις κατά ημερομηνία", "Events by date")}</b>
+      {ev.events.length === 0 && <Empty>{L("Καμία εκδήλωση με υλικό ακόμη.", "No event with material yet.")}</Empty>}
+      {ev.events.map(x => <button key={x.folder_id} type="button" onClick={() => setFolder(x.folder_id)}>
+        {x.thumb ? <img className="thumb" src={`/api/assets/${x.thumb}/thumb`} alt="" loading="lazy" /> : <span className="thumb" aria-hidden="true">{ICON.folder}</span>}
+        <span className="d">{x.day ? fmtDay(x.day) : ""}</span><span className="t">{x.title}</span>
+        <span className="small muted">{x.files === 1 ? L("1 αρχείο", "1 file") : L(`${x.files} αρχεία`, `${x.files} files`)}</span></button>)}
+      <span className="small muted">{L("Πατήστε μια εκδήλωση για να δείτε την πρόσκληση και το υπόλοιπο υλικό της. Πιο κάτω φαίνονται όλα τα αρχεία μαζί.", "Click an event to see its invitation and the rest of its material. All the files together show below.")}</span>
+    </div>}
     <FolderBar folders={mine} cur={folder} setCur={id => { setLoose(false); setFolder(id); }} reload={loadFolders} />
     {rows && rows.length === 0 && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
     <div className="lib">{(rows || []).filter(a => !(loose && shelf === "logo") || !(a.folders || []).some((i: number) => groupIds.includes(i))).map(a => <article key={a.id} className="asset">

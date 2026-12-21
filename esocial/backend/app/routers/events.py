@@ -225,6 +225,28 @@ async def from_mail(file: UploadFile = File(...), user: User = Depends(edit), db
             "organiser": (m.get("from_name") or "")[:200], "notes": notes[:6000], "attendees": guests, "is_meeting": bool(m["is_meeting"])}
 
 
+@router.get("/events/folders")
+def event_folders(user: User = Depends(auth.require("lib.view")), db: Session = Depends(get_db)):
+    """For the media library: the folders inside the team folder "Events", newest event first, each with its date and a picture to show."""
+    top = db.scalar(select(Folder).where(Folder.shared.is_(True), Folder.parent_id.is_(None), Folder.shelf == "", Folder.name == TEAM_FOLDER[0]))
+    if not top:
+        return {"top": None, "events": []}
+    subs = db.scalars(select(Folder).where(Folder.parent_id == top.id)).all()
+    by_folder = {e.folder_id: e for e in db.scalars(select(Event).where(Event.folder_id.in_([f.id for f in subs] or [0])))}
+    files: dict[int, list] = {}
+    for fid, a in db.execute(select(FolderItem.folder_id, Asset).join(Asset, Asset.id == FolderItem.asset_id)
+                             .where(FolderItem.folder_id.in_([f.id for f in subs] or [0]), Asset.deleted_at.is_(None)).order_by(Asset.id)):
+        files.setdefault(fid, []).append(a)
+    out = []
+    for f in subs:
+        e, mine = by_folder.get(f.id), files.get(f.id, [])
+        m = re.match(r"(\d{4}-\d{2}-\d{2}) (.*)", f.name)
+        day = e.starts_at.astimezone(TZ).strftime("%Y-%m-%d") if e else (m.group(1) if m else "")
+        pic = next((a.id for a in mine if a.kind == "image" and a.thumb_key), None)   # the poster or invitation picture
+        out.append({"folder_id": f.id, "event_id": e.id if e else None, "title": e.title if e else (m.group(2) if m else f.name), "day": day, "files": len(mine), "thumb": pic})
+    return {"top": top.id, "events": sorted(out, key=lambda x: x["day"], reverse=True)}
+
+
 @router.get("/events/people")
 def people(user: User = Depends(edit), db: Session = Depends(get_db)):
     """Everyone who has been a guest at an event in the register, most often invited first: the list to pick guests from."""
@@ -325,6 +347,33 @@ def _folder(db: Session, e: Event) -> Folder:
     db.flush()
     e.folder_id = f.id
     return f
+
+
+class FromLibrary(BaseModel):
+    asset_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+@router.post("/events/{eid}/library")
+def add_from_library(eid: int, body: FromLibrary, user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Puts files that are already in the media library into the event's folder. The files are not copied."""
+    e = _get(db, eid)
+    g = auth.grant(user, "lib.view")
+    if not g:
+        raise HTTPException(403, "Needs the right to see the media library")
+    folder, added, skipped = None, 0, 0
+    for aid in dict.fromkeys(body.asset_ids):
+        a = db.get(Asset, aid)
+        if not a or a.deleted_at or not (g.full or a.unit_key in g.units | rules.SHARED_UNITS):
+            raise HTTPException(404, "File not found")
+        folder = folder or _folder(db, e)
+        if db.get(FolderItem, (folder.id, a.id)):
+            skipped += 1
+            continue
+        db.add(FolderItem(folder_id=folder.id, asset_id=a.id))
+        added += 1
+    if added:
+        audit.log(db, user, "event.library", "event", e.id, None, {"files": added, "folder_id": folder.id})
+    return {"added": added, "skipped": skipped, "folder_id": folder.id if folder else e.folder_id}
 
 
 @router.post("/events/{eid}/files")

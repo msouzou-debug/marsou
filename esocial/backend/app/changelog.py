@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.29", "date": "2026-12-21",
+     "el": ["Υλικό εκδήλωσης: «+ Από τη βιβλιοθήκη» για αρχεία που υπάρχουν ήδη στο eSocial και «+ Από τον υπολογιστή» για νέα.",
+            "Βιβλιοθήκη: ο φάκελος «Εκδηλώσεις» δείχνει τις εκδηλώσεις κατά ημερομηνία, με μικρογραφία της πρόσκλησης. Πατάτε και βλέπετε το υλικό."],
+     "en": ["Event material: “+ From the library” for files already in eSocial and “+ From the computer” for new ones.",
+            "Library: the “Events” folder lists the events by date with a small picture of the invitation. Click one to see its material."]},
     {"v": "1.28", "date": "2026-12-21",
      "el": ["Προσκεκλημένοι από προηγούμενες εκδηλώσεις: λίστα με κουτάκια, όπως στο Excel. Τικ έναν έναν ή «Επιλογή όλων», με αναζήτηση, και «Προσθήκη επιλεγμένων».",
             "Το πρόχειρο πρόσκλησης βγαίνει στα ελληνικά, όποια γλώσσα κι αν έχει η οθόνη. Για αγγλικά το επιλέγετε εσείς."],

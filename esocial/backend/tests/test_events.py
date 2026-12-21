@@ -265,6 +265,18 @@ def test_event_material_goes_to_its_library_folder(login, db):
         assert c.post(f"/api/events/{e['id']}/files", files={"file": ("x.msg", io.BytesIO(msg), "application/octet-stream")}).json()["added"] == 0
         assert c.post(f"/api/events/{e['id']}/files", files={"file": ("Φωτογραφία.png", io.BytesIO(PNG), "image/png")}).json() == {"added": 1, "skipped": 0, "folder_id": fid}
         assert login(VIEWER).post(f"/api/events/{e['id']}/files", files={"file": ("a.png", io.BytesIO(PNG), "image/png")}).status_code == 403
+        # a file already in the library is put in the event's folder without a copy; the library lists the event folders by date
+        aid = rows[0]["id"]
+        e2 = c.post("/api/events", json={**BASE, "starts_at": "2031-05-20T09:00:00Z", "ends_at": None}).json()
+        r = c.post(f"/api/events/{e2['id']}/library", json={"asset_ids": [aid, aid]})
+        assert r.status_code == 200 and r.json()["added"] == 1, r.text
+        assert c.post(f"/api/events/{e2['id']}/library", json={"asset_ids": [aid]}).json()["added"] == 0
+        assert c.post(f"/api/events/{e2['id']}/library", json={"asset_ids": [10 ** 9]}).status_code == 404
+        assert login(VIEWER).post(f"/api/events/{e2['id']}/library", json={"asset_ids": [aid]}).status_code == 403
+        fl = login(VIEWER).get("/api/events/folders").json()
+        mine = [x for x in fl["events"] if x["event_id"] in (e["id"], e2["id"])]
+        assert fl["top"] == top.id and [x["event_id"] for x in mine] == [e2["id"], e["id"]] and mine[0]["day"] == "2031-05-20" and mine[0]["files"] == 1 and mine[1]["thumb"]
+        assert c.delete(f"/api/events/{e2['id']}").status_code == 204
         assert c.delete(f"/api/events/{e['id']}").status_code == 204   # the files stay in the library
         assert len(login(EDITOR).get(f"/api/assets?folder={fid}").json()) == 3
     finally:

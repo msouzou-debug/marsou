@@ -49,7 +49,7 @@ export function FolderBar({ folders, cur, setCur, reload }: { folders: Folder[];
 }
 
 /** The team folders: the groups inside Logos, or what sits inside the open team folder. Everyone sees them. */
-export function TeamBar({ team, cur, setCur, logo, loose, setLoose, reload }: { team: Folder[]; cur: number; setCur: (id: number) => void; logo: boolean; loose: boolean; setLoose: (b: boolean) => void; reload: () => void }) {
+export function TeamBar({ team, cur, setCur, logo, loose, setLoose, reload, listed }: { team: Folder[]; cur: number; setCur: (id: number) => void; logo: boolean; loose: boolean; setLoose: (b: boolean) => void; reload: () => void; listed?: boolean }) {
   const { L, lang, can, err, toast } = useApp();
   const en = (el: string, cur = "") => prompt(L(`Το ίδιο όνομα στα αγγλικά, για όσους βλέπουν το eSocial στα αγγλικά. Αφήστε το κενό για να φαίνεται «${el.trim()}».`, `The same name in English, for those who use eSocial in English. Leave it empty to show “${el.trim()}”.`), cur) ?? "";
   const sel = team.find(f => f.id === cur);
@@ -75,7 +75,7 @@ export function TeamBar({ team, cur, setCur, logo, loose, setLoose, reload }: { 
   return <div className="row teambar" role="group" aria-label={L("Φάκελοι της ομάδας", "Team folders")}>
     {logo && <button type="button" className="chip" aria-pressed={!sel && !loose} onClick={() => { setCur(0); setLoose(false); }}>{L("Όλα τα λογότυπα", "All logos")}</button>}
     {path.map((f, i) => <button key={f.id} type="button" className="chip" aria-pressed={i === path.length - 1} onClick={() => setCur(f.id)}>{i > 0 || logo ? "› " : ""}{fname(f, lang)}</button>)}
-    {kids.map(f => <button key={f.id} type="button" className="chip" aria-pressed={false} onClick={() => { setLoose(false); setCur(f.id); }}>{sel ? "▸ " : ""}{fname(f, lang)} <span className="n">{f.count}</span></button>)}
+    {!listed && kids.map(f => <button key={f.id} type="button" className="chip" aria-pressed={false} onClick={() => { setLoose(false); setCur(f.id); }}>{sel ? "▸ " : ""}{fname(f, lang)} <span className="n">{f.count}</span></button>)}
     {logo && !sel && <button type="button" className="chip" aria-pressed={loose} onClick={() => setLoose(!loose)}>{L("Χωρίς ομάδα", "Not in a group")}</button>}
     {mayAdd && <button className="btn sm" onClick={add}>+ {sel ? L("Υποφάκελος", "Subfolder") : L("Ομάδα", "Group")}</button>}
     {sel?.can_edit && <><button className="btn sm" onClick={rename}>{L("Μετονομασία", "Rename")}</button>
