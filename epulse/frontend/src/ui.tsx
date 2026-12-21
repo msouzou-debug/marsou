@@ -46,16 +46,15 @@ export function Panel({ title, sub, actions, children, className = "" }: { title
 }
 
 export function Kpi({ label, value, delta, yoy, inverse, target, note }: { label: string; value: ReactNode; delta?: any; yoy?: any; inverse?: boolean; target?: { value: number; of: number } | null; note?: string }) {
-  const T = useT();
+  const T = useT(); const f = useFmt(); const { filters } = useApp();
+  const against = filters.compare === "yoy" ? T("από πέρσι", "on last year") : T("από προηγ. περίοδο", "on previous period");
   return (
     <div className="kpi">
       <div className="l">{label}</div>
       <div className="v">{value}</div>
-      <div className="d">
-        {delta !== undefined && <span title={T("Σε σχέση με την περίοδο σύγκρισης", "Against the comparison period")}><Delta v={delta} inverse={inverse} /></span>}
-        {yoy !== undefined && yoy !== null && <span className="muted" title={T("Σε σχέση με την ίδια περίοδο πέρσι", "Against the same period last year")}>{T("πέρσι", "last yr")} <Delta v={yoy} inverse={inverse} /></span>}
-        {note && <span className="muted">{note}</span>}
-      </div>
+      {delta !== undefined && <div className="d"><Delta v={delta} inverse={inverse} />{delta !== null && <span className="muted">{against}</span>}</div>}
+      {yoy !== undefined && yoy !== null && <div className="d2">{T("Από πέρσι", "On last year")}: {yoy > 0 ? "+" : yoy < 0 ? "−" : ""}{f.n(Math.abs(yoy), 1)}%</div>}
+      {note && <div className="d2">{note}</div>}
       {target && target.of > 0 && <div className="bar-t" title={T("Πορεία προς τον στόχο", "Progress to target")}><i style={{ width: Math.min(100, (target.value / target.of) * 100) + "%" }} /></div>}
     </div>
   );

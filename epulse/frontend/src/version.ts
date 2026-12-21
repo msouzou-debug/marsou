@@ -1,6 +1,9 @@
 /** The version this front end was built as, and what changed in each release. The server's VERSION must match the
  *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
 export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.5.0", date: "21/12/2026",
+    el: ["Νέα εμφάνιση: πιο καθαρές οθόνες, μεγαλύτεροι τίτλοι και αριθμοί.", "Το μενού σε τέσσερις ομάδες, χωρίς γράμματα. «Πηγές δεδομένων», «Διαχείριση» και «Εκδόσεις» μαζί στις «Ρυθμίσεις».", "Στο κινητό, μόνιμη γραμμή κάτω: «Εικόνα», «Ευρήματα», «Αναφορές», «Μενού».", "Τα φίλτρα ανοίγουν σε ένα παράθυρο με το κουμπί «Φίλτρα».", "Κάθε δείκτης γράφει με τι συγκρίνεται η μεταβολή του.", "Ο ρόλος «Διοίκηση» βλέπει πρώτα την «Επισκόπηση»."],
+    en: ["New look: calmer screens, larger titles and figures.", "The menu in four groups, without letters. Data sources, Administration and Versions together under Settings.", "On a phone, a bar that stays at the bottom: Overview, Findings, Reports, Menu.", "Filters open in one panel from the Filters button.", "Each indicator says what its change is compared with.", "The Management role sees Overview first."] },
   { v: "1.4.0", date: "18/12/2026",
     el: ["Αποστολή αναφοράς με email σε χρήστες του ePulse, με το PDF συνημμένο.", "Ο προσωρινός κωδικός στέλνεται και με email στον χρήστη, όταν έχει ρυθμιστεί η αλληλογραφία.", "Ρυθμίσεις αλληλογραφίας και «Δοκιμή email» στις Πηγές δεδομένων.", "Με φίλτρο γλώσσας, συσκευής ή πηγής, μήνας από αρχείο δείχνει «δεν μετριέται» αντί για μηδέν.", "Αρχεία για εγκατάσταση με Docker."],
     en: ["Send a report by e-mail to ePulse users, with the PDF attached.", "The temporary password is also e-mailed to the user, once mail is set up.", "Mail settings and “Test e-mail” under Data sources.", "With a language, device or source filter, a month loaded from a file shows “not measured” and not zero.", "Files for installing with Docker."] },

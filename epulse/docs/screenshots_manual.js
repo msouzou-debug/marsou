@@ -6,7 +6,7 @@ const only = process.argv[3] ? process.argv[3].split(',') : null;
 const out = path.join(__dirname, 'shots_manual');
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1360, height: 850 }, deviceScaleFactor: 1.5 });
+  const ctx = await b.newContext({ viewport: { width: 1360, height: 850 }, deviceScaleFactor: 1.5, locale: 'en-GB' });
   const p = await ctx.newPage();
   const shot = async (lang, name) => { if (!only || only.includes(name)) await p.screenshot({ path: path.join(out, lang, name + '.png') }); };
   await p.goto(base + '/'); await p.waitForTimeout(600);
@@ -24,7 +24,7 @@ const out = path.join(__dirname, 'shots_manual');
   // phone screens (section 12): one analysis screen, the menu, the filters
   const { devices } = require('playwright');
   for (const lang of ['el', 'en']) {
-    const pc = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const m = await pc.newPage();
+    const pc = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2, locale: 'en-GB' }); const m = await pc.newPage();
     const ms = async (name) => { if (!only || only.includes(name)) await m.screenshot({ path: path.join(out, lang, name + '.png') }); };
     await m.goto(base + '/'); await m.waitForTimeout(600);
     if (lang === 'en') { await m.click('button:has-text("English")'); await m.waitForTimeout(300); }

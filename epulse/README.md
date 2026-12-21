@@ -90,7 +90,7 @@ temporary passwords to their owner. The mail server, sender and account are type
 ## Manuals and acceptance tests
 
 The Manuals screen in the tool serves three files from `backend/app/static/docs`: the user and administrator guide
-(PDF and Word, Greek then English) and the UAT workbook (87 scenarios, 76 that can be run now and 11 that need the real
+(PDF and Word, Greek then English) and the UAT workbook (94 scenarios, 83 that can be run now and 11 that need the real
 connections). To rebuild them after a change:
 
 ```bash

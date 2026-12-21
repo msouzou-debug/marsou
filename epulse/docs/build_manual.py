@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app import catalog  # noqa: E402
 
-VERSION, DATE = "1.1", "18/12/2026"
+VERSION, DATE = "1.1", "21/12/2026"
 
 doc = Document()
 apply_brand(doc, base_size=10)
@@ -230,10 +230,10 @@ def greek():
     P("Μετά από πέντε λάθος κωδικούς ο λογαριασμός κλειδώνει για 15 λεπτά. Αν ξεχάσετε τον κωδικό, ο διαχειριστής σάς δίνει νέο προσωρινό. Η σύνδεση λήγει μετά από οκτώ ώρες.")
 
     H1("2. Η οθόνη με μια ματιά")
-    P("Αριστερά είναι το μενού: δέκα οθόνες ανάλυσης, από A έως J, και από κάτω τα εργαλεία. Πάνω από κάθε οθόνη ανάλυσης υπάρχει η γραμμή με την περίοδο και τα φίλτρα. Ό,τι διαλέξετε εκεί ισχύει σε όλες τις οθόνες, μέχρι να το αλλάξετε.")
+    P("Αριστερά είναι το μενού. Οι δέκα οθόνες ανάλυσης είναι χωρισμένες σε τέσσερις ομάδες: «Επισκόπηση», «Κοινό και προβολή», «Υπηρεσίες και ραντεβού», «Περιεχόμενο και εμπειρία». Από κάτω είναι τα εργαλεία: «Αναφορές», «Εγχειρίδια» και «Ρυθμίσεις». Οι «Ρυθμίσεις» έχουν τρεις καρτέλες: «Πηγές δεδομένων», «Διαχείριση» και «Εκδόσεις». Ο ρόλος «Διοίκηση» βλέπει πρώτα την «Επισκόπηση» και ανοίγει τις υπόλοιπες οθόνες από το «Όλες οι οθόνες ανάλυσης». Πάνω από κάθε οθόνη ανάλυσης υπάρχει η γραμμή με την περίοδο, τη σύγκριση και το κουμπί «Φίλτρα». Ό,τι διαλέξετε εκεί ισχύει σε όλες τις οθόνες, μέχρι να το αλλάξετε.")
     SHOT("a.png", "Εικόνα 2. Συνοπτική εικόνα, με την περίοδο και τα φίλτρα στην κορυφή")
     H2("Περίοδος και σύγκριση")
-    P("Διαλέξτε έτοιμη περίοδο (π.χ. «Τελευταίος πλήρης μήνας») ή γράψτε δικές σας ημερομηνίες. Δίπλα διαλέγετε με τι συγκρίνονται οι αριθμοί: με την προηγούμενη περίοδο, με την ίδια περίοδο πέρσι, ή με τίποτα. Το βελάκι και το ποσοστό κάτω από κάθε δείκτη δείχνουν τη μεταβολή.")
+    P("Διαλέξτε έτοιμη περίοδο (π.χ. «Τελευταίος πλήρης μήνας») ή διαλέξτε «Άλλη περίοδος» και δώστε δικές σας ημερομηνίες στο παράθυρο «Φίλτρα». Δίπλα διαλέγετε με τι συγκρίνονται οι αριθμοί: με την προηγούμενη περίοδο, με την ίδια περίοδο πέρσι, ή με τίποτα. Κάτω από κάθε δείκτη, το βελάκι και το ποσοστό δείχνουν τη μεταβολή και δίπλα γράφει με τι συγκρίνεται. Η γραμμή «Από πέρσι» δείχνει πάντα τη μεταβολή σε σχέση με την ίδια περίοδο πέρσι. Τα υπόλοιπα φίλτρα ανοίγουν με το κουμπί «Φίλτρα» και κλείνουν με το «Έτοιμο».")
     H2("Φίλτρα")
     P("Τα φίλτρα είναι οκτώ: κατηγορία υπηρεσίας, νοσοκομείο, κέντρο υγείας, επαρχία, γλώσσα, συσκευή, πηγή επισκέψεων και εκστρατεία. Όποιο είναι ενεργό χρωματίζεται. Το «Καθαρισμός φίλτρων» τα σβήνει όλα.")
     H2("Τρεις ενδείξεις που αξίζει να ξέρετε")
@@ -259,7 +259,7 @@ def greek():
     P("Στη «Συνοπτική εικόνα» πατήστε «Προσθήκη σημείωσης», διαλέξτε ημερομηνία και γράψτε τι έγινε, π.χ. «Ξεκίνησε η εκστρατεία για τη γρίπη». Έτσι όποιος δει αργότερα μια απότομη αλλαγή ξέρει την αιτία.")
 
     H1("4. Ευρήματα και προτάσεις")
-    P("Η οθόνη J μαζεύει ό,τι δείχνουν οι άλλες σε πέντε ενότητες: κύρια ευρήματα, ευκαιρίες, κίνδυνοι, αξιοποίηση υπηρεσιών και έσοδα. Κάθε ενότητα έχει το πολύ πέντε στοιχεία. Αν τα δεδομένα δεν στηρίζουν πέντε, εμφανίζονται λιγότερα.")
+    P("Η οθόνη «Ευρήματα και προτάσεις» μαζεύει ό,τι δείχνουν οι άλλες σε πέντε ενότητες: κύρια ευρήματα, ευκαιρίες, κίνδυνοι, αξιοποίηση υπηρεσιών και έσοδα. Κάθε ενότητα έχει το πολύ πέντε στοιχεία. Αν τα δεδομένα δεν στηρίζουν πέντε, εμφανίζονται λιγότερα.")
     SHOT("j.png", "Εικόνα 4. Ευρήματα και προτάσεις")
     P("Κάθε στοιχείο δείχνει τους αριθμούς στους οποίους στηρίζεται, γιατί μετρά, το αναμενόμενο όφελος, τη δυσκολία, την προτεραιότητα και τον δείκτη που θα δείξει αν πέτυχε. Η ένδειξη «Από δεδομένα» σημαίνει ότι το εύρημα βγαίνει ευθέως από μετρήσεις. Η ένδειξη «Υπόθεση προς έλεγχο» σημαίνει ότι είναι πιθανή εξήγηση και θέλει επιβεβαίωση πριν γίνει κάτι.")
     P("Τους αριθμούς τούς υπολογίζει το σύστημα με σταθερούς κανόνες. Ο ψηφιακός βοηθός, όταν έχει ρυθμιστεί, ξαναγράφει μόνο το κείμενο. Αν το κείμενό του έχει αριθμό που δεν υπάρχει στα τεκμήρια, απορρίπτεται. Στο τέλος της οθόνης υπάρχει το «Πλάνο 90 ημερών».")
@@ -271,7 +271,7 @@ def greek():
     P("Η αναφορά έχει έντεκα ενότητες και τίτλο «SHSO Monthly Digital Business Intelligence Report». Μένει στη λίστα όπως δημιουργήθηκε: αν αλλάξουν αργότερα τα στοιχεία, η παλιά αναφορά δεν αλλάζει. Τη δημιουργία και τη διαγραφή τις κάνουν το Μάρκετινγκ και ο διαχειριστής. Η Διοίκηση διαβάζει και κατεβάζει.")
 
     H1("6. Εξαγωγή σε Excel")
-    P("Κάθε οθόνη από A έως I έχει το κουμπί «Κατεβάστε σε Excel». Το αρχείο έχει τα στοιχεία της οθόνης με την περίοδο και τα φίλτρα που ίσχυαν. Τα δεδομένα είναι με μπλε γράμματα και οι υπολογισμοί είναι τύποι με μαύρα, ώστε κάθε σύνολο να ελέγχεται. Το φύλλο «Σημειώσεις» γράφει περίοδο, φίλτρα και αν τα δεδομένα είναι δοκιμαστικά.")
+    P("Κάθε οθόνη ανάλυσης, εκτός από τα «Ευρήματα και προτάσεις», έχει το κουμπί «Κατεβάστε σε Excel». Το αρχείο έχει τα στοιχεία της οθόνης με την περίοδο και τα φίλτρα που ίσχυαν. Τα δεδομένα είναι με μπλε γράμματα και οι υπολογισμοί είναι τύποι με μαύρα, ώστε κάθε σύνολο να ελέγχεται. Το φύλλο «Σημειώσεις» γράφει περίοδο, φίλτρα και αν τα δεδομένα είναι δοκιμαστικά.")
 
     H1("7. Πηγές δεδομένων")
     P("Η οθόνη δείχνει από πού έρχονται τα στοιχεία, πότε έγινε η τελευταία λήψη και τι λείπει. Τη βλέπουν όλοι. Η αυτόματη λήψη γίνεται κάθε νύχτα.")
@@ -334,9 +334,9 @@ def greek():
     SHOT_ROW(["m_a.png", "m_menu.png", "m_filters.png"], "Εικόνα 8. Στο κινητό: μια οθόνη ανάλυσης, το μενού και τα φίλτρα")
     P("Οι οθόνες και οι αριθμοί είναι οι ίδιοι με του υπολογιστή. Αλλάζει μόνο ο τρόπος που φτάνετε σε αυτά:")
     T(["Στον υπολογιστή", "Στο κινητό"], [
-        ["Το μενού είναι μόνιμα αριστερά", "Αγγίξτε το κουμπί με τις τρεις γραμμές πάνω αριστερά. Το μενού ανοίγει από τα αριστερά και κλείνει μόλις διαλέξετε οθόνη."],
+        ["Το μενού είναι μόνιμα αριστερά", "Κάτω υπάρχει μόνιμη γραμμή με τέσσερα κουμπιά: «Εικόνα», «Ευρήματα», «Αναφορές» και «Μενού». Το «Μενού» ανοίγει όλες τις οθόνες από τα αριστερά και κλείνει μόλις διαλέξετε μία."],
         ["Όνομα, γλώσσα και «Έξοδος» κάτω αριστερά", "Βρίσκονται στο κάτω μέρος του μενού."],
-        ["Περίοδος και φίλτρα σε μία γραμμή", "Η περίοδος φαίνεται πάντα. Τα υπόλοιπα ανοίγουν με το κουμπί «Φίλτρα», που γράφει πόσα είναι ενεργά, π.χ. «Φίλτρα (2)»."],
+        ["Περίοδος, σύγκριση και «Φίλτρα» σε μία γραμμή", "Η περίοδος και η σύγκριση φαίνονται πάντα. Το κουμπί «Φίλτρα» ανοίγει τα υπόλοιπα σε παράθυρο από το κάτω μέρος της οθόνης, που κλείνει με το «Έτοιμο». Το κουμπί γράφει πόσα είναι ενεργά, π.χ. «Φίλτρα (2)»."],
         ["Περνάτε το ποντίκι πάνω από το γράφημα", "Αγγίξτε το γράφημα στο σημείο που θέλετε. Εμφανίζονται η ημερομηνία και η τιμή."],
         ["Οι φαρδιοί πίνακες χωρούν στην οθόνη", "Σύρετε τον πίνακα δεξιά και αριστερά με το δάχτυλο. Η υπόλοιπη σελίδα μένει στη θέση της."],
         ["Πλήρες μήνυμα DEMO", "Πιο σύντομο: «Δοκιμαστικά δεδομένα, όχι πραγματικές μετρήσεις». Εμφανίζεται σε κάθε οθόνη."]], [6.5, 10.0], size=8)
@@ -345,7 +345,7 @@ def greek():
     BL(["iPhone (Safari): αγγίξτε το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
         "Android (Chrome): αγγίξτε το μενού με τις τρεις τελείες και μετά «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση εφαρμογής».",
         "Στο iPhone το εικονίδιο ανοίγει το ePulse σε πλήρη οθόνη. Στο Android ανοίγει μέσα στο Chrome μέχρι να ενεργοποιηθεί το HTTPS.",
-        "Αν μια οθόνη δείχνει παλιά, ανοίξτε το μενού και αγγίξτε «Ανανέωση εφαρμογής». Όταν υπάρχει νέα έκδοση, εμφανίζεται μπλε γραμμή με το ίδιο κουμπί."])
+        "Αν μια οθόνη δείχνει παλιά, αγγίξτε «Μενού» και μετά «Ανανέωση εφαρμογής». Όταν υπάρχει νέα έκδοση, εμφανίζεται μπλε γραμμή με το ίδιο κουμπί."])
     H2("Τι να έχετε υπόψη")
     BL(["Η «Διαχείριση» και οι «Πηγές δεδομένων» δουλεύουν στο κινητό, αλλά έχουν πολλά πεδία και είναι πιο άνετες στον υπολογιστή.",
         "Στον πίνακα «Πότε έρχονται» της οθόνης «Κοινό» τα χρώματα φαίνονται και στο κινητό. Ο ακριβής αριθμός κάθε ώρας φαίνεται μόνο με ποντίκι.",
@@ -386,10 +386,10 @@ def english():
     P("After five wrong passwords the account locks for 15 minutes. If you forget your password, the administrator gives you a new temporary one. A session ends after eight hours.")
 
     H1("2. The screen at a glance")
-    P("The menu is on the left: ten analysis screens, A to J, with the tools below them. Above every analysis screen is the bar with the period and the filters. What you choose there applies on every screen until you change it.")
+    P("The menu is on the left. The ten analysis screens sit in four groups: Overview, Audience and reach, Services and appointments, Content and experience. Below them are the tools: Reports, Manuals and Settings. Settings has three tabs: Data sources, Administration and Versions. The Management role sees Overview first and opens the other screens from “All analysis screens”. Above every analysis screen is the bar with the period, the comparison and the Filters button. What you choose there applies on every screen until you change it.")
     SHOT("a.png", "Figure 2. Executive dashboard, with the period and filters at the top")
     H2("Period and comparison")
-    P("Pick a ready period (for example “Last whole month”) or type your own dates. Next to it you choose what the figures are compared with: the previous period, the same period last year, or nothing. The arrow and percentage under each indicator show the change.")
+    P("Pick a ready period (for example “Last whole month”) or choose “Custom period” and give your own dates in the Filters panel. Next to it you choose what the figures are compared with: the previous period, the same period last year, or nothing. Under each indicator the arrow and percentage show the change, and the text beside them says what it is compared with. The “On last year” line always shows the change on the same period last year. The other filters open with the Filters button and close with Done.")
     H2("Filters")
     P("There are eight filters: service category, hospital, health centre, district, language, device, traffic source and campaign. An active filter is highlighted. “Clear filters” removes them all.")
     H2("Three labels worth knowing")
@@ -415,7 +415,7 @@ def english():
     P("On the Executive dashboard press “Add a note”, pick a date and write what happened, for example “The flu campaign started”. Anyone who later sees a sharp change then knows the cause.")
 
     H1("4. Findings and recommendations")
-    P("Screen J gathers what the others show under five headings: major findings, opportunities, risks, service utilisation and revenue. Each heading has five items at most. Where the data does not support five, fewer are shown.")
+    P("The “Findings and recommendations” screen gathers what the others show under five headings: major findings, opportunities, risks, service utilisation and revenue. Each heading has five items at most. Where the data does not support five, fewer are shown.")
     SHOT("j.png", "Figure 4. Findings and recommendations")
     P("Each item shows the figures it rests on, why it matters, the expected impact, the difficulty, the priority and the indicator that will show whether it worked. “From data” means the finding comes straight from measurements. “Hypothesis to check” means it is a likely explanation that needs confirming before anyone acts on it.")
     P("The system computes the numbers with fixed rules. The assistant, when it is set up, only rewrites the text. If its text contains a number that is not in the evidence, the text is rejected. The “90-day plan” is at the bottom of the screen.")
@@ -427,7 +427,7 @@ def english():
     P("The report has eleven sections and is titled “SHSO Monthly Digital Business Intelligence Report”. It stays in the list as it was created: if the figures change later, the old report does not. Marketing and the administrator create and delete reports. Management reads and downloads.")
 
     H1("6. Excel export")
-    P("Every screen from A to I has a “Download as Excel” button. The file holds the screen's figures for the period and filters in force. Data is in blue and calculations are formulas in black, so every total can be checked. The “Notes” sheet states the period, the filters and whether the data is demo.")
+    P("Every analysis screen except “Findings and recommendations” has a “Download as Excel” button. The file holds the screen's figures for the period and filters in force. Data is in blue and calculations are formulas in black, so every total can be checked. The “Notes” sheet states the period, the filters and whether the data is demo.")
 
     H1("7. Data sources")
     P("The screen shows where the figures come from, when the last run happened and what is missing. Everyone can see it. The automatic run happens every night.")
@@ -490,9 +490,9 @@ def english():
     SHOT_ROW(["m_a.png", "m_menu.png", "m_filters.png"], "Figure 8. On a phone: an analysis screen, the menu and the filters")
     P("The screens and the numbers are the same as on a computer. Only the way you reach them changes:")
     T(["On a computer", "On a phone"], [
-        ["The menu stays on the left", "Tap the button with three lines at the top left. The menu slides in from the left and closes once you choose a screen."],
+        ["The menu stays on the left", "A bar with four buttons stays at the bottom: Overview, Findings, Reports and Menu. Menu slides in every screen from the left and closes once you choose one."],
         ["Name, language and “Sign out” at the bottom left", "They are at the bottom of the menu."],
-        ["Period and filters on one bar", "The period is always visible. The rest open with the “Filters” button, which says how many are on, e.g. “Filters (2)”."],
+        ["Period, comparison and Filters on one bar", "The period and the comparison are always visible. The “Filters” button opens the rest in a panel from the bottom of the screen, closed with Done. The button says how many are on, e.g. “Filters (2)”."],
         ["You move the mouse over a chart", "Tap the chart where you want. The date and the value appear."],
         ["Wide tables fit the screen", "Drag the table left and right with your finger. The rest of the page stays put."],
         ["Full DEMO message", "Shorter: “Demo data, not real measurements”. It shows on every screen."]], [6.5, 10.0], size=8)
@@ -501,7 +501,7 @@ def english():
     BL(["iPhone (Safari): tap the Share button, then “Add to Home Screen”.",
         "Android (Chrome): tap the three-dot menu, then “Add to Home screen” or “Install app”.",
         "On iPhone the icon opens ePulse full screen. On Android it opens inside Chrome until HTTPS is switched on.",
-        "If a screen looks old, open the menu and tap “Refresh the app”. When a new version is available, a blue bar with the same button appears."])
+        "If a screen looks old, tap Menu and then “Refresh the app”. When a new version is available, a blue bar with the same button appears."])
     H2("Worth knowing")
     BL(["“Administration” and “Data sources” work on a phone, but they have many fields and are easier on a computer.",
         "In the “When they come” grid on the “Audience” screen the colours show on a phone too. The exact number for each hour shows only with a mouse.",

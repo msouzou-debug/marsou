@@ -17,11 +17,14 @@ export function Item({ it }: { it: any }) {
         <span className={"chip " + (it.basis === "data" ? "green" : "blue")}>{it.basis === "data" ? T("Από δεδομένα", "From data") : T("Υπόθεση προς έλεγχο", "Hypothesis to check")}</span>
       </div>
       <div className="ev">{it.evidence.map((e: any, i: number) => <span key={i}>{pick(e.label, lang)}: <b>{val(e)}</b></span>)}</div>
-      <dl>
-        <dt>{T("Γιατί μετρά", "Why it matters")}</dt><dd>{pick(it.why, lang)}</dd>
-        <dt>{T("Αναμενόμενο όφελος", "Expected impact")}</dt><dd>{pick(it.impact, lang)}</dd>
-        <dt>{T("Δείκτης παρακολούθησης", "KPI to watch")}</dt><dd>{pick(it.kpi, lang)}</dd>
-      </dl>
+      <details className="why" open={!window.matchMedia("(max-width: 960px)").matches}>
+        <summary>{T("Γιατί μετρά και τι να παρακολουθείτε", "Why it matters and what to watch")}</summary>
+        <dl>
+          <dt>{T("Γιατί μετρά", "Why it matters")}</dt><dd>{pick(it.why, lang)}</dd>
+          <dt>{T("Αναμενόμενο όφελος", "Expected impact")}</dt><dd>{pick(it.impact, lang)}</dd>
+          <dt>{T("Δείκτης παρακολούθησης", "KPI to watch")}</dt><dd>{pick(it.kpi, lang)}</dd>
+        </dl>
+      </details>
       <div className="row small">
         <span className={"chip " + it.priority}>{T("Προτεραιότητα", "Priority")}: {T(...WORD[it.priority])}</span>
         <span className="chip">{T("Δυσκολία", "Difficulty")}: {T(...WORD[it.difficulty])}</span>
@@ -66,7 +69,7 @@ export function Reports() {
   const kinds: Record<string, [string, string]> = { monthly: ["Μηνιαία", "Monthly"], quarterly: ["Τριμηνιαία", "Quarterly"], insights: ["Άλλη περίοδος", "Other period"] };
   return (<>
     {user.perms.report && (
-      <Panel title={T("Νέα αναφορά", "New report")} sub="SHSO Monthly Digital Business Intelligence Report">
+      <Panel title={T("Νέα αναφορά", "New report")} sub={T("Η μηνιαία αναφορά της ιστοσελίδας για τη Διοίκηση.", "SHSO Monthly Digital Business Intelligence Report")}>
         <div className="row">
           <Seg value={kind} onChange={setKind} options={Object.entries(kinds).map(([k, v]) => [k, T(...v)])} />
           <input type="date" className="in" style={{ width: 160 }} value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} aria-label={T("Από", "From")} />
