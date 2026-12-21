@@ -145,7 +145,10 @@ def _fill(db: Session, e: Event, body: EventIn, user: User, new: bool):
         if f in sent:
             setattr(e, f, getattr(body, f).strip())
     if body.attendees is not None:
-        e.attendees = [g.model_dump() for g in body.attendees]
+        # the date an invitation draft was made for a guest is kept by the server, not taken from the screen
+        gkey = lambda a: (a.get("email") or a.get("name") or "").lower()  # noqa: E731
+        mailed = {gkey(a): a["mailed"] for a in (e.attendees or []) if a.get("mailed")}
+        e.attendees = [{**g.model_dump(), **({"mailed": mailed[gkey(g.model_dump())]} if gkey(g.model_dump()) in mailed else {})} for g in body.attendees]
     if body.checklist is not None:
         was = {_label(i): i for i in (e.checklist or [])}
         rows = []
@@ -447,11 +450,12 @@ def _when(e: Event, lang: str) -> tuple[str, str]:
 
 
 @router.get("/events/{eid}/invitation")
-def invitation(eid: int, lang: str = "el", user: User = Depends(edit), db: Session = Depends(get_db)):
+def invitation(eid: int, lang: str = "el", only: str = "", user: User = Depends(edit), db: Session = Depends(get_db)):
     """An unsent e-mail (.eml) that Outlook opens as a draft: the guests in Bcc, the subject and a first text. eSocial sends nothing."""
     e = _get(db, eid)
     lang = "en" if lang == "en" else "el"
-    to = sorted({a["email"] for a in (e.attendees or []) if a.get("email") and a.get("status") != "no"})
+    # only=new: the guests added since the last draft, so that nobody is invited twice
+    to = sorted({a["email"] for a in (e.attendees or []) if a.get("email") and a.get("status") != "no" and not (only == "new" and a.get("mailed"))})
     if not to:
         raise HTTPException(409, "NO_ADDRESSES")
     day, hours = _when(e, lang)
@@ -470,7 +474,9 @@ def invitation(eid: int, lang: str = "el", user: User = Depends(edit), db: Sessi
     msg["Bcc"] = ", ".join(to)   # guests do not see each other's addresses
     msg["X-Unsent"] = "1"        # Outlook opens the file as a message to be sent, not as one received
     msg.set_content(text, charset="utf-8")
-    audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang})
+    today = now().astimezone(TZ).strftime("%Y-%m-%d")
+    e.attendees = [{**a, "mailed": a.get("mailed") or today} if a.get("email") in to else a for a in (e.attendees or [])]   # a new list, so that the change is saved
+    audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new"})
     db.commit()
     return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
 

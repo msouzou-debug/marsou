@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.31", "date": "2026-12-21",
+     "el": ["Προσκεκλημένοι: όσοι προστίθενται μετά το πρόχειρο πρόσκλησης σημειώνονται «Νέος» και το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς."],
+     "en": ["Guests: those added after the invitation draft are marked “New”, and “Draft for the new guests only” makes a message for them alone."]},
     {"v": "1.30", "date": "2026-12-21",
      "el": ["Εκδήλωση: νέα καρτέλα «Υλικό» με τα αρχεία της, μικρογραφίες, «Άνοιγμα» και «Αφαίρεση».",
             "Το «+ Από τη βιβλιοθήκη» ανοίγει κατευθείαν στον φάκελο «Εκδηλώσεις»· η υπόλοιπη βιβλιοθήκη είναι ένα πάτημα πιο πέρα.",

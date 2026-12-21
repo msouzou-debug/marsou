@@ -178,6 +178,8 @@ function EventPage({ id }: { id: number }) {
   const pkey = (p: any) => (p.email || p.name).toLowerCase();
   const known = people.filter(p => !e.attendees.some((a: any) => pkey(a) === pkey(p)));   // those not on this guest list yet
   const mails = [...new Set<string>(e.attendees.filter((a: any) => a.email && a.status !== "no").map((a: any) => a.email))];
+  const fresh = [...new Set<string>(e.attendees.filter((a: any) => a.email && a.status !== "no" && !a.mailed).map((a: any) => a.email))];   // no invitation draft made for them yet
+  const someMailed = e.attendees.some((a: any) => a.mailed);
   const copy = () => navigator.clipboard.writeText(mails.join("; ")).then(() => toast(L(`Αντιγράφηκαν ${mails.length} διευθύνσεις.`, `${mails.length} addresses copied.`))).catch(() => toast(mails.join("; ")));
   const remove = async () => { if (await ask(L("Να διαγραφεί η εκδήλωση με τη λίστα ενεργειών και τους προσκεκλημένους; Οι αναρτήσεις και οι δηλώσεις μένουν.", "Delete the event with its checklist and guests? Posts and statements stay."))) api.del(`/events/${id}`).then(() => { location.hash = "#/events"; }).catch(err); };
   const newPost = () => { try { sessionStorage.setItem("esocial_event", JSON.stringify({ id, title: e.title })); } catch { /* the post opens without the link */ } location.hash = "#/compose/new"; };
@@ -222,8 +224,8 @@ function EventPage({ id }: { id: number }) {
 
       {tab === "guests" && <div className="stack" style={{ gap: 10 }}>
         <div className="row small muted">{Object.keys(GUEST).map(s => <span key={s}>{L(...GUEST[s])}: <b>{count(s)}</b></span>)}</div>
-        {e.attendees.length > 0 && <div style={{ overflowX: "auto" }}><table className="t resp"><thead><tr><th>{L("Ονοματεπώνυμο", "Name")}</th><th>{L("Φορέας", "Organisation")}</th><th>E-mail</th><th>{L("Κατάσταση", "Status")}</th>{ed && <th />}</tr></thead>
-          <tbody>{e.attendees.map((a: any, n: number) => <tr key={n}><td>{a.name}</td><td>{a.org}</td><td>{a.email}</td>
+        {e.attendees.length > 0 && <div style={{ overflowX: "auto" }}><table className="t resp"><thead><tr><th>{L("Ονοματεπώνυμο", "Name")}</th><th>{L("Φορέας", "Organisation")}</th><th>E-mail</th><th>{L("Πρόχειρο πρόσκλησης", "Invitation draft")}</th><th>{L("Κατάσταση", "Status")}</th>{ed && <th />}</tr></thead>
+          <tbody>{e.attendees.map((a: any, n: number) => <tr key={n}><td>{a.name}</td><td>{a.org}</td><td>{a.email}</td><td>{a.mailed ? fmtDate(a.mailed) : a.email && someMailed ? <span className="pill draft">{L("Νέος", "New")}</span> : "—"}</td>
             <td>{ed ? <select value={a.status} aria-label={L("Κατάσταση: ", "Status: ") + a.name} onChange={x => guests(e.attendees.map((b: any, k: number) => k === n ? { ...b, status: x.target.value } : b))}>{Object.entries(GUEST).map(([k, v]) => <option key={k} value={k}>{L(...v)}</option>)}</select> : L(...GUEST[a.status])}</td>
             {ed && <td><button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + a.name} title={L("Αφαίρεση", "Remove")} onClick={() => guests(e.attendees.filter((_: any, k: number) => k !== n))}>×</button></td>}</tr>)}</tbody></table></div>}
         {!e.attendees.length && <Empty>{L("Κανένας προσκεκλημένος ακόμη.", "No guests yet.")}</Empty>}
@@ -256,12 +258,13 @@ function EventPage({ id }: { id: number }) {
         })()}
         <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
           {ed && <><select value={invLang} aria-label={L("Γλώσσα πρόσκλησης", "Invitation language")} onChange={x => setInvLang(x.target.value)}><option value="el">{L("Πρόσκληση στα ελληνικά", "Invitation in Greek")}</option><option value="en">{L("Πρόσκληση στα αγγλικά", "Invitation in English")}</option></select>
-            {mails.length ? <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}`} download>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
+            {mails.length ? <a className={"btn" + (someMailed && fresh.length ? "" : " p")} href={`/api/events/${id}/invitation?lang=${invLang}`} download onClick={() => setTimeout(load, 1500)}>{someMailed ? L(`Πρόχειρο για όλους (${mails.length})`, `Draft for everyone (${mails.length})`) : L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</a>
               : <button className="btn p" disabled>{L("Πρόχειρο πρόσκλησης για το Outlook", "Invitation draft for Outlook")}</button>}
+            {someMailed && fresh.length > 0 && <a className="btn p" href={`/api/events/${id}/invitation?lang=${invLang}&only=new`} download onClick={() => setTimeout(load, 1500)}>{L(`Πρόχειρο μόνο για τους νέους (${fresh.length})`, `Draft for the new guests only (${fresh.length})`)}</a>}
             <button className="btn" disabled={!mails.length} onClick={copy}>{L("Αντιγραφή διευθύνσεων", "Copy addresses")}</button></>}
           <a className="btn" href={`/api/events/${id}/guests.csv?lang=${lang}`} download>{L("Λίστα για την υποδοχή (Excel)", "List for the welcome desk (Excel)")}</a>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. The list holds personal data: keep only what the event needs.")}</p>
+        <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Αν προσθέσετε προσκεκλημένους αργότερα, το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. If you add guests later, “Draft for the new guests only” makes a message for them alone. The list holds personal data: keep only what the event needs.")}</p>
       </div>}
 
       {tab === "files" && <div className="stack" style={{ gap: 10 }}>

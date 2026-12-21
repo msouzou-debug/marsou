@@ -74,6 +74,16 @@ def test_register_checklist_and_guests(login, db):
         assert BASE["title"] in m["Subject"] and "ΓΝ Λευκωσίας" in m.get_content() and WHEN.astimezone(ev.TZ).strftime("%d/%m/%Y") in m.get_content()
         assert "Venue: " in email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?lang=en").content, policy=email.policy.default).get_content()
 
+        # guests added after a draft get a draft of their own; the server keeps who already had one
+        now_ = c.get(f"/api/events/{e['id']}").json()["attendees"]
+        assert [bool(a.get("mailed")) for a in now_] == [True, True, False, False]
+        assert c.get(f"/api/events/{e['id']}/invitation?only=new").status_code == 409
+        more = [{k: v for k, v in a.items() if k != "mailed"} for a in now_] + [{"name": "Ελένη Νέα", "org": "", "email": "e.nea@media.example", "status": "invited"}]
+        assert [bool(a.get("mailed")) for a in c.put(f"/api/events/{e['id']}", json={"attendees": more}).json()["attendees"]] == [True, True, False, False, False]
+        bcc = email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?only=new").content, policy=email.policy.default)["Bcc"]
+        assert bcc.strip() == "e.nea@media.example"
+        assert c.get(f"/api/events/{e['id']}/invitation?only=new").status_code == 409
+
         csv = c.get(f"/api/events/{e['id']}/guests.csv").content.decode("utf-8-sig")
         assert "Ονοματεπώνυμο;Φορέας" in csv and "'=Βασίλης Τεστ" in csv and "Θα έρθει" in csv
 

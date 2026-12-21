@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.30", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.31", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -443,6 +443,7 @@ def greek():
     H2("Προσκεκλημένοι και πρόχειρο πρόσκλησης")
     P("Στην καρτέλα «Προσκεκλημένοι» κρατάτε ονοματεπώνυμο, φορέα, e-mail και κατάσταση: προσκλήθηκε, θα έρθει, δεν θα έρθει, παρευρέθηκε. Προσθέτετε έναν έναν ή με την «Επικόλληση λίστας», που δέχεται μία γραμμή ανά άτομο, όπως την αντιγράφετε από το πεδίο «Προς» του Outlook ή από στήλες του Excel.")
     P("Όσοι έχουν προσκληθεί σε προηγούμενες εκδηλώσεις του μητρώου εμφανίζονται στη λίστα «Από προηγούμενες εκδηλώσεις», με πρώτους όσους προσκαλούνται συχνότερα. Ανοίξτε τη λίστα και βάλτε τικ σε όσους θέλετε, έναν έναν, ή στο «Επιλογή όλων», όπως στο φίλτρο του Excel. Η αναζήτηση περιορίζει τη λίστα σε όνομα, φορέα ή e-mail, και τότε το «Επιλογή όλων» πιάνει μόνο όσους φαίνονται. Με το «Προσθήκη επιλεγμένων» μπαίνουν στη λίστα της εκδήλωσης. Όποιος είναι ήδη στη λίστα της εκδήλωσης δεν εμφανίζεται ξανά.")
+    P("Αν προσθέσετε προσκεκλημένους αφού έχετε ήδη φτιάξει το πρόχειρο, δεν χρειάζεται να ξαναστείλετε σε όλους. Η στήλη «Πρόχειρο πρόσκλησης» δείχνει την ημερομηνία που έγινε πρόχειρο για τον καθένα και γράφει «Νέος» δίπλα σε όσους προστέθηκαν μετά. Το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς· το «Πρόχειρο για όλους» μένει για υπενθύμιση ή αλλαγή ώρας. Το eSocial σημειώνει ότι έγινε το πρόχειρο, όχι ότι στάλθηκε: την αποστολή την κάνετε εσείς στο Outlook.")
     P("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο βγαίνει στα ελληνικά, όποια γλώσσα κι αν έχει η οθόνη σας· για αγγλικά επιλέξτε «Πρόσκληση στα αγγλικά» πριν το κατεβάσετε. Το «Πρόχειρο πρόσκλησης για το Outlook» κατεβάζει ένα αρχείο· όταν το ανοίξετε, το Outlook το δείχνει ως νέο μήνυμα, με θέμα, πρώτο κείμενο και τους προσκεκλημένους στην κρυφή κοινοποίηση, ώστε να μη βλέπει ο ένας τη διεύθυνση του άλλου. Το διορθώνετε και το στέλνετε εσείς. Όσοι έχουν δηλώσει ότι δεν θα έρθουν μένουν εκτός. Η «Αντιγραφή διευθύνσεων» δίνει τις ίδιες διευθύνσεις για επικόλληση, και η «Λίστα για την υποδοχή» ανοίγει στο Excel.")
     NOTE("Η λίστα προσκεκλημένων έχει προσωπικά δεδομένα. Κρατήστε μόνο όσα χρειάζονται για την εκδήλωση και μην γράφετε στοιχεία ασθενών. Τα ονόματα των προσκεκλημένων δεν γράφονται στο ημερολόγιο ελέγχου.")
     H2("Μετά την εκδήλωση")
@@ -749,6 +750,7 @@ def english():
     H2("Guests and the invitation draft")
     P("The “Guests” tab holds name, organisation, e-mail and status: invited, coming, not coming, attended. Add people one by one or with “Paste a list”, which takes one line per person, as copied from Outlook's To field or from Excel columns.")
     P("Those invited to earlier events in the register show in the “From earlier events” list, most often invited first. Open the list and tick the people you want, one by one, or “Select all”, as in an Excel filter. The search narrows the list by name, organisation or e-mail, and “Select all” then takes only those shown. “Add ticked” puts them on the event's guest list. Someone already on this event's guest list is not offered again.")
+    P("If you add guests after you have already made the draft, you do not need to write to everyone again. The “Invitation draft” column shows the date a draft was made for each guest and says “New” next to those added since. “Draft for the new guests only” makes a message for them alone; “Draft for everyone” stays for a reminder or a change of time. eSocial records that the draft was made, not that it was sent: you send it yourself in Outlook.")
     P("eSocial sends no invitations. The draft comes out in Greek whatever the language of your screen; for English choose “Invitation in English” before you download it. “Invitation draft for Outlook” downloads a file; when you open it, Outlook shows it as a new message with a subject, a first text and the guests in Bcc, so that no one sees another guest's address. You correct it and send it yourself. Those marked as not coming are left out. “Copy addresses” gives the same addresses for pasting, and “List for the welcome desk” opens in Excel.")
     NOTE("The guest list holds personal data. Keep only what the event needs and do not write patient details. Guests' names are not written to the audit log.")
     H2("After the event")
