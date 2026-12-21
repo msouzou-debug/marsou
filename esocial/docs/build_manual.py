@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.25", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.26", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -433,12 +433,13 @@ def greek():
     H2("Νέα εκδήλωση από την πρόσκληση του Outlook")
     P("Οι περισσότερες εκδηλώσεις φτάνουν ως πρόσκληση στο Outlook. Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη στο γαλάζιο πλαίσιο της οθόνης. Η φόρμα ανοίγει με τίτλο, ημερομηνία, ώρα, χώρο και διοργανωτή, και κρατά όσους είχαν προσκληθεί ως λίστα προσκεκλημένων. Το είδος της εκδήλωσης προτείνεται από τον τίτλο. Ελέγξτε τα πεδία και πατήστε «Αποθήκευση». Αν δεν υπάρχει πρόσκληση, το «+ Νέα εκδήλωση» ανοίγει την ίδια φόρμα κενή.")
     P("Για να περάσετε πολλές εκδηλώσεις μαζί, για παράδειγμα όσες έγιναν πριν ξεκινήσει το μητρώο, επιλέξτε όλες τις προσκλήσεις στο Outlook και σύρετέ τες μαζί στο πλαίσιο. Οι εκδηλώσεις καταχωρίζονται αμέσως, χωρίς φόρμα. Όσες έχουν περάσει μπαίνουν ως «Έγινε» και όσες υπάρχουν ήδη στο μητρώο δεν καταχωρίζονται δεύτερη φορά.")
-    P("Η λίστα δείχνει τις «Επόμενες» εκδηλώσεις με τη σειρά που έρχονται και τις «Προηγούμενες» από την πιο πρόσφατη. Κάθε γραμμή γράφει πότε, ποια εκδήλωση, πού, πόσες ενέργειες έχουν γίνει και πόσοι είναι οι προσκεκλημένοι. Πατήστε τη γραμμή για να ανοίξει η εκδήλωση. Οι εκδηλώσεις φαίνονται και στο Ημερολόγιο, σε μοβ πλαίσιο, και όσες είναι μέσα στις επόμενες 7 ημέρες στο «Σήμερα» του Εκπροσώπου Τύπου.")
+    P("Η λίστα δείχνει τις «Επόμενες» εκδηλώσεις με τη σειρά που έρχονται και τις «Προηγούμενες» από την πιο πρόσφατη. Κάθε γραμμή γράφει πότε, ποια εκδήλωση, πού, πόσες ενέργειες έχουν γίνει και πόσοι είναι οι προσκεκλημένοι. Πατήστε τη γραμμή για να ανοίξει η εκδήλωση. Μια εκδήλωση που καταχωρίστηκε κατά λάθος τη σβήνετε με το κουμπί «Διαγραφή εκδήλωσης», πάνω δεξιά όταν είναι ανοιχτή. Οι εκδηλώσεις φαίνονται και στο Ημερολόγιο, σε μοβ πλαίσιο, και όσες είναι μέσα στις επόμενες 7 ημέρες στο «Σήμερα» του Εκπροσώπου Τύπου.")
     SHOT("events_el.png", "Εικόνα 17. Μια εκδήλωση: τα στοιχεία της και η λίστα ενεργειών")
     H2("Προετοιμασία")
     P("Η καρτέλα «Προετοιμασία» είναι η λίστα ενεργειών. Ξεκινά με τις συνήθεις για το είδος της εκδήλωσης, για παράδειγμα προσκλήσεις, ομιλία, φωτογράφος, συγκατάθεση για φωτογραφίες, ανάρτηση πριν και μετά. Προσθέστε δικές σας στο πεδίο «Νέα ενέργεια» και αφαιρέστε όσες δεν χρειάζονται με το «×». Όταν σημειώνετε μια ενέργεια, δίπλα της γράφεται ποιος τη σημείωσε και πότε.")
     H2("Προσκεκλημένοι και πρόχειρο πρόσκλησης")
     P("Στην καρτέλα «Προσκεκλημένοι» κρατάτε ονοματεπώνυμο, φορέα, e-mail και κατάσταση: προσκλήθηκε, θα έρθει, δεν θα έρθει, παρευρέθηκε. Προσθέτετε έναν έναν ή με την «Επικόλληση λίστας», που δέχεται μία γραμμή ανά άτομο, όπως την αντιγράφετε από το πεδίο «Προς» του Outlook ή από στήλες του Excel.")
+    P("Όσοι έχουν προσκληθεί σε προηγούμενες εκδηλώσεις του μητρώου εμφανίζονται στη λίστα «Από προηγούμενες εκδηλώσεις», με πρώτους όσους προσκαλούνται συχνότερα. Επιλέξτε έναν και πατήστε «Προσθήκη», ή «Προσθήκη όλων» για να μπουν όλοι μαζί. Όποιος είναι ήδη στη λίστα της εκδήλωσης δεν εμφανίζεται ξανά.")
     P("Το eSocial δεν στέλνει προσκλήσεις. Το «Πρόχειρο πρόσκλησης για το Outlook» κατεβάζει ένα αρχείο· όταν το ανοίξετε, το Outlook το δείχνει ως νέο μήνυμα, με θέμα, πρώτο κείμενο και τους προσκεκλημένους στην κρυφή κοινοποίηση, ώστε να μη βλέπει ο ένας τη διεύθυνση του άλλου. Το διορθώνετε και το στέλνετε εσείς. Όσοι έχουν δηλώσει ότι δεν θα έρθουν μένουν εκτός. Η «Αντιγραφή διευθύνσεων» δίνει τις ίδιες διευθύνσεις για επικόλληση, και η «Λίστα για την υποδοχή» ανοίγει στο Excel.")
     NOTE("Η λίστα προσκεκλημένων έχει προσωπικά δεδομένα. Κρατήστε μόνο όσα χρειάζονται για την εκδήλωση και μην γράφετε στοιχεία ασθενών. Τα ονόματα των προσκεκλημένων δεν γράφονται στο ημερολόγιο ελέγχου.")
     H2("Μετά την εκδήλωση")
@@ -735,12 +736,13 @@ def english():
     H2("A new event from the Outlook invitation")
     P("Most events arrive as an Outlook invitation. Pick the invitation up in the Outlook list and let go over the blue box on the screen. The form opens with the title, date, time, venue and organiser, and keeps those who were invited as the guest list. The kind of event is suggested from the title. Check the fields and click “Save”. With no invitation to hand, “+ New event” opens the same form empty.")
     P("To bring in many events at once, for example those held before the register started, select all the invitations in Outlook and drag them onto the box together. The events are saved straight away, with no form. Those already past are saved as “Held”, and one that is already in the register is not saved twice.")
-    P("The list shows “Upcoming” events in the order they come and “Past” ones newest first. Each row says when, which event, where, how many actions are done and how many guests there are. Click a row to open the event. Events also show on the Calendar, in a purple box, and those within the next 7 days in the spokesperson's “Today”.")
+    P("The list shows “Upcoming” events in the order they come and “Past” ones newest first. Each row says when, which event, where, how many actions are done and how many guests there are. Click a row to open the event. An event entered by mistake is removed with “Delete event”, top right when the event is open. Events also show on the Calendar, in a purple box, and those within the next 7 days in the spokesperson's “Today”.")
     SHOT("events_en.png", "Figure 17. An event: its details and the checklist")
     H2("Preparation")
     P("The “Preparation” tab is the checklist. It starts with the usual actions for that kind of event, such as invitations, speech, photographer, consent for photos, a post before and after. Add your own in “New action” and remove what you do not need with “×”. When you tick an action, the name of who ticked it and the time are written next to it.")
     H2("Guests and the invitation draft")
     P("The “Guests” tab holds name, organisation, e-mail and status: invited, coming, not coming, attended. Add people one by one or with “Paste a list”, which takes one line per person, as copied from Outlook's To field or from Excel columns.")
+    P("Those invited to earlier events in the register show in the “From earlier events” list, most often invited first. Choose one and click “Add”, or “Add all” to bring everyone in. Someone already on this event's guest list is not offered again.")
     P("eSocial sends no invitations. “Invitation draft for Outlook” downloads a file; when you open it, Outlook shows it as a new message with a subject, a first text and the guests in Bcc, so that no one sees another guest's address. You correct it and send it yourself. Those marked as not coming are left out. “Copy addresses” gives the same addresses for pasting, and “List for the welcome desk” opens in Excel.")
     NOTE("The guest list holds personal data. Keep only what the event needs and do not write patient details. Guests' names are not written to the audit log.")
     H2("After the event")

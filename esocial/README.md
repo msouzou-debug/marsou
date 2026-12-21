@@ -265,6 +265,8 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   Guests' names stay out of the audit log. Uploaded invitations are never stored.
 - **v1.25 (21/12/2026).** Several invitations dropped together on Events are saved straight away (front end only: `many()` in `Events.tsx`);
   past ones as held, duplicates by title and start skipped.
+- **v1.26 (21/12/2026).** `GET /api/events/people` (events.edit): guests of the events in the register, most often invited first,
+  for the pick list on the Guests tab. "Delete event" is a visible button on the event, no longer behind the "…" menu.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -383,8 +385,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.25.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.25.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.25.xlsx` | 200 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.25.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.26.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.26.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.26.xlsx` | 202 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.26.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

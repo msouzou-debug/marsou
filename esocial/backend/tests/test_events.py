@@ -60,6 +60,13 @@ def test_register_checklist_and_guests(login, db):
         e = c.put(f"/api/events/{e['id']}", json={"attendees": guests}).json()
         assert e["guests"] == 4 and e["coming"] == 1
 
+        # guests of earlier events are offered when the next guest list is made
+        e2 = c.post("/api/events", json={**BASE, "title": "Δεύτερη εκδήλωση", "attendees": guests[:1]}).json()
+        ppl = c.get("/api/events/people").json()
+        assert ppl[0]["email"] == "a.dokimasti@moh.example" and ppl[0]["events"] == 2 and ppl[0]["org"] == "Υπουργείο Υγείας" and len(ppl) == 4
+        assert login(VIEWER).get("/api/events/people").status_code == 403
+        assert c.delete(f"/api/events/{e2['id']}").status_code == 204
+
         # the invitation is a draft for Outlook: unsent, guests in Bcc, nobody who declined
         r = c.get(f"/api/events/{e['id']}/invitation")
         m = email.message_from_bytes(r.content, policy=email.policy.default)

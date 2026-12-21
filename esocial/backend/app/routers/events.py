@@ -221,6 +221,20 @@ async def from_mail(file: UploadFile = File(...), user: User = Depends(edit), db
             "organiser": (m.get("from_name") or "")[:200], "notes": notes[:6000], "attendees": guests, "is_meeting": bool(m["is_meeting"])}
 
 
+@router.get("/events/people")
+def people(user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Everyone who has been a guest at an event in the register, most often invited first: the list to pick guests from."""
+    seen: dict[str, dict] = {}
+    for e in db.scalars(select(Event).order_by(Event.starts_at.desc()).limit(500)):
+        for a in e.attendees or []:
+            key = (a.get("email") or a.get("name") or "").strip().lower()
+            if not key:
+                continue
+            p = seen.setdefault(key, {"name": a.get("name", ""), "org": a.get("org", ""), "email": a.get("email", ""), "events": 0})   # the newest event's spelling wins
+            p["events"] += 1
+    return sorted(seen.values(), key=lambda p: (-p["events"], listen.fold(p["name"])))[:1000]
+
+
 @router.get("/events/{eid}")
 def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db)):
     e = _get(db, eid)
