@@ -26,9 +26,9 @@ router = APIRouter(prefix="/api", tags=["extras"])
 open_router = APIRouter(tags=["public"])  # no sign-in: the report page and the short-link redirect
 DOCS_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "docs")
 DOCS = [  # file, Greek title, English title, who it is for
-    ("eSocial_Manual_v1.29.pdf", "Οδηγός χρήστη (PDF)", "User guide (PDF)", "all"),
-    ("eSocial_Manual_v1.29.docx", "Οδηγός χρήστη (Word)", "User guide (Word)", "all"),
-    ("eSocial_UAT_v1.29.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
+    ("eSocial_Manual_v1.30.pdf", "Οδηγός χρήστη (PDF)", "User guide (PDF)", "all"),
+    ("eSocial_Manual_v1.30.docx", "Οδηγός χρήστη (Word)", "User guide (Word)", "all"),
+    ("eSocial_UAT_v1.30.xlsx", "Έλεγχος αποδοχής από τους χρήστες, UAT (Excel)", "User acceptance tests, UAT (Excel)", "all"),
 ]
 
 

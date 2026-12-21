@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.30", "date": "2026-12-21",
+     "el": ["Εκδήλωση: νέα καρτέλα «Υλικό» με τα αρχεία της, μικρογραφίες, «Άνοιγμα» και «Αφαίρεση».",
+            "Διόρθωση: ο αριθμός των αρχείων μιας εκδήλωσης μετρούσε και όσα είχαν διαγραφεί από τη Βιβλιοθήκη."],
+     "en": ["Event: a new “Material” tab with its files, small pictures, “Open” and “Remove”.",
+            "Fix: the number of files on an event also counted files that had been deleted from the Library."]},
     {"v": "1.29", "date": "2026-12-21",
      "el": ["Υλικό εκδήλωσης: «+ Από τη βιβλιοθήκη» για αρχεία που υπάρχουν ήδη στο eSocial και «+ Από τον υπολογιστή» για νέα.",
             "Βιβλιοθήκη: ο φάκελος «Εκδηλώσεις» δείχνει τις εκδηλώσεις κατά ημερομηνία, με μικρογραφία της πρόσκλησης. Πατάτε και βλέπετε το υλικό."],

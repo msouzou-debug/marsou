@@ -277,6 +277,8 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
 - **v1.29 (21/12/2026).** `POST /api/events/{id}/library` puts existing library files in the event's folder (no copy; needs `events.edit`
   and `lib.view`). `GET /api/events/folders` (`lib.view`) lists the folders inside "Events" by date with a picture; the library shows
   that list when the Events folder is open, in place of the subfolder chips.
+- **v1.30 (21/12/2026).** Event page: a "Material" tab (`material` in `GET /api/events/{id}`; `DELETE /api/events/{id}/library/{asset}` takes a
+  file out of the folder, the file stays). Fix: the event's file count included files deleted from the library.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -395,8 +397,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.29.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.29.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.29.xlsx` | 208 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.29.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.30.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.30.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.30.xlsx` | 209 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.30.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

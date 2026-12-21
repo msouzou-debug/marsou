@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, auth, convert, mailfile, rules
 from .. import inbox as listen
-from ..common import TZ, iso
+from ..common import TZ, asset_out, iso
 from ..db import get_db, now
 from ..models import Asset, Event, Folder, FolderItem, InboxItem, Post, Statement, Unit, User
 from ..storage import new_key, store
@@ -264,8 +264,11 @@ def people(user: User = Depends(edit), db: Session = Depends(get_db)):
 @router.get("/events/{eid}")
 def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db)):
     e = _get(db, eid)
-    files = db.scalar(select(func.count()).select_from(FolderItem).where(FolderItem.folder_id == e.folder_id)) if e.folder_id else 0
-    return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": files or 0,
+    # the event's material: what sits in its library folder. A file deleted from the library does not count.
+    g = auth.grant(user, "lib.view")
+    rows = db.scalars(select(Asset).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == e.folder_id, Asset.deleted_at.is_(None)).order_by(Asset.id)).all() if e.folder_id else []
+    material = [asset_out(a) for a in rows if g and (g.full or a.unit_key in g.units | rules.SHARED_UNITS)]
+    return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": len(material), "material": material,
             "can_edit": bool(auth.grant(user, "events.edit")), "can_library": bool(auth.grant(user, "lib.view"))}
 
 
@@ -374,6 +377,17 @@ def add_from_library(eid: int, body: FromLibrary, user: User = Depends(edit), db
     if added:
         audit.log(db, user, "event.library", "event", e.id, None, {"files": added, "folder_id": folder.id})
     return {"added": added, "skipped": skipped, "folder_id": folder.id if folder else e.folder_id}
+
+
+@router.delete("/events/{eid}/library/{asset_id}", status_code=204)
+def take_from_event(eid: int, asset_id: int, user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Takes a file out of the event's folder. The file stays in the library."""
+    e = _get(db, eid)
+    it = db.get(FolderItem, (e.folder_id, asset_id)) if e.folder_id else None
+    if not it:
+        raise HTTPException(404, "File not found")
+    db.delete(it)
+    audit.log(db, user, "event.library_remove", "event", e.id, {"asset_id": asset_id}, None)
 
 
 @router.post("/events/{eid}/files")

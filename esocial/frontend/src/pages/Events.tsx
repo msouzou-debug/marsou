@@ -133,7 +133,7 @@ function EventPage({ id }: { id: number }) {
   const { L, B, lang, meta, can, err, toast } = useApp();
   const [e, setE] = useState<any>(null);
   const [cov, setCov] = useState<any>(null);
-  const [tab, setTab] = useState<"prep" | "guests" | "after">("prep");
+  const [tab, setTab] = useState<"prep" | "guests" | "files" | "after">("prep");
   const [form, setForm] = useState(false);
   const [item, setItem] = useState("");
   const [g, setG] = useState({ name: "", org: "", email: "" });
@@ -199,18 +199,12 @@ function EventPage({ id }: { id: number }) {
         {e.speaker && <span><small>{L("Μιλά για τον Οργανισμό", "Speaks for the Organisation")}</small>{e.speaker}</span>}
       </div>
       {e.notes && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{e.notes}</p>}
-      <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-        <span><b>{L("Υλικό στη βιβλιοθήκη", "Material in the library")}</b> <span className="small muted">{e.files ? L(`${e.files} αρχεία`, `${e.files} files`) : L("κανένα αρχείο ακόμη", "no files yet")}</span></span><span className="sp" />
-        {e.folder_id && e.can_library && <a className="btn sm" href={`#/library/f${e.folder_id}`}>{L("Άνοιγμα φακέλου", "Open the folder")}</a>}
-        {ed && e.can_library && <button className="btn sm" onClick={() => setLib(true)}>{L("+ Από τη βιβλιοθήκη", "+ From the library")}</button>}
-        {ed && <label className="btn sm" style={{ cursor: "pointer" }}>{up ? "…" : L("+ Από τον υπολογιστή", "+ From the computer")}
-          <input type="file" multiple style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={up} onChange={x => { const fs = Array.from(x.target.files || []); x.target.value = ""; addFiles(fs); }} /></label>}
-      </div>
     </div>
     <div className="card">
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "prep"} onClick={() => setTab("prep")}>{L("Προετοιμασία", "Preparation")} ({e.done}/{e.todo})</button>
         <button role="tab" aria-selected={tab === "guests"} onClick={() => setTab("guests")}>{L("Προσκεκλημένοι", "Guests")} ({e.attendees.length})</button>
+        <button role="tab" aria-selected={tab === "files"} onClick={() => setTab("files")}>{L("Υλικό", "Material")} ({e.files})</button>
         <button role="tab" aria-selected={tab === "after"} onClick={() => setTab("after")}>{L("Μετά την εκδήλωση", "After the event")}</button>
       </div>
 
@@ -270,6 +264,25 @@ function EventPage({ id }: { id: number }) {
         <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. The list holds personal data: keep only what the event needs.")}</p>
       </div>}
 
+      {tab === "files" && <div className="stack" style={{ gap: 10 }}>
+        <div className="row">
+          {ed && e.can_library && <button className="btn" onClick={() => setLib(true)}>{L("+ Από τη βιβλιοθήκη", "+ From the library")}</button>}
+          {ed && <label className="btn" style={{ cursor: "pointer" }}>{up ? "…" : L("+ Από τον υπολογιστή", "+ From the computer")}
+            <input type="file" multiple style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} disabled={up} onChange={x => { const fs = Array.from(x.target.files || []); x.target.value = ""; addFiles(fs); }} /></label>}
+          <span className="sp" />
+          {e.folder_id && e.can_library && <a className="btn" href={`#/library/f${e.folder_id}`}>{L("Άνοιγμα φακέλου στη Βιβλιοθήκη", "Open the folder in the Library")}</a>}
+        </div>
+        {!e.material.length && <Empty>{L("Κανένα αρχείο ακόμη. Η πρόσκληση, η αφίσα, το πρόγραμμα και οι φωτογραφίες της εκδήλωσης μπαίνουν εδώ.", "No files yet. The invitation, the poster, the programme and the photos of the event go here.")}</Empty>}
+        <div className="lib">{e.material.map((a: any) => <article key={a.id} className="asset">
+          <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Προβολή αρχείου ", "View file ") + B(a)}>
+            {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{(a.filename || "").split(".").pop()?.toUpperCase()}</span>}</a>
+          <div className="in"><b style={{ overflowWrap: "anywhere" }}>{B(a)}</b>
+            <span className="sp" />
+            <div className="row"><a className="btn sm" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer">{L("Άνοιγμα", "Open")}</a>
+              {ed && <button className="btn sm" onClick={async () => { if (!await ask(L(`Να βγει το «${a.name_el}» από την εκδήλωση; Το αρχείο μένει στη Βιβλιοθήκη.`, `Take “${B(a)}” out of the event? The file stays in the Library.`))) return; try { await api.del(`/events/${id}/library/${a.id}`); load(); } catch (x) { err(x); } }}>{L("Αφαίρεση", "Remove")}</button>}</div>
+          </div></article>)}</div>
+        <p className="small muted" style={{ margin: 0 }}>{L("Τα αρχεία βρίσκονται στη Βιβλιοθήκη πολυμέσων, στον φάκελο της εκδήλωσης. Αν μια φωτογραφία δείχνει πρόσωπα, καταγράψτε τη συγκατάθεση στη Βιβλιοθήκη πριν τη χρησιμοποιήσετε σε ανάρτηση.", "The files live in the Media library, in the event's folder. If a photo shows people, record the consent in the Library before you use it in a post.")}</p>
+      </div>}
       {tab === "after" && <div className="stack" style={{ gap: 14 }}>
         {e.status === "planned" && ed && <div className="box info row"><span>{L("Όταν γίνει η εκδήλωση, σημειώστε το εδώ.", "When the event has taken place, mark it here.")}</span><span className="sp" /><button className="btn sm" onClick={() => put({ status: "done" })}>{L("Η εκδήλωση έγινε", "The event was held")}</button></div>}
         <div><h3 style={{ margin: "0 0 6px" }}>{L("Τι έγινε", "What happened")}</h3>

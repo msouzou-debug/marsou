@@ -8,7 +8,7 @@ from app import mailfile
 from app.models import Asset, Event, Folder, FolderItem, InboxItem, Post, Statement
 from app.routers import events as ev
 
-from .conftest import ADMIN, EDITOR, INBOX, VIEWER
+from .conftest import ADMIN, APPROVER, EDITOR, INBOX, VIEWER
 from .test_cards_desk import SPOKES
 
 WHEN = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
@@ -276,9 +276,19 @@ def test_event_material_goes_to_its_library_folder(login, db):
         fl = login(VIEWER).get("/api/events/folders").json()
         mine = [x for x in fl["events"] if x["event_id"] in (e["id"], e2["id"])]
         assert fl["top"] == top.id and [x["event_id"] for x in mine] == [e2["id"], e["id"]] and mine[0]["day"] == "2031-05-20" and mine[0]["files"] == 1 and mine[1]["thumb"]
+        # the event lists its material; taking a file out leaves it in the library; a file deleted from the library stops counting
+        m = c.get(f"/api/events/{e2['id']}").json()
+        assert m["files"] == 1 and [a["id"] for a in m["material"]] == [aid]
+        assert login(VIEWER).delete(f"/api/events/{e2['id']}/library/{aid}").status_code == 403
+        assert c.delete(f"/api/events/{e2['id']}/library/{aid}").status_code == 204 and c.get(f"/api/events/{e2['id']}").json()["files"] == 0
+        assert c.delete(f"/api/events/{e2['id']}/library/{aid}").status_code == 404
+        assert any(a["id"] == aid for a in login(EDITOR).get("/api/assets").json())
+        before = c.get(f"/api/events/{e['id']}").json()["files"]
+        assert login(APPROVER).delete(f"/api/assets/{rows[1]['id']}").status_code in (200, 204)
+        assert c.get(f"/api/events/{e['id']}").json()["files"] == before - 1
         assert c.delete(f"/api/events/{e2['id']}").status_code == 204
         assert c.delete(f"/api/events/{e['id']}").status_code == 204   # the files stay in the library
-        assert len(login(EDITOR).get(f"/api/assets?folder={fid}").json()) == 3
+        assert len(login(EDITOR).get(f"/api/assets?folder={fid}").json()) == 2
     finally:
         db.expire_all()
         for a in db.query(Asset).filter(Asset.tags.isnot(None)).all():
