@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.25", "date": "2026-12-21",
+     "el": ["Εκδηλώσεις: σύρετε πολλές προσκλήσεις του Outlook μαζί και καταχωρίζονται αμέσως. Όσες έχουν περάσει μπαίνουν ως «Έγινε»."],
+     "en": ["Events: drag several Outlook invitations together and they are saved straight away. Those already past are saved as “Held”."]},
     {"v": "1.24", "date": "2026-12-21",
      "el": ["Νέα οθόνη «Εκδηλώσεις» για τον Εκπρόσωπο Τύπου και την ομάδα Επικοινωνίας: μητρώο εκδηλώσεων, λίστα ενεργειών, προσκεκλημένοι και αποτέλεσμα.",
             "Σύρετε την πρόσκληση από το Outlook και η εκδήλωση συμπληρώνεται μόνη της, μαζί με τους προσκεκλημένους.",

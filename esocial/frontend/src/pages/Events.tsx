@@ -73,9 +73,32 @@ function EventList() {
       if (!m.is_meeting) toast(L("Το αρχείο δεν είναι πρόσκληση σε συνάντηση: συμπληρώστε ημερομηνία και χώρο.", "The file is not a meeting invitation: fill in the date and venue.")); })
       .catch((e: any) => { setBusy(false); e?.message === "NOT_MAIL" ? toast(L("Το αρχείο δεν διαβάζεται. Δεκτά: πρόσκληση ή email από το Outlook (.msg, .eml).", "The file cannot be read. Accepted: an invitation or e-mail from Outlook (.msg, .eml).")) : err(e); });
   };
+  // Several invitations at once: each is saved as an event straight away. Past ones are saved as held; one already in the register is skipped.
+  const many = async (files: File[]) => {
+    if (busy) return; setBusy(true);
+    let added = 0, skipped = 0, bad = 0;
+    try {
+      const have = new Set([...(await api.get("/events?when=upcoming")), ...(await api.get("/events?when=past"))].map((x: any) => x.title + "|" + x.starts_at));
+      for (const f of files) {
+        try {
+          const fd = new FormData(); fd.append("file", f);
+          const m: any = await api.post("/events/mail", fd);
+          if (!m.starts_at || (m.title || "").trim().length < 3) { bad++; continue; }
+          const key = m.title + "|" + m.starts_at;
+          if (have.has(key)) { skipped++; continue; }
+          await api.post("/events", { title: m.title, kind: m.kind, starts_at: m.starts_at, ends_at: m.ends_at, place: m.place, organiser: m.organiser, notes: m.notes, attendees: m.attendees,
+            status: new Date(m.starts_at) < new Date() ? "done" : "planned" });
+          have.add(key); added++;
+        } catch { bad++; }
+      }
+    } catch (e) { err(e); }
+    setBusy(false); load();
+    toast(L(`Καταχωρίστηκαν ${added} εκδηλώσεις.`, `${added} events saved.`) + (skipped ? " " + L(`${skipped} υπήρχαν ήδη.`, `${skipped} were already there.`) : "") + (bad ? " " + L(`${bad} αρχεία δεν ήταν πρόσκληση με ημερομηνία.`, `${bad} files were not an invitation with a date.`) : ""));
+  };
+  const take = (list?: FileList | null) => { const fs = Array.from(list || []); if (fs.length > 1) many(fs); else read(fs[0]); };
   const unit = (k: string) => { const u = meta.units.find((x: any) => x.key === k); return u ? B(u) : k; };
   const day = (iso: string) => new Date(iso).toLocaleDateString(lang === "el" ? "el-GR" : "en-GB", { weekday: "long" });
-  return <div className="stack" onDragOver={e => { if (edit) e.preventDefault(); }} onDrop={e => { if (edit) { e.preventDefault(); read(e.dataTransfer.files?.[0]); } }}>
+  return <div className="stack" onDragOver={e => { if (edit) e.preventDefault(); }} onDrop={e => { if (edit) { e.preventDefault(); take(e.dataTransfer.files); } }}>
     <div className="row">
       <div className="seg" role="group" aria-label={L("Περίοδος", "Period")}>
         <button aria-pressed={when === "upcoming"} onClick={() => setWhen("upcoming")}>{L("Επόμενες", "Upcoming")}</button>
@@ -84,10 +107,10 @@ function EventList() {
       {edit && <button className="btn p" onClick={() => setForm({})}>{L("+ Νέα εκδήλωση", "+ New event")}</button>}
     </div>
     {edit && <label className="maildrop" data-over={over || undefined}
-      onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); read(e.dataTransfer.files?.[0]); }}>
+      onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); take(e.dataTransfer.files); }}>
       <b>{busy ? L("Διαβάζεται…", "Reading…") : L("Σύρετε εδώ την πρόσκληση από το Outlook", "Drag the invitation here from Outlook")}</b>
-      <span className="small muted">{L("Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη σε αυτό το πλαίσιο. Τίτλος, ημερομηνία, ώρα, χώρος και προσκεκλημένοι συμπληρώνονται μόνα τους. Αλλιώς πατήστε εδώ για να επιλέξετε αρχείο .msg ή .eml.", "Pick the invitation up in the Outlook list and let go over this box. Title, date, time, venue and guests fill themselves in. Or click here to choose a .msg or .eml file.")}</span>
-      <input type="file" accept=".msg,.eml" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; read(f); }} /></label>}
+      <span className="small muted">{L("Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη σε αυτό το πλαίσιο. Τίτλος, ημερομηνία, ώρα, χώρος και προσκεκλημένοι συμπληρώνονται μόνα τους. Αλλιώς πατήστε εδώ για να επιλέξετε αρχείο .msg ή .eml.", "Pick the invitation up in the Outlook list and let go over this box. Title, date, time, venue and guests fill themselves in. Or click here to choose a .msg or .eml file.")} {L("Με πολλές προσκλήσεις μαζί, οι εκδηλώσεις καταχωρίζονται αμέσως· όσες έχουν περάσει μπαίνουν ως «Έγινε».", "With several invitations at once, the events are saved straight away; those already past are saved as Held.")}</span>
+      <input type="file" multiple accept=".msg,.eml" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ""; if (fs.length > 1) many(fs); else read(fs[0]); }} /></label>}
     <div className="card">
       {rows && !rows.length && <Empty>{when === "upcoming" ? L("Καμία προγραμματισμένη εκδήλωση.", "No events planned.") : L("Καμία προηγούμενη εκδήλωση.", "No past events.")}</Empty>}
       {(rows || []).map(e => <div key={e.id} className="aprow"><a className="aphead evhead" href={`#/events/${e.id}`}>

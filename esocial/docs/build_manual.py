@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.24", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.25", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -432,6 +432,7 @@ def greek():
     P("Οι «Εκδηλώσεις» είναι το μητρώο των εκδηλώσεων που διοργανώνει ο Οργανισμός ή στις οποίες συμμετέχει: εγκαίνια, τελετές δωρεάς, δημοσιογραφικές διασκέψεις, ημερίδες, ημέρες ευαισθητοποίησης, επισκέψεις. Την οθόνη τη βλέπουν ο Εκπρόσωπος Τύπου, οι συντάκτες, οι υπεύθυνοι έγκρισης και ο διαχειριστής. Οι υπόλοιποι ρόλοι δεν τη βλέπουν στο μενού.")
     H2("Νέα εκδήλωση από την πρόσκληση του Outlook")
     P("Οι περισσότερες εκδηλώσεις φτάνουν ως πρόσκληση στο Outlook. Κρατήστε την πρόσκληση από τη λίστα του Outlook και αφήστε τη στο γαλάζιο πλαίσιο της οθόνης. Η φόρμα ανοίγει με τίτλο, ημερομηνία, ώρα, χώρο και διοργανωτή, και κρατά όσους είχαν προσκληθεί ως λίστα προσκεκλημένων. Το είδος της εκδήλωσης προτείνεται από τον τίτλο. Ελέγξτε τα πεδία και πατήστε «Αποθήκευση». Αν δεν υπάρχει πρόσκληση, το «+ Νέα εκδήλωση» ανοίγει την ίδια φόρμα κενή.")
+    P("Για να περάσετε πολλές εκδηλώσεις μαζί, για παράδειγμα όσες έγιναν πριν ξεκινήσει το μητρώο, επιλέξτε όλες τις προσκλήσεις στο Outlook και σύρετέ τες μαζί στο πλαίσιο. Οι εκδηλώσεις καταχωρίζονται αμέσως, χωρίς φόρμα. Όσες έχουν περάσει μπαίνουν ως «Έγινε» και όσες υπάρχουν ήδη στο μητρώο δεν καταχωρίζονται δεύτερη φορά.")
     P("Η λίστα δείχνει τις «Επόμενες» εκδηλώσεις με τη σειρά που έρχονται και τις «Προηγούμενες» από την πιο πρόσφατη. Κάθε γραμμή γράφει πότε, ποια εκδήλωση, πού, πόσες ενέργειες έχουν γίνει και πόσοι είναι οι προσκεκλημένοι. Πατήστε τη γραμμή για να ανοίξει η εκδήλωση. Οι εκδηλώσεις φαίνονται και στο Ημερολόγιο, σε μοβ πλαίσιο, και όσες είναι μέσα στις επόμενες 7 ημέρες στο «Σήμερα» του Εκπροσώπου Τύπου.")
     SHOT("events_el.png", "Εικόνα 17. Μια εκδήλωση: τα στοιχεία της και η λίστα ενεργειών")
     H2("Προετοιμασία")
@@ -733,6 +734,7 @@ def english():
     P("“Events” is the register of the events the Organisation holds or takes part in: inaugurations, donation ceremonies, press conferences, seminars, awareness days, visits. The screen is for the spokesperson, editors, approvers and the administrator. Other roles do not see it in the menu.")
     H2("A new event from the Outlook invitation")
     P("Most events arrive as an Outlook invitation. Pick the invitation up in the Outlook list and let go over the blue box on the screen. The form opens with the title, date, time, venue and organiser, and keeps those who were invited as the guest list. The kind of event is suggested from the title. Check the fields and click “Save”. With no invitation to hand, “+ New event” opens the same form empty.")
+    P("To bring in many events at once, for example those held before the register started, select all the invitations in Outlook and drag them onto the box together. The events are saved straight away, with no form. Those already past are saved as “Held”, and one that is already in the register is not saved twice.")
     P("The list shows “Upcoming” events in the order they come and “Past” ones newest first. Each row says when, which event, where, how many actions are done and how many guests there are. Click a row to open the event. Events also show on the Calendar, in a purple box, and those within the next 7 days in the spokesperson's “Today”.")
     SHOT("events_en.png", "Figure 17. An event: its details and the checklist")
     H2("Preparation")
