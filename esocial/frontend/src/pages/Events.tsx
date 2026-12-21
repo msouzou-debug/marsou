@@ -320,17 +320,23 @@ function EventPage({ id }: { id: number }) {
 function LibPick({ eventId, onClose, onDone }: { eventId: number | string; onClose: () => void; onDone: (added: number, skipped: number) => void }) {
   const { L, B, err } = useApp();
   const [q, setQ] = useState(""); const [rows, setRows] = useState<any[] | null>(null); const [on, setOn] = useState<number[]>([]); const [busy, setBusy] = useState(false);
-  useEffect(() => { const t = setTimeout(() => api.get(`/assets?q=${encodeURIComponent(q)}`).then(setRows).catch(err), 250); return () => clearTimeout(t); }, [q]);
+  // It opens on the team folder Events (the material of all events); the whole library is one click away.
+  const [top, setTop] = useState<number | null | undefined>(undefined); const [all, setAll] = useState(false);
+  useEffect(() => { api.get("/events/folders").then((r: any) => setTop(r.top)).catch(() => setTop(null)); }, []);
+  useEffect(() => { if (top === undefined) return; const t = setTimeout(() => api.get(`/assets?q=${encodeURIComponent(q)}${top && !all ? "&folder=" + top : ""}`).then(setRows).catch(err), 250); return () => clearTimeout(t); }, [q, top, all]);
   const shown = (rows || []).slice(0, 120);
   const save = async () => { setBusy(true); try { const r: any = await api.post(`/events/${eventId}/library`, { asset_ids: on }); onDone(r.added, r.skipped); } catch (e) { setBusy(false); err(e); } };
   return <Modal title={L("Υλικό από τη βιβλιοθήκη", "Material from the library")} onClose={onClose} wide>
     <div className="stack" style={{ gap: 10 }}>
       <input type="search" autoFocus value={q} placeholder={L("Αναζήτηση σε τίτλο, περιγραφή, ετικέτες", "Search title, description, tags")} aria-label={L("Αναζήτηση", "Search")} onChange={x => setQ(x.target.value)} />
+      {!!top && <div className="seg" role="group" aria-label={L("Πού να ψάξω", "Where to look")}>
+        <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>{L("Φάκελος «Εκδηλώσεις»", "“Events” folder")}</button>
+        <button type="button" aria-pressed={all} onClick={() => setAll(true)}>{L("Όλη η βιβλιοθήκη", "The whole library")}</button></div>}
       <div className="libpick">
         {shown.map(a => <label key={a.id} className={on.includes(a.id) ? "on" : ""}>
           <input type="checkbox" checked={on.includes(a.id)} disabled={!on.includes(a.id) && on.length >= 50} onChange={x => setOn(x.target.checked ? [...on, a.id] : on.filter(i => i !== a.id))} />
           <Thumb a={a} /><span>{B(a)}</span></label>)}
-        {rows && !rows.length && <Empty>{L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty>}
+        {rows && !rows.length && <Empty>{top && !all ? L("Κανένα αρχείο στον φάκελο «Εκδηλώσεις». Δείτε και «Όλη η βιβλιοθήκη».", "No files in the “Events” folder. Try “The whole library”.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty>}
       </div>
       {rows && rows.length > shown.length && <p className="small muted" style={{ margin: 0 }}>{L(`Φαίνονται τα πρώτα ${shown.length} από ${rows.length}. Γράψτε στην αναζήτηση για να τα περιορίσετε.`, `The first ${shown.length} of ${rows.length} are shown. Type in the search to narrow them down.`)}</p>}
       <p className="small muted" style={{ margin: 0 }}>{L("Τα αρχεία δεν αντιγράφονται: μένουν στη βιβλιοθήκη και φαίνονται και στον φάκελο της εκδήλωσης.", "The files are not copied: they stay in the library and also show in the event's folder.")}</p>

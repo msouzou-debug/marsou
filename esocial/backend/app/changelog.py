@@ -3,8 +3,10 @@ Add an entry here with every release; keep each line to what a user would notice
 LOG = [
     {"v": "1.30", "date": "2026-12-21",
      "el": ["Εκδήλωση: νέα καρτέλα «Υλικό» με τα αρχεία της, μικρογραφίες, «Άνοιγμα» και «Αφαίρεση».",
+            "Το «+ Από τη βιβλιοθήκη» ανοίγει κατευθείαν στον φάκελο «Εκδηλώσεις»· η υπόλοιπη βιβλιοθήκη είναι ένα πάτημα πιο πέρα.",
             "Διόρθωση: ο αριθμός των αρχείων μιας εκδήλωσης μετρούσε και όσα είχαν διαγραφεί από τη Βιβλιοθήκη."],
      "en": ["Event: a new “Material” tab with its files, small pictures, “Open” and “Remove”.",
+            "“+ From the library” opens straight on the “Events” folder; the rest of the library is one click away.",
             "Fix: the number of files on an event also counted files that had been deleted from the Library."]},
     {"v": "1.29", "date": "2026-12-21",
      "el": ["Υλικό εκδήλωσης: «+ Από τη βιβλιοθήκη» για αρχεία που υπάρχουν ήδη στο eSocial και «+ Από τον υπολογιστή» για νέα.",

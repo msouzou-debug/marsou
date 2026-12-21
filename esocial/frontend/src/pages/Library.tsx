@@ -222,6 +222,7 @@ export function Library({ arg }: { arg?: string }) {
   const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
   const [ev, setEv] = useState<{ top: number | null; events: any[] }>({ top: null, events: [] });   // the folders inside the team folder Events, by date
   useEffect(() => { loadFolders(); api.get("/events/folders").then(setEv).catch(() => { }); }, []);
+  const inEvents = !!ev.top && folder === ev.top;
   const [modal, setModal] = useState<any>(null);
   const [over, setOver] = useState(false);
   const up = can("lib.upload");
@@ -258,11 +259,11 @@ export function Library({ arg }: { arg?: string }) {
         {x.thumb ? <img className="thumb" src={`/api/assets/${x.thumb}/thumb`} alt="" loading="lazy" /> : <span className="thumb" aria-hidden="true">{ICON.folder}</span>}
         <span className="d">{x.day ? fmtDay(x.day) : ""}</span><span className="t">{x.title}</span>
         <span className="small muted">{x.files === 1 ? L("1 αρχείο", "1 file") : L(`${x.files} αρχεία`, `${x.files} files`)}</span></button>)}
-      <span className="small muted">{L("Πατήστε μια εκδήλωση για να δείτε την πρόσκληση και το υπόλοιπο υλικό της. Πιο κάτω φαίνονται όλα τα αρχεία μαζί.", "Click an event to see its invitation and the rest of its material. All the files together show below.")}</span>
+      <span className="small muted">{L("Πατήστε μια εκδήλωση για να δείτε την πρόσκληση και το υπόλοιπο υλικό της.", "Click an event to see its invitation and the rest of its material.")}</span>
     </div>}
     <FolderBar folders={mine} cur={folder} setCur={id => { setLoose(false); setFolder(id); }} reload={loadFolders} />
-    {rows && rows.length === 0 && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
-    <div className="lib">{(rows || []).filter(a => !(loose && shelf === "logo") || !(a.folders || []).some((i: number) => groupIds.includes(i))).map(a => <article key={a.id} className="asset">
+    {rows && rows.length === 0 && !inEvents && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
+    <div className="lib">{(rows || []).filter(a => !inEvents || (a.folders || []).includes(ev.top)) /* the Events folder lists its events above: their files show once you open one */.filter(a => !(loose && shelf === "logo") || !(a.folders || []).some((i: number) => groupIds.includes(i))).map(a => <article key={a.id} className="asset">
       <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Προβολή αρχείου ", "View file ") + B(a)}>
         {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{L(...KIND[a.kind])}</span>}</a>
       <div className="in">
