@@ -2,8 +2,10 @@
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
     {"v": "1.28", "date": "2026-12-21",
-     "el": ["Προσκεκλημένοι από προηγούμενες εκδηλώσεις: λίστα με κουτάκια, όπως στο Excel. Τικ έναν έναν ή «Επιλογή όλων», με αναζήτηση, και «Προσθήκη επιλεγμένων»."],
-     "en": ["Guests from earlier events: a tick list, as in Excel. Tick one by one or “Select all”, with a search, then “Add ticked”."]},
+     "el": ["Προσκεκλημένοι από προηγούμενες εκδηλώσεις: λίστα με κουτάκια, όπως στο Excel. Τικ έναν έναν ή «Επιλογή όλων», με αναζήτηση, και «Προσθήκη επιλεγμένων».",
+            "Το πρόχειρο πρόσκλησης βγαίνει στα ελληνικά, όποια γλώσσα κι αν έχει η οθόνη. Για αγγλικά το επιλέγετε εσείς."],
+     "en": ["Guests from earlier events: a tick list, as in Excel. Tick one by one or “Select all”, with a search, then “Add ticked”.",
+            "The invitation draft comes out in Greek whatever the screen language. You choose English yourself when needed."]},
     {"v": "1.27", "date": "2026-12-21",
      "el": ["Διόρθωση: η αλλαγή γλώσσας και τα υπόλοιπα κουμπιά στο μενού με το όνομά σας δεν πατιόνταν σε υπολογιστή.",
             "Κάθε εκδήλωση έχει δικό της φάκελο στη Βιβλιοθήκη, μέσα στις «Εκδηλώσεις». Τα συνημμένα της πρόσκλησης του Outlook μπαίνουν εκεί μόνα τους.",

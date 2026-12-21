@@ -273,7 +273,7 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   or the attachments of an Outlook `.msg` (`mailfile.attachments()`), in the event's folder. Needs `events.edit`, not `lib.upload`
   (the spokesperson can file event material); files go in as "no people shown"; video is refused there. `#/library/f<id>` opens a folder.
 - **v1.28 (21/12/2026).** Frontend only: the guest pick list on an event is a tick list (search, "Select all", one box per person,
-  "Add ticked") instead of a drop-down with "Add" / "Add all".
+  "Add ticked") instead of a drop-down with "Add" / "Add all". The invitation draft defaults to Greek, no longer to the screen language.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -393,7 +393,7 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 | File | What it is | Rebuild |
 |---|---|---|
 | `backend/app/static/docs/eSocial_Manual_v1.28.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.28.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.28.xlsx` | 205 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.28.xlsx` |
+| `backend/app/static/docs/eSocial_UAT_v1.28.xlsx` | 206 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.28.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

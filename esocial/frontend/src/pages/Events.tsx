@@ -149,7 +149,7 @@ function EventPage({ id }: { id: number }) {
   const [sel, setSel] = useState<Set<string>>(new Set());   // ticked in the list of earlier guests
   const [pq, setPq] = useState("");
   const [summary, setSummary] = useState("");
-  const [invLang, setInvLang] = useState<string>(lang);
+  const [invLang, setInvLang] = useState<string>("el");   // invitations go out in Greek unless the user picks English, whatever the screen language
   const load = () => api.get(`/events/${id}`).then((x: any) => { setE(x); setSummary(x.summary || ""); }).catch(err);
   const loadCov = () => api.get(`/events/${id}/coverage`).then(setCov).catch(err);
   useEffect(() => { load(); }, [id]);
