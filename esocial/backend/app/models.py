@@ -224,6 +224,8 @@ class Campaign(Base):
     target: Mapped[float] = mapped_column(Float, default=0)
     hashtags: Mapped[str] = mapped_column(String(500), default="")
     utm: Mapped[str] = mapped_column(String(100), default="")
+    audience: Mapped[str] = mapped_column(Text, default="", server_default="")   # who the campaign speaks to
+    messages: Mapped[str] = mapped_column(Text, default="", server_default="")   # the two or three things every post should carry
     owner: Mapped[User] = relationship(lazy="joined")
     accounts: Mapped[list[Account]] = relationship(secondary="campaign_accounts", lazy="selectin", order_by=Account.id)
     budgets: Mapped[list["CampaignBudget"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
@@ -492,6 +494,9 @@ class QaItem(Base):
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
     template: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")   # starter wording or gaps: not an agreed answer yet
+    holding: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")    # a holding line: what may be said until the full answer is ready
+    approved_by: Mapped[str] = mapped_column(String(200), default="", server_default="")  # who cleared the holding line
+    valid_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)             # after this day the holding line is no longer offered
     updated_by: Mapped[str] = mapped_column(String(200), default="")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
@@ -515,6 +520,9 @@ class Enquiry(Base):
     created_by: Mapped[str] = mapped_column(String(200), default="")
     tone: Mapped[str] = mapped_column(String(3), default="", server_default="")  # pos | neu | neg, of the question towards SHSO
     tone_by: Mapped[str] = mapped_column(String(5), default="", server_default="")  # ai | user | tried
+    owner_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)  # who is preparing the answer
+    notes: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)  # [{at, by, text}], internal
+    owner: Mapped[Optional[User]] = relationship(lazy="joined")
 
 
 class AppSetting(Base):
@@ -560,13 +568,17 @@ class InboxItem(Base):
 
 
 class Folder(Base):
-    """A user's own folder in the library. It only groups files for its owner: the files stay shared, with their consent."""
+    """A folder in the library: a user's own, or one the whole team sees (shared). It only groups files: the files
+    stay in the library with their consent. A team folder with shelf "logo" is a group inside Logos."""
 
     __tablename__ = "folders"
     id: Mapped[int] = mapped_column(primary_key=True)
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # who made it; empty for the team folders eSocial came with
+    owner_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("folders.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(80))
+    shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    shelf: Mapped[str] = mapped_column(String(10), default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
 

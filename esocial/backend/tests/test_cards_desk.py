@@ -153,7 +153,7 @@ def test_weekly_summary(login, db, monkeypatch):
                      received_at=now() - timedelta(days=10), status="open", tone="neg"))
     db.commit()
     at = now().astimezone(inbox.TZ)
-    monday = (at - timedelta(days=at.weekday()) + timedelta(days=7)).replace(hour=9, minute=0)  # the Monday after these items
+    monday = (at - timedelta(days=at.weekday()) + timedelta(days=7 if at.weekday() else 0)).replace(hour=9, minute=0)  # the Monday after these items; today, when run on a Monday
     assert spokes.send_weekly(db, at=monday) is None  # nobody to send to
     assert login(EDITOR).post("/api/spokes/weekly").status_code == 409
     monkeypatch.setattr(settings, "weekly_summary_to", "ceo@example.org, board@example.org, ceo@example.org")

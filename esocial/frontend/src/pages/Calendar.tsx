@@ -17,6 +17,8 @@ export function Calendar() {
   const setView = (v: "month" | "week" | "list") => { setViewState(v); localStorage.setItem("esocial.calview", v); };
   const [camps, setCamps] = useState<any[]>([]);
   const [over, setOver] = useState("");
+  const [filt, setFilt] = useState(() => { try { return localStorage.getItem("esocial.calfilt") === "1"; } catch { return false; } });   // the filter row stays out of the way until asked for
+  const nf = [net, accId, unit, camp, status].filter(Boolean).length + (mine ? 1 : 0);
   useEffect(() => { if (can("camp.view")) api.get("/campaigns").then(setCamps).catch(() => { }); }, []);
 
   const days = useMemo(() => {
@@ -60,10 +62,11 @@ export function Calendar() {
       <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setMonth(d); }}>{L("Σήμερα", "Today")}</button>
       <div className="seg" role="group" aria-label={L("Προβολή", "View")}>
         {([["month", L("Μήνας", "Month")], ["week", L("Εβδομάδα", "Week")], ["list", L("Λίστα", "List")]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
+      <button className="btn" aria-expanded={filt} aria-controls="cal-filters" onClick={() => { setFilt(!filt); try { localStorage.setItem("esocial.calfilt", filt ? "" : "1"); } catch { /* private window */ } }}>{L("Φίλτρα", "Filters")}{nf > 0 && <span className="count">{nf}</span>}</button>
       <span className="sp" />
       {can("post.edit") && <a className="btn p" href="#/compose">+ {L("Νέα ανάρτηση", "New post")}</a>}
     </div>
-    <div className="row">
+    {filt && <div className="row" id="cal-filters">
       <select value={net} onChange={e => setNet(e.target.value)} aria-label={L("Δίκτυο", "Network")}>
         <option value="">{L("Όλα τα δίκτυα", "All networks")}</option>{Object.entries(meta.nets).map(([k, n]: any) => <option key={k} value={k}>{n.n}</option>)}</select>
       <select value={accId} onChange={e => setAccId(e.target.value)} aria-label={L("Λογαριασμός", "Account")}>
@@ -75,7 +78,8 @@ export function Calendar() {
       <select value={status} onChange={e => setStatus(e.target.value)} aria-label={L("Κατάσταση", "Status")}>
         <option value="">{L("Όλες οι καταστάσεις", "All statuses")}</option>{meta.statuses.filter((s: string) => s !== "scheduled" && s !== "failed").map((s: string) => <option key={s} value={s}>{L(...STATUS[s])}</option>)}</select>
       <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο οι δικές μου", "Only mine")}</span></label>
-    </div>
+      {nf > 0 && <button className="btn sm q" onClick={() => { setNet(""); setAccId(""); setUnit(""); setCamp(""); setStatus(""); setMine(false); }}>{L("Καθαρισμός φίλτρων", "Clear filters")}</button>}
+    </div>}
 
     {view === "list" && <div className="card"><div className="list">
       {listed.length === 0 && <Empty>{L("Καμία ανάρτηση αυτόν τον μήνα.", "No posts this month.")}</Empty>}

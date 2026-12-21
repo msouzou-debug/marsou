@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { STATUS, useApp } from "./ctx";
 
 export function Pill({ s }: { s: string }) {
@@ -74,3 +74,15 @@ type AskFn = (text: string) => Promise<boolean>;
 let asker: AskFn = async t => window.confirm(t);
 export const setAsker = (f: AskFn) => { asker = f; };
 export const ask: AskFn = t => asker(t);
+
+/** A "…" button for the actions of a row that are rarely needed, so that they do not sit next to the ones used every day. */
+export function More({ items, label }: { items: ([string, () => void, boolean?] | null | false | undefined)[]; label: string }) {
+  const [open, setOpen] = useState(false);
+  const list = items.filter(Boolean) as [string, () => void, boolean?][];
+  if (!list.length) return null;
+  return <span className="more" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+    <button type="button" className="btn sm icon" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>{ICON.more}</button>
+    {open && <><span className="morebg" onClick={() => setOpen(false)} />
+      <span className="moremenu" role="menu">{list.map(([t, f, neg]) => <button key={t} type="button" role="menuitem" className={"mi" + (neg ? " neg" : "")} onClick={() => { setOpen(false); f(); }}>{t}</button>)}</span></>}
+  </span>;
+}

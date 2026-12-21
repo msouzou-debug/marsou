@@ -1,6 +1,21 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.21", "date": "2026-12-21",
+     "el": ["Εγκρίσεις: λίστα με το πού, πότε, ποιος και το θέμα κάθε ανάρτησης. Η ανάρτηση ανοίγει με πάτημα στη γραμμή.",
+            "Βιβλιοθήκη: φάκελοι της ομάδας που τους βλέπουν όλοι, με υποφακέλους. Νέοι φάκελοι «Φωτογραφίες και βιογραφικά ιατρών» και «Φωτογραφίες ιατρικού εξοπλισμού». Ο διαχειριστής προσθέτει κι άλλους.",
+            "Λογότυπα σε ομάδες: Κυπριακή Δημοκρατία, Ευρωπαϊκή Ένωση, ΟΚΥπΥ, Σημαίες. Στη «Δημιουργία κάρτας» διαλέγετε λογότυπο ανά ομάδα ή με αναζήτηση.",
+            "Ερωτήματα δημοσιογράφων: υπεύθυνος για κάθε ερώτημα, εσωτερικές σημειώσεις και λίστα «Δημοσιογράφοι».",
+            "Εκπρόσωπος Τύπου: «Προσωρινή θέση» με έγκριση και ημερομηνία λήξης, και νέα καρτέλα «Εικόνα θέματος».",
+            "Εκστρατείες: πεδία «Σε ποιους απευθύνεται» και «Βασικά μηνύματα», που τα λαμβάνει υπόψη ο βοηθός.",
+            "Πιο καθαρές οθόνες: οι σπάνιες ενέργειες πίσω από το «…», τα φίλτρα του ημερολογίου πίσω από το κουμπί «Φίλτρα», λιγότερο επεξηγηματικό κείμενο."],
+     "en": ["Approvals: a list showing where, when, who and the theme of each post. A click on the row opens the post.",
+            "Library: team folders that everyone sees, with subfolders. New folders for doctors' photos and CVs and for medical equipment photos. The administrator adds more.",
+            "Logos in groups: Republic of Cyprus, European Union, SHSO, flags. “Make a card” lets you pick a logo by group or by search.",
+            "Journalists' enquiries: an owner for each enquiry, internal notes and a “Journalists” list.",
+            "Spokesperson: a “Holding line” with approver and expiry date, and a new “Subject view” tab.",
+            "Campaigns: “Audience” and “Key messages”, which the assistant takes into account.",
+            "Cleaner screens: rare actions behind “…”, calendar filters behind the “Filters” button, less explanatory text."]},
     {"v": "1.20", "date": "2026-12-19",
      "el": ["Εκπρόσωπος Τύπου: πλαίσιο «Σήμερα» με τα ερωτήματα που λήγουν, τις αρνητικές αναφορές 24 ωρών και τις δηλώσεις από χθες. Αντιγράφεται και τυπώνεται.",
             "Ερωτήματα δημοσιογράφων: ομάδες «Εκπρόθεσμα», «Λήγουν μέσα σε 24 ώρες», «Αργότερα», «Χωρίς προθεσμία», με τον χρόνο που απομένει.",

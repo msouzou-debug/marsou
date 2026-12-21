@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .. import common, audit, auth, convert, rules
@@ -47,16 +47,25 @@ def list_assets(q: str = "", kind: str = "", shelf: str = "", unit: str = "", br
     rows = db.scalars(select(Asset).where(Asset.deleted_at.is_(None)).order_by(Asset.id.desc())).all()
     ql = q.strip().lower()
     out = []
-    # the user's own folders: which of them each file sits in
-    mine = {}
-    for fid, aid in db.execute(select(FolderItem.folder_id, FolderItem.asset_id).join(Folder, Folder.id == FolderItem.folder_id).where(Folder.owner_id == user.id)):
-        mine.setdefault(aid, []).append(fid)
+    # the user's own folders and the team folders: which of them each file sits in
+    mine, pool = {}, {}
+    for fid, parent, aid in db.execute(select(Folder.id, Folder.parent_id, FolderItem.asset_id).join(FolderItem, Folder.id == FolderItem.folder_id, isouter=True)
+                                       .where(or_(Folder.owner_id == user.id, Folder.shared.is_(True)))):
+        pool[fid] = parent
+        if aid:
+            mine.setdefault(aid, []).append(fid)
+    inside = {folder} if folder in pool else set()   # an open folder shows the files of the folders inside it too
+    while True:
+        more = {f for f, p in pool.items() if p in inside} - inside
+        if not more:
+            break
+        inside |= more
     for a in rows:
         if not _can_see(user, a) or (kind and a.kind != kind) or (unit and a.unit_key != unit) or (brand and not a.brand) or (guide and not a.guide):
             continue
         if shelf and common.shelf(a) != shelf:
             continue
-        if folder and folder not in mine.get(a.id, ()):
+        if folder and not inside.intersection(mine.get(a.id, ())):
             continue
         if ql and ql not in " ".join([a.name_el, a.name_en, a.filename, a.alt_el, a.alt_en, *(a.tags or [])]).lower():
             continue

@@ -42,7 +42,7 @@ def camp_out(db: Session, c: Campaign) -> dict:
     return {
         "id": c.id, "name_el": c.name_el, "name_en": c.name_en, "goal_el": c.goal_el, "goal_en": c.goal_en,
         "start": c.start.isoformat(), "end": c.end.isoformat(), "owner": {"id": c.owner.id, "name": c.owner.name},
-        "status": c.status, "kpi": c.kpi, "target": c.target, "hashtags": c.hashtags, "utm": c.utm,
+        "status": c.status, "kpi": c.kpi, "target": c.target, "hashtags": c.hashtags, "utm": c.utm, "audience": c.audience or "", "messages": c.messages or "",
         "accounts": [a.id for a in c.accounts], "paid": paid, "stats": stats,
         "imported": {b.network: iso(b.imported_at) for b in c.budgets if b.source == "import"},  # spend that comes from the ad accounts
         "calc": rules.camp_calc(c.kpi, c.target, c.start, c.end, stats, paid, planned, [a.network for a in c.accounts], today()),
@@ -73,6 +73,8 @@ class CampaignIn(BaseModel):
     target: float = Field(0, ge=0)
     hashtags: str = ""
     utm: str = Field("", pattern=r"^[A-Za-z0-9_\-]*$")
+    audience: str = Field("", max_length=1000)
+    messages: str = Field("", max_length=2000)
     accounts: list[int] = []
     budgets: list[BudgetIn] = []
 
@@ -80,7 +82,7 @@ class CampaignIn(BaseModel):
 def _fill(db: Session, c: Campaign, body: CampaignIn):
     if body.end < body.start:
         raise HTTPException(422, "The end date is before the start date")
-    for f in ("name_el", "name_en", "goal_el", "goal_en", "start", "end", "status", "kpi", "target", "hashtags", "utm"):
+    for f in ("name_el", "name_en", "goal_el", "goal_en", "start", "end", "status", "kpi", "target", "hashtags", "utm", "audience", "messages"):
         setattr(c, f, getattr(body, f))
     accs = db.scalars(select(Account).where(Account.id.in_(body.accounts))).all()
     if len(accs) != len(set(body.accounts)):

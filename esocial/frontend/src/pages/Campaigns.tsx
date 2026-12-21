@@ -13,13 +13,13 @@ const Bar = ({ v, cls, label }: { v: number; cls?: string; label: string }) => <
 function Edit({ c, onDone }: { c: any; onDone: (id: number) => void }) {
   const { L, B, meta, err } = useApp();
   const [f, setF] = useState<any>(c ? { ...c, budgets: Object.entries(c.paid).map(([network, v]: any) => ({ network, budget: v[0], spent: v[1], paid_clicks: v[2], imported: c.imported?.[network] })) }
-    : { name_el: "", name_en: "", goal_el: "", goal_en: "", start: meta.today, end: meta.today, status: "planned", kpi: "reach", target: 0, hashtags: "", utm: "", accounts: [], budgets: [] });
+    : { name_el: "", name_en: "", goal_el: "", goal_en: "", start: meta.today, end: meta.today, status: "planned", kpi: "reach", target: 0, hashtags: "", utm: "", audience: "", messages: "", accounts: [], budgets: [] });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
   const setB = (i: number, k: string, v: any) => setF({ ...f, budgets: f.budgets.map((b: any, j: number) => j === i ? { ...b, [k]: v } : b) });
   const free = Object.keys(meta.nets).filter(n => !f.budgets.some((b: any) => b.network === n));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const body = { name_el: f.name_el, name_en: f.name_en, goal_el: f.goal_el, goal_en: f.goal_en, start: f.start, end: f.end, status: f.status, kpi: f.kpi, target: f.target, hashtags: f.hashtags, utm: f.utm, accounts: f.accounts, budgets: f.budgets.map((b: any) => ({ network: b.network, budget: b.budget, spent: b.spent, paid_clicks: b.paid_clicks })) };
+    const body = { name_el: f.name_el, name_en: f.name_en, goal_el: f.goal_el, goal_en: f.goal_en, start: f.start, end: f.end, status: f.status, kpi: f.kpi, target: f.target, hashtags: f.hashtags, utm: f.utm, audience: f.audience || "", messages: f.messages || "", accounts: f.accounts, budgets: f.budgets.map((b: any) => ({ network: b.network, budget: b.budget, spent: b.spent, paid_clicks: b.paid_clicks })) };
     try { const r = c ? await api.put(`/campaigns/${c.id}`, body) : await api.post("/campaigns", body); onDone(r.id); } catch (x) { err(x); }
   };
   return <form className="card" onSubmit={save}>
@@ -36,6 +36,8 @@ function Edit({ c, onDone }: { c: any; onDone: (id: number) => void }) {
       <Field label="utm_campaign" opt={L("λατινικά, χωρίς κενά", "no spaces")}><input className="w" type="text" value={f.utm} onChange={set("utm")} pattern="[A-Za-z0-9_\-]*" /></Field>
     </div>
     <Field label={L("Σκοπός", "Goal")}><textarea value={f.goal_el} onChange={set("goal_el")} style={{ minHeight: 60 }} /></Field>
+    <Field label={L("Σε ποιους απευθύνεται", "Audience")} opt={L("προαιρετικό, π.χ. άτομα άνω των 65 και οι οικογένειές τους", "optional, e.g. people over 65 and their families")}><input className="w" type="text" value={f.audience || ""} onChange={set("audience")} maxLength={1000} /></Field>
+    <Field label={L("Βασικά μηνύματα", "Key messages")} opt={L("προαιρετικό· ένα σε κάθε γραμμή, δύο ή τρία. Ο βοηθός τα χρησιμοποιεί όταν γράφει πρόχειρο για ανάρτηση της εκστρατείας.", "optional; one per line, two or three. The assistant uses them when it drafts a post for this campaign.")}><textarea value={f.messages || ""} onChange={set("messages")} maxLength={2000} style={{ minHeight: 70 }} /></Field>
     <Field label="Hashtags"><input className="w" type="text" value={f.hashtags} onChange={set("hashtags")} /></Field>
     <div className="f" style={{ fontWeight: "bold", margin: "12px 0 6px" }}>{L("Λογαριασμοί", "Accounts")}</div>
     <div className="chips">{meta.accounts.filter((a: any) => a.active || f.accounts.includes(a.id)).map((a: any) => <label key={a.id} className="chip"><input type="checkbox" checked={f.accounts.includes(a.id)}
@@ -67,6 +69,8 @@ function Detail({ id, edit }: { id: string; edit: boolean }) {
       {can("post.edit") && <a className="btn p" href={`#/compose/new/${c.id}`}>+ {L("Νέα ανάρτηση", "New post")}</a>}{can("camp.edit") && <a className="btn" href={`#/campaigns/${c.id}/edit`}>{L("Αλλαγή", "Edit")}</a>}</div>
     <ExportButtons query={`scope=campaign&campaign_id=${c.id}`} />
     <p style={{ margin: 0 }}>{B(c, "goal")} <span className="muted">{fmtDay(c.start)} – {fmtDay(c.end)}, {c.owner.name}</span></p>
+    {(c.audience || c.messages) && <div className="box info">{c.audience && <div><b className="small">{L("Σε ποιους απευθύνεται", "Audience")}:</b> {c.audience}</div>}
+      {c.messages && <div><b className="small">{L("Βασικά μηνύματα", "Key messages")}:</b><ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>{c.messages.split("\n").filter((m: string) => m.trim()).map((m: string, i: number) => <li key={i}>{m}</li>)}</ul></div>}</div>}
     <div className="grid g4">
       <div className="card kpi"><div className="l">{L(...KPI[c.kpi])}</div><div className="v">{num(r.kpiVal)}</div><div className="small muted">{L("στόχος ", "target ")}{num(c.target)} ({pct(r.kpiPct)})</div><Bar v={r.kpiPct} cls="gn" label={L("Πρόοδος προς τον στόχο", "Progress to target")} /></div>
       <div className="card kpi"><div className="l">{L("Χρόνος που πέρασε", "Time elapsed")}</div><div className="v">{pct(r.timePct)}</div><div className="small muted">{r.kpiPct >= r.timePct ? L("πιο γρήγορα από το χρονοδιάγραμμα", "ahead of schedule") : L("πιο αργά από το χρονοδιάγραμμα", "behind schedule")}</div><Bar v={r.timePct} cls="t" label={L("Χρόνος", "Time")} /></div>

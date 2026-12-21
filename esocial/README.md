@@ -242,6 +242,16 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
 - **Unit `shso`** "ΟΚΥπΥ (γενικά)": added by the reference seed, listed first, shared with every hospital like
   `central` (`rules.SHARED_UNITS`).
 - **Briefing**: `GET /api/spokes/summary` also returns `items` (up to 300), so a click on a tone box lists them.
+- **v1.21 (21/12/2026), owner's requests "build 1-8 all" and the library and approvals changes of the same day.**
+  Enquiries: `owner_id`, `notes` (JSON list), `GET /api/enquiries/journalists` (derived from the log, no separate
+  store), `POST /api/enquiries/{id}/notes`. Q&A holding lines (`holding`, `approved_by` required, `valid_until`;
+  expired ones are not offered). `GET /api/spokes/topic` (subject view, nothing saved). Campaign `audience` and
+  `messages`, passed to the assistant on a draft (`campaign_id` in `/api/ai`). `More` ("…") menu in `ui.tsx`;
+  calendar filters collapsed. Migration 0021. Library: `folders.shared` and `folders.shelf` make team folders
+  (`library.py`): the administrator adds top folders and logo groups, anyone with `lib.upload` adds subfolders and
+  files in them; migration 0022 seeds two folders and four logo groups once. Existing logos were left unsorted on
+  purpose. The card maker picks logos by group or search. Approvals is a click-to-open list; "theme" is the
+  campaign, else the health day, else the start of the text (posts have no theme field).
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -360,8 +370,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.20.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.20.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.20.xlsx` | 170 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.20.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.21.docx` / `.pdf` | User manual, Greek then English, 18 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.21.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.21.xlsx` | 185 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.21.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

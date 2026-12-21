@@ -21,10 +21,18 @@ export function CardMaker({ onDone, onClose }: { onDone: (asset: any, form?: any
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const last = useRef("");
-  useEffect(() => { api.get("/assets?kind=image").then(setAssets).catch(err); }, []);
+  useEffect(() => { api.get("/assets?kind=image").then(setAssets).catch(err); api.get("/folders").then((l: any[]) => setGroups(l.filter(x => x.shared && x.shelf === "logo"))).catch(() => { }); }, []);
+  const [groups, setGroups] = useState<any[]>([]); const [grp, setGrp] = useState(0); const [lq, setLq] = useState("");
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const photo = (assets || []).find(a => a.id === f.photo_id);
   const logos = (assets || []).filter(a => a.brand);
+  // a group counts with the groups inside it
+  const inGrp = (id: number) => { const ids = [id]; for (let i = 0; i < ids.length; i++) groups.filter(g => g.parent_id === ids[i]).forEach(g => ids.push(g.id)); return ids; };
+  const allGrp = groups.map(g => g.id);
+  const shown = logos.filter(a => (grp === 0 || (grp === -1 ? !(a.folders || []).some((i: number) => allGrp.includes(i)) : (a.folders || []).some((i: number) => inGrp(grp).includes(i))))
+    && (!lq.trim() || (a.name_el + " " + a.name_en + " " + a.tags.join(" ")).toLowerCase().includes(lq.trim().toLowerCase())));
+  const maxLogos = f.kind === "doctor" ? 2 : 3;
+  const flipLogo = (id: number) => setF({ ...f, logo_ids: f.logo_ids.includes(id) ? f.logo_ids.filter((i: number) => i !== id) : [...f.logo_ids, id] });
   const photos = (assets || []).filter(a => !a.brand && a.source !== "card" && (!q.trim() || (a.name_el + " " + a.tags.join(" ")).toLowerCase().includes(q.trim().toLowerCase()))).slice(0, 60);
   const ready = !!f.photo_id && (f.kind === "doctor" ? f.name.trim().length >= 2 : f.caption_el.trim().length >= 3);
   const needsTick = f.kind === "doctor" && photo && !photo.has_people;
@@ -75,8 +83,19 @@ export function CardMaker({ onDone, onClose }: { onDone: (asset: any, form?: any
           <option value="">{L("Προεπιλογή", "Default")}</option><option value="top">{L("Πάνω", "Top")}</option><option value="center">{L("Κέντρο", "Centre")}</option><option value="bottom">{L("Κάτω", "Bottom")}</option></select></label>}
         <Group label={L("Λογότυπα συνεργατών", "Partner logos")} opt={f.kind === "doctor" ? L("έως 2, π.χ. ΓεΣΥ", "up to 2, e.g. GeSY") : L("έως 3, π.χ. Ευρωπαϊκή Ένωση", "up to 3, e.g. European Union")}>
           {logos.length === 0 ? <span className="small muted">{L("Δεν υπάρχουν λογότυπα. Ανεβάστε τα στη Βιβλιοθήκη, στον φάκελο «Λογότυπα». Το λογότυπο του ΟΚΥπΥ μπαίνει μόνο του.", "No logos yet. Upload them to the Library, in the “Logos” folder. The SHSO logo is added by itself.")}</span>
-            : <div className="row" style={{ gap: 6 }}>{logos.map(a => { const on = f.logo_ids.includes(a.id), full = f.logo_ids.length >= (f.kind === "doctor" ? 2 : 3);
-              return <label key={a.id} className="check" style={{ padding: 0 }}><input type="checkbox" checked={on} disabled={!on && full} onChange={() => setF({ ...f, logo_ids: on ? f.logo_ids.filter((i: number) => i !== a.id) : [...f.logo_ids, a.id] })} /><span>{B(a)}</span></label>; })}</div>}</Group>
+            : <div className="stack" style={{ gap: 6 }}>
+              {f.logo_ids.length > 0 && <div className="row" style={{ gap: 6 }}>{f.logo_ids.map((id: number) => { const a = logos.find(x => x.id === id); return a && <button key={id} type="button" className="chip" aria-pressed={true} onClick={() => flipLogo(id)} title={L("Αφαίρεση", "Remove")}>{B(a)} ×</button>; })}</div>}
+              <div className="row" style={{ gap: 6 }}>
+                <select value={grp} onChange={e => setGrp(Number(e.target.value))} aria-label={L("Ομάδα λογοτύπων", "Logo group")}>
+                  <option value={0}>{L("Όλες οι ομάδες", "All groups")} ({logos.length})</option>
+                  {groups.filter(g => !g.parent_id).map(g => <option key={g.id} value={g.id}>{g.name} ({g.count})</option>)}
+                  {groups.length > 0 && <option value={-1}>{L("Χωρίς ομάδα", "Not in a group")}</option>}</select>
+                <input type="search" value={lq} onChange={e => setLq(e.target.value)} placeholder={L("Αναζήτηση λογοτύπου", "Search logos")} aria-label={L("Αναζήτηση λογοτύπου", "Search logos")} style={{ flex: "1 1 140px" }} /></div>
+              <div className="logopick">{shown.length === 0 ? <span className="small muted">{L("Κανένα λογότυπο εδώ.", "No logos here.")}</span>
+                : shown.map(a => { const on = f.logo_ids.includes(a.id), full = f.logo_ids.length >= maxLogos;
+                  return <label key={a.id} className={"logo" + (on ? " on" : "")}><input type="checkbox" checked={on} disabled={!on && full} onChange={() => flipLogo(a.id)} />
+                    {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt="" loading="lazy" /> : null}<span>{B(a)}</span></label>; })}</div>
+            </div>}</Group>
       </div>
       <div style={{ flex: "1 1 300px", minWidth: 0 }} className="stack">
         <b className="small">{L("Προεπισκόπηση", "Preview")}</b>

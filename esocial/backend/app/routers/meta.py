@@ -85,6 +85,16 @@ class AiIn(BaseModel):
     target: str = "English"
     limit: int = 280
     lang: str = "Greek"
+    campaign_id: Optional[int] = None   # a draft for a post of this campaign is written for its audience and key messages
+
+
+def campaign_brief(c) -> str:
+    """What the assistant is told about the campaign a draft belongs to. Empty when the campaign says nothing."""
+    if not c or not ((c.audience or "").strip() or (c.messages or "").strip()):
+        return ""
+    return (f"\n\nThe post belongs to the campaign «{c.name_el}»."
+            + (f"\nAudience: {c.audience.strip()}" if (c.audience or "").strip() else "")
+            + (f"\nKey messages the post should carry (use what fits, do not list them):\n{c.messages.strip()}" if (c.messages or "").strip() else ""))
 
 
 @router.post("/ai")
@@ -110,12 +120,18 @@ def assistant(body: AiIn, user: User = Depends(auth.require("post.edit")), db: S
             raise HTTPException(422, "NO_IMAGES_PEOPLE" if skipped else "NO_IMAGES")
     elif not body.text.strip():
         raise HTTPException(422, "Write some text first")
+    text, brief = body.text, ""
+    if body.action == "draft" and body.campaign_id and auth.grant(user, "camp.view"):
+        from ..models import Campaign
+        brief = campaign_brief(db.get(Campaign, body.campaign_id))
+        if settings.gateway_url:
+            text += brief
     try:
-        out = ai.run(body.action, body.text, images=images, brand=library.brand_rules(db), target=body.target, limit=body.limit, lang=body.lang)
+        out = ai.run(body.action, text, images=images, brand=library.brand_rules(db), target=body.target, limit=body.limit, lang=body.lang)
     except Exception:
         raise HTTPException(502, "The writing assistant is not available right now")
-    audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"], "images": len(images), "skipped_people": skipped})
-    return {**out, "images": len(images), "skipped_people": skipped}
+    audit.log(db, user, "ai." + body.action, "assistant", None, None, {"chars": len(body.text), "stub": out["stub"], "images": len(images), "skipped_people": skipped, "campaign": bool(brief)})
+    return {**out, "images": len(images), "skipped_people": skipped, "campaign": bool(brief)}
 
 
 @router.post("/health-days/{hid}/proposal")

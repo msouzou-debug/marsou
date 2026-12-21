@@ -185,6 +185,9 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
           {camps.length > 0 && <Field label={L("Εκστρατεία", "Campaign")}><select value={d.campaign_id || ""} onChange={e => set({ campaign_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">—</option>{camps.map(c => <option key={c.id} value={c.id}>{B(c)}</option>)}</select></Field>}
         </div>
+        {camp && (camp.audience || camp.messages) && <div className="box info" style={{ marginTop: 8 }}>{camp.audience && <div><b className="small">{L("Σε ποιους απευθύνεται", "Audience")}:</b> {camp.audience}</div>}
+          {camp.messages && <div><b className="small">{L("Βασικά μηνύματα", "Key messages")}:</b> {camp.messages.split("\n").filter((m: string) => m.trim()).join(" · ")}</div>}
+          <span className="small muted">{L("Ο βοηθός τα λαμβάνει υπόψη στο «Πρόχειρο από τον βοηθό».", "The assistant takes them into account in “Draft from the assistant”.")}</span></div>}
         {camp && (camp.hashtags || camp.utm) && <div className="box info" style={{ marginTop: 8 }}><span>{camp.hashtags}{camp.utm && ` · utm_campaign=${camp.utm}`}</span>{" "}
           {camp.hashtags && !d.text_el.includes(camp.hashtags) && <button type="button" className="btn sm" onClick={() => set({ text_el: (d.text_el + "\n\n" + camp.hashtags).trim() })}>{L("Προσθήκη hashtags", "Add hashtags")}</button>}</div>}
         {["approved", "scheduled", "review"].includes(d.status) && !ro && <div className="box warn" style={{ marginTop: 8 }}>{L("Αν αλλάξετε κάτι, η ανάρτηση επιστρέφει για νέα έγκριση.", "If you change anything, the post goes back for a new approval.")}</div>}
@@ -231,7 +234,7 @@ export function Compose({ arg, arg2 }: { arg?: string; arg2?: string }) {
         <h2>{L("Βοηθός σύνταξης", "Writing assistant")}</h2>
         <p className="small muted" style={{ margin: "4px 0 8px" }}>{meta.ai_stub ? L("Δοκιμαστική λειτουργία: ο βοηθός δεν έχει συνδεθεί ακόμη και δίνει έτοιμες απαντήσεις.", "Test mode: the assistant is not connected yet and gives canned answers.") : L("Ο βοηθός προτείνει, εσείς αποφασίζετε. Τίποτα δεν αποθηκεύεται ούτε στέλνεται χωρίς εσάς.", "The assistant suggests, you decide. Nothing is saved or sent without you.")}</p>
         <div className="row"><input type="text" style={{ flex: "1 1 180px" }} value={topic} onChange={e => setTopic(e.target.value)} aria-label={L("Θέμα", "Topic")} placeholder={L("Θέμα, π.χ. «αντιγριπικό εμβόλιο για άνω των 65»", "Topic, e.g. “flu vaccine for people over 65”")} />
-          <button className="btn p" onClick={() => assist("draft", topic)}>{L("Πρόχειρο από τον βοηθό", "Draft from the assistant")}</button></div>
+          <button className="btn p" onClick={() => assist("draft", topic, d.campaign_id ? { campaign_id: d.campaign_id } : {})}>{L("Πρόχειρο από τον βοηθό", "Draft from the assistant")}</button></div>
         <p className="small muted" style={{ margin: "10px 0 0" }}>{L("Τα παρακάτω δουλεύουν πάνω στο «Κείμενο στα ελληνικά»:", "These work on the “Greek text” box:")}</p>
         <div className="row" style={{ marginTop: 4 }}>
           <button className="btn sm" onClick={() => assist("translate", d.text_el, { target: "English" })}>{L("Μετάφραση στα αγγλικά", "Translate to English")}</button>

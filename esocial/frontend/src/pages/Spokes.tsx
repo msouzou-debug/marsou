@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, toLocalInput, useApp } from "../ctx";
-import { Empty, Field, Modal, ask } from "../ui";
+import { Empty, Field, Modal, More, ask } from "../ui";
 import { StatementForm, Statements, today, ToneField, ToneFilter, TonePill, TONE_NOTE } from "./Inbox";
 
 const TONE: [string, string, string, string][] = [["neg", "Αρνητικές", "Negative", "#B3261E"], ["neu", "Ουδέτερες", "Neutral", "#5B6B7A"], ["pos", "Θετικές", "Positive", "#3F6B0F"], ["", "Χωρίς εκτίμηση", "Not rated", "#5B6B7A"]];
@@ -25,7 +25,7 @@ function Related({ id }: { id: number }) {
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => toast(L("Αντιγράφηκε.", "Copied.")), () => toast(L("Η αντιγραφή δεν έγινε. Επιλέξτε το κείμενο με το χέρι.", "Copy failed. Select the text by hand.")));
   if (!r.qa.length && !r.statements.length) return <p className="small muted" style={{ margin: 0 }}>{L("Δεν βρέθηκε συμφωνημένη απάντηση ή παλαιότερη δήλωση για αυτό το θέμα.", "No agreed answer or earlier statement was found on this subject.")}</p>;
   return <div className="stack" style={{ gap: 8 }}><b className="small">{L("Τι έχουμε ήδη για το θέμα", "What we already hold on the subject")}</b>
-    {r.qa.map((x: any) => <div key={"q" + x.id} className="rel"><div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}><span style={{ flex: 1, minWidth: 0 }}><span className="small muted">{L("Συμφωνημένη απάντηση", "Agreed answer")} · {x.topic}</span><br /><b>{x.question}</b></span><button type="button" className="btn sm" onClick={() => copy(x.answer)}>{L("Αντιγραφή", "Copy")}</button></div><div style={{ whiteSpace: "pre-wrap" }}>{x.answer}</div></div>)}
+    {r.qa.map((x: any) => <div key={"q" + x.id} className="rel"><div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}><span style={{ flex: 1, minWidth: 0 }}><span className="small muted">{x.holding ? L("Προσωρινή θέση", "Holding line") : L("Συμφωνημένη απάντηση", "Agreed answer")} · {x.topic}{x.holding && x.approved_by && L(` · εγκρίθηκε από ${x.approved_by}`, ` · approved by ${x.approved_by}`)}{x.holding && x.valid_until && L(` · ισχύει έως ${fmtDay(x.valid_until)}`, ` · valid until ${fmtDay(x.valid_until)}`)}</span><br /><b>{x.question}</b></span><button type="button" className="btn sm" onClick={() => copy(x.answer)}>{L("Αντιγραφή", "Copy")}</button></div><div style={{ whiteSpace: "pre-wrap" }}>{x.answer}</div></div>)}
     {r.statements.map((x: any) => <div key={"s" + x.id} className="rel"><div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}><span style={{ flex: 1, minWidth: 0 }}><span className="small muted">{L("Δήλωση", "Statement")} · {fmtDay(x.said_on)}{x.outlet && " · " + x.outlet}</span><br /><b>{x.topic}</b></span><button type="button" className="btn sm" onClick={() => copy(x.text)}>{L("Αντιγραφή", "Copy")}</button></div><div className="clamp" style={{ whiteSpace: "pre-wrap" }}>{x.text}</div></div>)}
   </div>;
 }
@@ -123,18 +123,18 @@ function Qa() {
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [q]);
   if (!d) return <p role="status">…</p>;
   const topics: string[] = Array.from(new Set(d.items.map((x: any) => x.topic)));
-  const save = (e: any) => { e.preventDefault(); const body = { topic: edit.topic, question: edit.question, answer: edit.answer };
+  const save = (e: any) => { e.preventDefault(); const body = { topic: edit.topic, question: edit.question, answer: edit.answer, holding: !!edit.holding, approved_by: edit.holding ? edit.approved_by || "" : "", valid_until: edit.holding && edit.valid_until ? edit.valid_until : null };
     (edit.id ? api.put(`/qa/${edit.id}`, body) : api.post("/qa", body)).then(() => { setEdit(null); toast(L("Αποθηκεύτηκε.", "Saved.")); load(); }).catch(err); };
   const del = async (x: any) => { if (await ask(L(`Διαγραφή της ερώτησης «${x.question}»;`, `Delete the question “${x.question}”?`))) api.del(`/qa/${x.id}`).then(load).catch(err); };
   const qaFile = (f: File) => setEdit((x: any) => x ? { ...x, file: f } : { topic: "", question: "", answer: "", file: f });
   const sheet = (t: string) => `${t}\n\n` + d.items.filter((x: any) => x.topic === t).map((x: any) => `Ε: ${x.question}\nΑ: ${x.answer}`).join("\n\n");
   return <div className="stack" {...(d.can_edit ? dropOn(qaFile) : {})}>
     <div className="card stack">
-      <p className="muted" style={{ margin: 0 }}>{L("Ανά θέμα, οι ερωτήσεις που κάνουν τα μέσα και η απάντηση που έχει συμφωνηθεί. Πριν από συνέντευξη, ανοίξτε το φύλλο του θέματος. Μην γράφετε στοιχεία ασθενών.", "By subject, the questions the media ask and the agreed answer. Before an interview, open the subject's sheet. Do not write patient details.")}</p>
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, ερώτηση, απάντηση", "Search subject, question, answer")} aria-label={L("Αναζήτηση στις ερωτήσεις", "Search the questions")} />
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ topic: "", question: "", answer: "" })}>+ {L("Νέα ερώτηση", "New question")}</button>}</div>
     </div>
     {d.templates > 0 && <div className="box warn">{L(`${d.templates} ερωτήσεις είναι πρότυπα του eSocial και όχι θέσεις του Οργανισμού. Δεν χρησιμοποιούνται στις πρόχειρες απαντήσεις. Πατήστε «Αλλαγή», γράψτε την απάντηση που έχει συμφωνηθεί στη θέση κάθε [να συμπληρωθεί: …] και αποθηκεύστε· τότε η ένδειξη φεύγει. Όσες δεν σας χρειάζονται, διαγράψτε τις.`, `${d.templates} questions are eSocial starter texts, not the Organisation's positions. They are not used in draft replies. Click “Edit”, write the agreed answer in place of each [να συμπληρωθεί: …] and save; the mark then goes. Delete those you do not need.`)}</div>}
+    {d.expired > 0 && <div className="box warn">{d.expired === 1 ? L("Μία προσωρινή θέση έχει λήξει και δεν προτείνεται πια στα ερωτήματα. Ανανεώστε την ημερομηνία της ή αντικαταστήστε τη με την οριστική απάντηση.", "One holding line has expired and is no longer offered on enquiries. Renew its date or replace it with the final answer.") : L(`${d.expired} προσωρινές θέσεις έχουν λήξει και δεν προτείνονται πια στα ερωτήματα. Ανανεώστε την ημερομηνία τους ή αντικαταστήστε τες με την οριστική απάντηση.`, `${d.expired} holding lines have expired and are no longer offered on enquiries. Renew their date or replace them with the final answer.`)}</div>}
     {d.can_edit && <MailDrop onFile={qaFile} />}
     {d.items.length === 0 && <div className="card"><Empty>{q ? L("Τίποτα με αυτή την αναζήτηση.", "Nothing matches this search.") : L("Δεν έχουν γραφτεί ακόμη ερωτήσεις και απαντήσεις.", "No questions and answers have been written yet.")}</Empty></div>}
     {topics.map(t => { const rows = d.items.filter((x: any) => x.topic === t); const tp = rows.filter((x: any) => x.template).length;
@@ -145,10 +145,12 @@ function Qa() {
             <button className="btn sm" onClick={() => navigator.clipboard?.writeText(sheet(t)).then(() => toast(L("Το φύλλο αντιγράφηκε.", "The sheet was copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))}>{L("Αντιγραφή φύλλου", "Copy the sheet")}</button>
             {d.can_edit && <button className="btn sm" onClick={() => setEdit({ topic: t, question: "", answer: "" })}>+ {L("Ερώτηση στο θέμα", "Question on this subject")}</button>}</div>
           {rows.map((x: any) => <details key={x.id} className="prev fold" open={!!q || undefined}>
-            <summary><b>{x.question}</b>{x.template && <span className="pill review">{L("Πρότυπο, θέλει έλεγχο", "Starter text, to be checked")}</span>}</summary>
+            <summary><b>{x.question}</b>{x.template && <span className="pill review">{L("Πρότυπο, θέλει έλεγχο", "Starter text, to be checked")}</span>}{x.holding && <span className={"pill " + (x.expired ? "changes" : "review")}>{x.expired ? L("Προσωρινή θέση, έληξε", "Holding line, expired") : L("Προσωρινή θέση", "Holding line")}</span>}</summary>
+            {x.holding && <div className="small muted" style={{ marginTop: 6 }}>{L(`Εγκρίθηκε από: ${x.approved_by}`, `Approved by: ${x.approved_by}`)}{x.valid_until ? L(` · ισχύει έως ${fmtDay(x.valid_until)}`, ` · valid until ${fmtDay(x.valid_until)}`) : L(" · χωρίς ημερομηνία λήξης", " · no end date")}</div>}
             <div lang="el" style={{ whiteSpace: "pre-wrap", margin: "8px 0" }}>{x.answer}</div>
             <div className="row"><span className="small muted">{L("Τελευταία αλλαγή", "Last changed")} {fmtDT(x.updated_at)}, {x.updated_by}</span><span className="sp" />
-              {d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></>}</div>
+              {d.can_edit && <button className="btn sm" onClick={() => setEdit({ ...x })}>{L("Αλλαγή", "Edit")}</button>}
+              <More label={L("Περισσότερες ενέργειες", "More actions")} items={[[L("Αντιγραφή απάντησης", "Copy the answer"), () => navigator.clipboard?.writeText(x.answer).then(() => toast(L("Αντιγράφηκε.", "Copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))], d.can_edit && [L("Διαγραφή", "Delete"), () => del(x), true]]} /></div>
           </details>)}
         </div>
       </details>; })}
@@ -160,6 +162,10 @@ function Qa() {
         <datalist id="qa-topics">{d.topics.map((t: string) => <option key={t} value={t} />)}</datalist></Field>
       <Field label={L("Ερώτηση", "Question")}><input className="w" type="text" value={edit.question} onChange={e => setEdit({ ...edit, question: e.target.value })} required minLength={3} maxLength={1000} /></Field>
       <Field label={L("Απάντηση", "Answer")} opt={L("η θέση του Οργανισμού, όπως έχει συμφωνηθεί. Πρόχειρο του βοηθού αποθηκεύεται μόνο αφού ελεγχθεί.", "the Organisation's position, as agreed. An assistant's draft is saved only after it has been checked.") + (edit.answer?.includes("[να συμπληρωθεί") ? L(" Όσο μένει κενό [να συμπληρωθεί: …], η απάντηση μετρά ως πρότυπο.", " While a [να συμπληρωθεί: …] gap remains, the answer counts as a starter text.") : "")}><textarea lang="el" value={edit.answer} onChange={e => setEdit({ ...edit, answer: e.target.value })} required minLength={3} maxLength={6000} style={{ minHeight: 140 }} /></Field>
+      <label className="check"><input type="checkbox" checked={!!edit.holding} onChange={e => setEdit({ ...edit, holding: e.target.checked })} /><span>{L("Προσωρινή θέση: ό,τι μπορεί να ειπωθεί μέχρι να υπάρχει η πλήρης απάντηση", "Holding line: what may be said until the full answer is ready")}</span></label>
+      {edit.holding && <div className="row"><Field label={L("Εγκρίθηκε από", "Approved by")}><input type="text" value={edit.approved_by || ""} onChange={e => setEdit({ ...edit, approved_by: e.target.value })} required minLength={2} maxLength={200} /></Field>
+        <Field label={L("Ισχύει έως", "Valid until")} opt={L("προαιρετικό· μετά δεν προτείνεται πια", "optional; after it the line is no longer offered")}><input type="date" value={edit.valid_until || ""} onChange={e => setEdit({ ...edit, valid_until: e.target.value })} /></Field></div>}
+      <p className="small muted" style={{ margin: 0 }}>{L("Μην γράφετε στοιχεία ασθενών.", "Do not write patient details.")}</p>
       <div className="row"><span className="sp" /><button type="button" className="btn" onClick={() => setEdit(null)}>{L("Ακύρωση", "Cancel")}</button><button className="btn p">{L("Αποθήκευση", "Save")}</button></div>
     </form></Modal>}
   </div>;
@@ -228,8 +234,15 @@ function Enquiries() {
   const [edit, setEdit] = useState<any>(null);
   const [tone, setTone] = useState("");
   const [shown, setShown] = useState<number | null>(null);
-  const load = () => api.get(`/enquiries?status=${status}&tone=${tone}&q=${encodeURIComponent(q)}`).then(setD).catch(err);
-  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, q, tone]);
+  const [mine, setMine] = useState(false);
+  const [people, setPeople] = useState<any[] | null>(null);   // the journalists list, when it is open
+  const [note, setNote] = useState("");
+  const load = () => api.get(`/enquiries?status=${status}&tone=${tone}&mine=${mine}&q=${encodeURIComponent(q)}`).then(setD).catch(err);
+  useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, q, tone, mine]);
+  useEffect(() => { setNote(""); }, [shown]);
+  /** One change to a saved enquiry, without opening the form. */
+  const put = (x: any, extra: any) => api.put(`/enquiries/${x.id}`, { journalist: x.journalist, outlet: x.outlet, contact: x.contact, topic: x.topic, question: x.question, deadline: x.deadline, status: x.status, answer: x.answer, draft: x.draft, tone: null, ...extra }).then(load).catch(err);
+  const addNote = (x: any) => { if (note.trim().length < 2) return; api.post(`/enquiries/${x.id}/notes`, { text: note.trim() }).then(() => { setNote(""); load(); }).catch(err); };
   if (!d) return <p role="status">…</p>;
   const save = (e: any) => { e.preventDefault();
     const body = { journalist: edit.journalist || "", outlet: edit.outlet || "", contact: edit.contact || "", topic: edit.topic, question: edit.question, deadline: edit.deadline ? new Date(edit.deadline).toISOString() : null, status: edit.status || "open", answer: edit.answer || "", draft: edit.draft || "", received_at: edit.id ? null : edit.received_at || null, tone: edit.tone || "" };
@@ -241,12 +254,22 @@ function Enquiries() {
   const enqFile = (f: File) => setEdit((x: any) => x ? { ...x, file: f } : { topic: "", question: "", status: "open", deadline: "", file: f });
   return <div className="stack" {...dropOn(enqFile)}>
     <div className="card stack">
-      <p className="muted" style={{ margin: 0 }}>{L(`Ανοιχτά ${d.open}, εκπρόθεσμα ${d.overdue}, λήγουν μέσα σε 24 ώρες ${d.due_24h}. Τα ανοιχτά μπαίνουν και στην ημερήσια ενημέρωση, χωρίς το όνομα και τα στοιχεία του δημοσιογράφου.`, `Open ${d.open}, overdue ${d.overdue}, due within 24 hours ${d.due_24h}. Open ones also go into the daily brief, without the journalist's name or contact details.`)}</p>
+      <p className="muted" style={{ margin: 0 }}>{L(`Ανοιχτά ${d.open} · εκπρόθεσμα ${d.overdue} · λήγουν μέσα σε 24 ώρες ${d.due_24h}`, `Open ${d.open} · overdue ${d.overdue} · due within 24 hours ${d.due_24h}`)}</p>
       <div className="row"><div className="seg" role="group" aria-label={L("Κατάσταση", "Status")}>{[["open", L("Ανοιχτά", "Open")], ["answered", L("Απαντημένα", "Answered")], ["declined", L("Χωρίς απάντηση", "Declined")], ["all", L("Όλα", "All")]].map(([k, lab]) => <button key={k} aria-pressed={status === k} onClick={() => setStatus(k)}>{lab}</button>)}</div>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στα ερωτήματα", "Search the enquiries")} />
         <ToneFilter value={tone} onChange={setTone} />
+        <label className="check" style={{ padding: 0, alignItems: "center" }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /><span>{L("Μόνο όσα χειρίζομαι", "Only mine")}</span></label>
+        <button className="btn" aria-pressed={!!people} onClick={() => people ? setPeople(null) : api.get("/enquiries/journalists").then((r: any) => setPeople(r.items)).catch(err)}>{L("Δημοσιογράφοι", "Journalists")}</button>
         <span className="sp" /><button className="btn p" onClick={() => setEdit({ topic: "", question: "", status: "open", deadline: "" })}>+ {L("Νέο ερώτημα", "New enquiry")}</button></div>
     </div>
+    {people && <div className="card stack"><div className="row"><b>{L("Δημοσιογράφοι και μέσα που έχουν ρωτήσει", "Journalists and outlets that have asked")} ({people.length})</b><span className="sp" /><button className="btn sm" onClick={() => setPeople(null)}>{L("Κλείσιμο", "Close")}</button></div>
+      <span className="small muted">{L("Η λίστα βγαίνει από τα ερωτήματα που έχουν καταγραφεί· δεν κρατιέται χωριστό αρχείο. Όταν το όνομα και τα στοιχεία σβηστούν από ένα παλιό ερώτημα, φεύγουν και από εδώ. Πατήστε μια γραμμή για να δείτε τα ερωτήματά του.", "The list is built from the logged enquiries; no separate record is kept. When the name and contact details are erased from an old enquiry, they go from here too. Click a row to see that person's enquiries.")}</span>
+      {people.length === 0 ? <Empty>{L("Κανένα ερώτημα με όνομα ή μέσο ακόμη.", "No enquiry with a name or outlet yet.")}</Empty> : <table className="t resp rows">
+        <thead><tr><th>{L("Δημοσιογράφος", "Journalist")}</th><th>{L("Μέσο", "Outlet")}</th><th>{L("Επικοινωνία", "Contact")}</th><th>{L("Ερωτήματα", "Enquiries")}</th><th>{L("Τελευταίο", "Latest")}</th><th>{L("Θέματα", "Subjects")}</th></tr></thead>
+        <tbody>{people.map((j: any, i: number) => <tr key={i} className="pick" onClick={() => { setQ(j.journalist || j.outlet); setStatus("all"); setPeople(null); }}>
+          <td data-l={L("Δημοσιογράφος", "Journalist")}>{j.journalist || "–"}</td><td data-l={L("Μέσο", "Outlet")}>{j.outlet || "–"}</td><td data-l={L("Επικοινωνία", "Contact")}>{j.contact || "–"}</td>
+          <td data-l={L("Ερωτήματα", "Enquiries")}><span>{j.n}{j.open > 0 && <span className="pill review" style={{ marginLeft: 6 }}>{L(`${j.open} ανοιχτά`, `${j.open} open`)}</span>}</span></td>
+          <td data-l={L("Τελευταίο", "Latest")} style={{ whiteSpace: "nowrap" }}>{fmtDT(j.last)}</td><td data-l={L("Θέματα", "Subjects")}>{j.topics.join(", ")}</td></tr>)}</tbody></table>}</div>}
     <MailDrop onFile={enqFile} />
     {d.items.length === 0 && <div className="card"><Empty>{L("Κανένα ερώτημα εδώ.", "No enquiries here.")}</Empty></div>}
     {d.items.length > 0 && <div className="card stack"><table className="t resp rows">
@@ -259,14 +282,24 @@ function Enquiries() {
           <td data-l={L("Θέμα", "Subject")}><span><button type="button" className="rowbtn" aria-expanded={on} onClick={e => { e.stopPropagation(); setShown(shown === x.id ? null : x.id); }}>{x.topic}</button>{x.status === "open" && x.draft && <span className="small muted"> · {L("υπάρχει πρόχειρη απάντηση", "a draft reply is waiting")}</span>}</span></td>
           <td data-l={L("Τόνος", "Tone")}><TonePill r={x} /></td>
           <td data-l={L("Προθεσμία", "Due")}><span>{x.deadline ? fmtDT(x.deadline) : "–"}{x.status === "open" && x.deadline && <><br /><Left at={x.deadline} /></>}</span></td>
-          <td data-l={L("Κατάσταση", "Status")}><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span></td></tr>,
+          <td data-l={L("Κατάσταση", "Status")}><span><span className={"pill " + EST[x.status][2]}>{L(EST[x.status][0], EST[x.status][1])}</span>{x.owner && <><br /><span className="small muted">{x.owner.name}</span></>}</span></td></tr>,
         on && <tr key={x.id + "d"} className="detail"><td colSpan={6}><div className="stack">
           <div className="small muted">{[x.journalist, x.outlet, x.contact].filter(Boolean).join(" · ") || L("Χωρίς στοιχεία δημοσιογράφου", "No journalist details")}</div>
           <div style={{ whiteSpace: "pre-wrap" }}>{x.question}</div>
           {x.status === "open" && <Related id={x.id} />}
+          <div className="row" style={{ gap: 6 }}><label className="small" htmlFor={"own" + x.id}><b>{L("Το χειρίζεται", "Handled by")}</b></label>
+            <select id={"own" + x.id} value={x.owner?.id || 0} onChange={e => put(x, { owner_id: Number(e.target.value) })}><option value={0}>{L("Κανείς ακόμη", "Nobody yet")}</option>{d.desk.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+            {x.owner?.id !== d.me && <button className="btn sm" onClick={() => put(x, { owner_id: d.me })}>{L("Το αναλαμβάνω", "I'll take it")}</button>}</div>
+          <div className="stack" style={{ gap: 6 }}><b className="small">{L("Εσωτερικές σημειώσεις", "Internal notes")} ({x.notes.length})</b>
+            {x.notes.length > 0 && <ul className="notes">{x.notes.map((n: any, i: number) => <li key={i}><span className="small muted">{fmtDT(n.at)} · {n.by}</span><br />{n.text}</li>)}</ul>}
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input className="w" type="text" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addNote(x); } }} maxLength={2000} placeholder={L("Πού βρίσκεται η απάντηση; π.χ. ζητήθηκαν στοιχεία από…", "Where does the answer stand? e.g. figures requested from…")} aria-label={L("Νέα εσωτερική σημείωση", "New internal note")} />
+              <button className="btn sm" disabled={note.trim().length < 2} onClick={() => addNote(x)}>{L("Προσθήκη", "Add")}</button></div>
+            <span className="small muted">{L("Οι σημειώσεις μένουν στο eSocial και δεν στέλνονται πουθενά. Μην γράφετε στοιχεία ασθενών.", "Notes stay in eSocial and are sent nowhere. Do not write patient details.")}</span></div>
           {x.answer && <div className="box info" style={{ whiteSpace: "pre-wrap" }}><span className="small muted">{L("Απάντηση", "Answer")}{x.closed_at && `, ${fmtDT(x.closed_at)}, ${x.closed_by}`}</span><br />{x.answer}</div>}
           <div className="row" style={{ gap: 6 }}><span className="sp" />{x.status === "open" && <button className="btn sm g" onClick={() => setEdit({ ...x, deadline: toLocalInput(x.deadline), status: "answered" })}>{L("Απαντήθηκε", "Answered")}</button>}
-            <button className="btn sm" onClick={() => open(x)}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(x)}>{L("Διαγραφή", "Delete")}</button></div>
+            <button className="btn sm" onClick={() => open(x)}>{L("Αλλαγή", "Edit")}</button>
+            <More label={L("Περισσότερες ενέργειες", "More actions")} items={[x.status === "open" && [L("Κλείσιμο χωρίς απάντηση", "Close without an answer"), async () => { if (await ask(L(`Να κλείσει χωρίς απάντηση το ερώτημα για «${x.topic}»;`, `Close the enquiry on “${x.topic}” without an answer?`))) put(x, { status: "declined" }); }],
+              x.status !== "open" && [L("Άνοιγμα ξανά", "Open again"), () => put(x, { status: "open" })], [L("Διαγραφή", "Delete"), () => del(x), true]]} /></div>
         </div></td></tr>]; })}</tbody></table>
       <p className="small muted" style={{ margin: 0 }}>{L(...TONE_NOTE)}</p></div>}
     {edit && <Modal wide title={edit.id ? L("Ερώτημα δημοσιογράφου", "Journalist's enquiry") : L("Νέο ερώτημα δημοσιογράφου", "New journalist's enquiry")} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
@@ -293,15 +326,57 @@ function Enquiries() {
   </div>;
 }
 
+/** One subject on one screen, for the day it runs hot: what is being said, what was asked, what was said and what is agreed. */
+function Topic() {
+  const { L, err, toast } = useApp();
+  const [q, setQ] = useState(() => { try { return sessionStorage.getItem("esocial.topic") || ""; } catch { return ""; } });
+  const [days, setDays] = useState(30);
+  const [d, setD] = useState<any>(null);
+  const [topics, setTopics] = useState<string[]>([]);
+  useEffect(() => { api.get("/qa").then((r: any) => setTopics(r.topics)).catch(() => {}); }, []);
+  useEffect(() => { if (q.trim().length < 2) { setD(null); return; }
+    const t = setTimeout(() => { try { sessionStorage.setItem("esocial.topic", q); } catch { /* private window */ } api.get(`/spokes/topic?days=${days}&q=${encodeURIComponent(q.trim())}`).then(setD).catch(err); }, 350); return () => clearTimeout(t); }, [q, days]);
+  const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => toast(L("Αντιγράφηκε.", "Copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")));
+  return <div className="stack">
+    <div className="card stack">
+      <div className="row"><input className="w" style={{ maxWidth: 320 }} type="text" list="topic-list" value={q} onChange={e => setQ(e.target.value)} placeholder={L("Θέμα, π.χ. ΤΑΕΠ, απεργία, λίστες αναμονής", "Subject, e.g. A&E, strike, waiting lists")} aria-label={L("Θέμα", "Subject")} autoFocus />
+        <datalist id="topic-list">{topics.map(t => <option key={t} value={t} />)}</datalist>
+        <div className="seg" role="group" aria-label={L("Περίοδος αναφορών", "Period for mentions")}>{[7, 30, 90].map(n => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{L(`${n} ημέρες`, `${n} days`)}</button>)}</div></div>
+      {!d && <span className="small muted">{L("Γράψτε μια λέξη του θέματος. Βλέπετε μαζί τι γράφεται, τι ρώτησαν οι δημοσιογράφοι, τι έχει δηλωθεί και τι έχει συμφωνηθεί.", "Type a word of the subject. You see together what is being said, what journalists asked, what was stated and what is agreed.")}</span>}
+    </div>
+    {d && <>
+      <div className="card"><div className="kpis">
+        <div className="kpi"><span className="small muted">{L("Αναφορές και ειδήσεις", "Mentions and news")}</span><b>{d.total}</b><span className="small muted">{L(`τελευταίες ${d.days} ημέρες`, `last ${d.days} days`)}</span></div>
+        {TONE.map(([k, el, en, col]) => <div className="kpi" key={k}><span className="small muted">{L(el, en)}</span><b style={{ color: col }}>{d.tone[k]}</b></div>)}
+        {d.can_edit && <div className="kpi"><span className="small muted">{L("Ερωτήματα δημοσιογράφων", "Journalists' enquiries")}</span><b>{d.enquiries.length}</b><span className="small muted">{L(`ανοιχτά ${d.enquiries.filter((e: any) => e.status === "open").length}`, `open ${d.enquiries.filter((e: any) => e.status === "open").length}`)}</span></div>}
+      </div></div>
+      <div className="card stack"><b>{L("Τι έχει συμφωνηθεί", "What is agreed")} ({d.qa.length})</b>
+        {d.qa.length === 0 ? <Empty>{L("Καμία συμφωνημένη απάντηση ή προσωρινή θέση για το θέμα.", "No agreed answer or holding line on this subject.")}</Empty>
+          : d.qa.map((x: any) => <div key={x.id} className="rel"><div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}><span style={{ flex: 1, minWidth: 0 }}><b>{x.question}</b>{x.holding && <span className="pill review" style={{ marginLeft: 6 }}>{L("Προσωρινή θέση", "Holding line")}</span>}</span><button type="button" className="btn sm" onClick={() => copy(x.answer)}>{L("Αντιγραφή", "Copy")}</button></div><div style={{ whiteSpace: "pre-wrap" }}>{x.answer}</div></div>)}</div>
+      <div className="card stack"><b>{L("Τι έχει δηλωθεί", "What was stated")} ({d.statements.length})</b>
+        {d.statements.length === 0 ? <Empty>{L("Καμία δήλωση για το θέμα.", "No statement on this subject.")}</Empty>
+          : d.statements.map((x: any) => <div key={x.id} className="rel"><div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}><span style={{ flex: 1, minWidth: 0 }}><span className="small muted">{fmtDay(x.said_on)}{x.outlet && " · " + x.outlet}{x.speaker && " · " + x.speaker}</span><br /><b>{x.topic}</b></span><button type="button" className="btn sm" onClick={() => copy(x.text)}>{L("Αντιγραφή", "Copy")}</button></div><div className="clamp" style={{ whiteSpace: "pre-wrap" }}>{x.text}</div></div>)}</div>
+      {d.can_edit && <div className="card stack"><div className="row"><b>{L("Τι ρώτησαν οι δημοσιογράφοι", "What journalists asked")} ({d.enquiries.length})</b><span className="sp" /><a className="btn sm" href="#/spokes/enq">{L("Στα ερωτήματα", "To the enquiries")}</a></div>
+        {d.enquiries.length === 0 ? <Empty>{L("Κανένα ερώτημα για το θέμα.", "No enquiry on this subject.")}</Empty>
+          : <ul className="plain">{d.enquiries.map((e: any) => <li key={e.id}><b>{e.topic}</b>{e.outlet && <span className="small muted"> · {e.outlet}</span>}{e.owner && <span className="small muted"> · {e.owner}</span>} <span className={"pill " + EST[e.status][2]}>{L(EST[e.status][0], EST[e.status][1])}</span>{e.status === "open" && e.deadline && <> <Left at={e.deadline} /></>}</li>)}</ul>}</div>}
+      <div className="card stack"><b>{L("Τι γράφεται", "What is being said")} ({d.total})</b>
+        {d.total > d.items.length && <span className="small muted">{L(`Φαίνονται οι ${d.items.length} πιο πρόσφατες.`, `The ${d.items.length} most recent are shown.`)}</span>}
+        {d.items.length === 0 ? <Empty>{L("Καμία αναφορά με αυτή τη λέξη στην περίοδο.", "No mention with this word in the period.")}</Empty>
+          : d.items.map((r: any) => <div key={r.id} className="prev"><div className="small muted">{fmtDT(r.received_at)}{r.author && " · " + r.author} <TonePill r={r} /></div><div className="txt" style={{ margin: "4px 0" }}>{r.text}</div>
+            <div className="row" style={{ gap: 6 }}>{r.url && <a className="btn sm" href={r.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα", "Open")}</a>}<a className="btn sm" href={`#/listen/${r.id}`}>{L("Στην Παρακολούθηση αναφορών", "In Listening")}</a></div></div>)}</div>
+    </>}
+  </div>;
+}
+
 export function Spokes({ arg }: { arg?: string }) {
   const { L, can } = useApp();
-  const tabs: [string, string][] = [["brief", L("Ενημέρωση", "Briefing")], ["st", L("Δηλώσεις", "Statements")], ["qa", L("Ερωτήσεις και απαντήσεις", "Questions and answers")]];
+  const tabs: [string, string][] = [["brief", L("Ενημέρωση", "Briefing")], ["topic", L("Εικόνα θέματος", "Subject view")], ["st", L("Δηλώσεις", "Statements")], ["qa", L("Ερωτήσεις και απαντήσεις", "Questions and answers")]];
   if (can("spokes.edit")) tabs.push(["enq", L("Ερωτήματα δημοσιογράφων", "Journalists' enquiries")]);
   const tab = tabs.some(t => t[0] === arg) ? arg! : "brief";
   const setTab = (k: string) => { location.hash = "#/spokes" + (k === "brief" ? "" : "/" + k); };
   useEffect(() => { document.querySelector(".ptabs button[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [tab]);
   return <div className="stack">
     <div className="ptabs" role="group" aria-label={L("Προβολή", "View")}>{tabs.map(([k, lab]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{lab}</button>)}</div>
-    {tab === "brief" && <Briefing onTab={setTab} />}{tab === "st" && <Statements />}{tab === "qa" && <Qa />}{tab === "enq" && <Enquiries />}
+    {tab === "brief" && <Briefing onTab={setTab} />}{tab === "st" && <Statements />}{tab === "qa" && <Qa />}{tab === "enq" && <Enquiries />}{tab === "topic" && <Topic />}
   </div>;
 }

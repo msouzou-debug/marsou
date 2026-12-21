@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, useApp } from "../ctx";
-import { Empty, Field, Modal, ask } from "../ui";
+import { Empty, Field, Modal, More, ask } from "../ui";
 
 const ST: Record<string, [string, string, string]> = {
   new: ["Νέο", "New", "review"], progress: ["Σε εξέλιξη", "In progress", "scheduled"], answered: ["Απαντήθηκε", "Answered", "approved"],
@@ -95,7 +95,7 @@ export function StatementForm({ st, onDone, onClose }: { st: any; onDone: () => 
 }
 
 export function Statements() {
-  const { L, err } = useApp();
+  const { L, err, toast } = useApp();
   const [d, setD] = useState<any>(null);
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<any>(null);
@@ -107,7 +107,6 @@ export function Statements() {
   const del = async (s: any) => { if (await ask(L(`Διαγραφή της δήλωσης για «${s.topic}»;`, `Delete the statement on “${s.topic}”?`))) api.del(`/statements/${s.id}`).then(load).catch(err); };
   return <div className="stack">
     <div className="card stack">
-      <p className="muted" style={{ margin: 0 }}>{L("Οι δηλώσεις του Οργανισμού στα μέσα: τι ειπώθηκε, πού και πότε. Πριν από νέα δήλωση για το ίδιο θέμα, δείτε τι έχει ήδη ειπωθεί.", "The Organisation's statements to the media: what was said, where and when. Before a new statement on the same subject, check what has already been said.")}</p>
       <div className="row"><input className="w" style={{ maxWidth: 280 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση σε θέμα, κείμενο, μέσο", "Search subject, text, outlet")} aria-label={L("Αναζήτηση στις δηλώσεις", "Search the statements")} />
         <ToneFilter value={tone} onChange={setTone} />
         <span className="sp" />{d.can_edit && <button className="btn p" onClick={() => setEdit({ said_on: today(), channel: "press", topic: "", text: "" })}>+ {L("Καταγραφή δήλωσης", "Record a statement")}</button>}</div>
@@ -125,7 +124,8 @@ export function Statements() {
           <div lang="el" style={{ whiteSpace: "pre-wrap" }}>{s.text}</div>
           <div className="row">{s.file_name && <a className="btn sm" href={`/api/statements/${s.id}/file`} download>{L("Έγγραφο: ", "Document: ")}{s.file_name}</a>}{s.url && <a className="btn sm" href={s.url} target="_blank" rel="noopener noreferrer">{L("Άνοιγμα συνδέσμου", "Open the link")}</a>}
             {s.inbox_item_id && <a className="btn sm" href={`#/listen/${s.inbox_item_id}`}>{L("Η είδηση που την προκάλεσε", "The item it answers")}</a>}
-            <span className="sp" />{d.can_edit && <><button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button><button className="btn sm d" onClick={() => del(s)}>{L("Διαγραφή", "Delete")}</button></>}</div>
+            <span className="sp" />{d.can_edit && <button className="btn sm" onClick={() => setEdit({ ...s })}>{L("Αλλαγή", "Edit")}</button>}
+            <More label={L("Περισσότερες ενέργειες", "More actions")} items={[[L("Αντιγραφή κειμένου", "Copy the text"), () => navigator.clipboard?.writeText(s.text).then(() => toast(L("Αντιγράφηκε.", "Copied.")), () => toast(L("Η αντιγραφή δεν έγινε.", "Copy failed.")))], d.can_edit && [L("Διαγραφή", "Delete"), () => del(s), true]]} /></div>
         </div></td></tr>]; })}</tbody></table>
       <p className="small muted" style={{ margin: 0 }}>{L(...TONE_NOTE)}</p></div>}
     {edit && <StatementForm st={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); }} />}
@@ -275,9 +275,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
   return <div className="stack">
     <div className="card stack">
-      <p className="muted" style={{ margin: 0 }}>{listen
-        ? L(`Αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις με τις λέξεις: ${data.keywords}. Δεν φαίνονται ιδιωτικά προφίλ και κλειστές ομάδες.`, `Other people's posts that mention an SHSO account, and news items with the words: ${data.keywords}. Private profiles and closed groups are not visible.`)
-        : L("Δημόσια σχόλια κάτω από τις αναρτήσεις του ΟΚΥπΥ. Η απάντηση γράφεται στο δίκτυο· εδώ φαίνεται ποιος τη χειρίζεται και σε ποιο στάδιο βρίσκεται. Προσωπικά μηνύματα δεν έρχονται στο eSocial.", "Public comments under SHSO posts. The reply is written on the network; this screen shows who handles it and where it stands. Private messages do not come into eSocial.")}</p>
+      {listen && <p className="small muted" style={{ margin: 0 }}>{L(`Λέξεις παρακολούθησης: ${data.keywords}`, `Listening keywords: ${data.keywords}`)}</p>}
       {listen && <div className="row"><span className="small muted">{run ? L(`Τελευταία συλλογή ${fmtDT(run.at)}. Ειδήσεις: ${part(run.feeds)}. Meta: ${part(run.meta)}.`, `Last collection ${fmtDT(run.at)}. News: ${part(run.feeds)}. Meta: ${part(run.meta)}.`) : L("Δεν έχει γίνει ακόμη συλλογή.", "No collection has run yet.")}</span>
         <span className="sp" />{can("inbox.assign") && <button className="btn sm" disabled={busy} onClick={() => { setBusy(true); api.post("/inbox/collect").then((r: any) => { toast(L(`Ειδήσεις: ${part(r.feeds)}. Meta: ${part(r.meta)}.`, `News: ${part(r.feeds)}. Meta: ${part(r.meta)}.`)); load(); }).catch(err).finally(() => setBusy(false)); }}>{L("Συλλογή τώρα", "Collect now")}</button>}</div>}
       {listen && run && [...(run.feeds?.errors || []), ...(run.meta?.errors || [])].length > 0 && <details className="small"><summary>{L("Τι δεν διαβάστηκε", "What could not be read")}</summary><ul style={{ margin: "6px 0", paddingLeft: 18 }}>{[...(run.feeds?.errors || []), ...(run.meta?.errors || [])].map((e: string, i: number) => <li key={i}>{e}</li>)}</ul></details>}

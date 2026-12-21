@@ -3,7 +3,7 @@ import { api } from "../api";
 import { fmtDay, useApp } from "../ctx";
 import { Empty, Modal, ask } from "../ui";
 
-export type Folder = { id: number; parent_id: number | null; name: string; count: number };
+export type Folder = { id: number; parent_id: number | null; name: string; count: number; shared?: boolean; shelf?: string; can_edit?: boolean };
 /** The user's folders as a flat list in tree order, each with its depth. */
 export function tree(list: Folder[]): (Folder & { depth: number })[] {
   const out: (Folder & { depth: number })[] = [];
@@ -46,19 +46,58 @@ export function FolderBar({ folders, cur, setCur, reload }: { folders: Folder[];
   </div>;
 }
 
+/** The team folders: the groups inside Logos, or what sits inside the open team folder. Everyone sees them. */
+export function TeamBar({ team, cur, setCur, logo, loose, setLoose, reload }: { team: Folder[]; cur: number; setCur: (id: number) => void; logo: boolean; loose: boolean; setLoose: (b: boolean) => void; reload: () => void }) {
+  const { L, can, err, toast } = useApp();
+  const sel = team.find(f => f.id === cur);
+  if (!sel && !logo) return null;
+  const path: Folder[] = []; for (let f = sel; f; f = team.find(x => x.id === f!.parent_id)) path.unshift(f);
+  const kids = team.filter(f => sel ? f.parent_id === sel.id : f.parent_id === null && f.shelf === "logo").sort((a, b) => a.name.localeCompare(b.name, "el", { numeric: true }));
+  const mayAdd = sel ? can("lib.upload") : can("admin.settings");
+  const add = async () => {
+    const name = prompt(sel ? L(`Όνομα υποφακέλου μέσα στο «${sel.name}»`, `Name of the subfolder inside “${sel.name}”`) : L("Όνομα νέας ομάδας λογοτύπων", "Name of the new logo group"));
+    if (!name?.trim()) return;
+    try { await api.post("/folders", sel ? { name, parent_id: sel.id } : { name, shared: true, shelf: "logo" }); reload(); } catch (e) { err(e); }
+  };
+  const rename = async () => {
+    const name = prompt(L("Νέο όνομα φακέλου", "New folder name"), sel!.name);
+    if (!name?.trim() || name === sel!.name) return;
+    try { await api.put(`/folders/${cur}`, { name }); reload(); } catch (e) { err(e); }
+  };
+  const del = async () => {
+    if (!await ask(L(`Διαγραφή του φακέλου «${sel!.name}» και των υποφακέλων του για όλη την ομάδα; Τα αρχεία μένουν στη βιβλιοθήκη.`, `Delete the folder “${sel!.name}” and its subfolders for the whole team? The files stay in the library.`))) return;
+    try { await api.del(`/folders/${cur}`); setCur(sel!.parent_id || 0); reload(); toast(L("Ο φάκελος διαγράφηκε. Τα αρχεία έμειναν στη βιβλιοθήκη.", "Folder deleted. The files stayed in the library.")); } catch (e) { err(e); }
+  };
+  return <div className="row teambar" role="group" aria-label={L("Φάκελοι της ομάδας", "Team folders")}>
+    {logo && <button type="button" className="chip" aria-pressed={!sel && !loose} onClick={() => { setCur(0); setLoose(false); }}>{L("Όλα τα λογότυπα", "All logos")}</button>}
+    {path.map((f, i) => <button key={f.id} type="button" className="chip" aria-pressed={i === path.length - 1} onClick={() => setCur(f.id)}>{i > 0 || logo ? "› " : ""}{f.name}</button>)}
+    {kids.map(f => <button key={f.id} type="button" className="chip" aria-pressed={false} onClick={() => { setLoose(false); setCur(f.id); }}>{sel ? "▸ " : ""}{f.name} <span className="n">{f.count}</span></button>)}
+    {logo && !sel && <button type="button" className="chip" aria-pressed={loose} onClick={() => setLoose(!loose)}>{L("Χωρίς ομάδα", "Not in a group")}</button>}
+    {mayAdd && <button className="btn sm" onClick={add}>+ {sel ? L("Υποφάκελος", "Subfolder") : L("Ομάδα", "Group")}</button>}
+    {sel?.can_edit && <><button className="btn sm" onClick={rename}>{L("Μετονομασία", "Rename")}</button>
+      <button className="btn sm d" onClick={del}>{L("Διαγραφή φακέλου", "Delete folder")}</button></>}
+    {sel && <span className="small muted">{can("lib.upload") ? L("Φάκελος της ομάδας: τον βλέπουν όλοι. Ό,τι ανεβάσετε τώρα μπαίνει και εδώ.", "Team folder: everyone sees it. What you upload now also goes here.") : L("Φάκελος της ομάδας: τον βλέπουν όλοι.", "Team folder: everyone sees it.")}</span>}
+  </div>;
+}
+
 /** Tick the folders a file sits in. Each tick is saved at once. */
 export function FolderPick({ asset, folders, onClose, onChange }: { asset: any; folders: Folder[]; onClose: () => void; onChange: () => void }) {
-  const { L, B, err } = useApp();
+  const { L, B, can, err } = useApp();
   const [on, setOn] = useState<number[]>(asset.folders || []);
   const flip = async (id: number) => {
     const has = on.includes(id);
     try { await (has ? api.del(`/folders/${id}/assets/${asset.id}`) : api.put(`/folders/${id}/assets/${asset.id}`)); setOn(has ? on.filter(x => x !== id) : [...on, id]); onChange(); } catch (e) { err(e); }
   };
+  const mine = folders.filter(f => !f.shared), top = folders.filter(f => f.shared && !f.shelf), groups = folders.filter(f => f.shared && f.shelf === "logo");
+  const ticks = (list: Folder[]) => tree(list).map(f => <label key={f.id} className="check" style={{ padding: 0, marginLeft: f.depth * 22 }}>
+    <input type="checkbox" checked={on.includes(f.id)} onChange={() => flip(f.id)} /><span>{f.name}</span></label>);
+  const teamOk = can("lib.upload");
   return <Modal title={L("Φάκελοι: ", "Folders: ") + B(asset)} onClose={onClose}>
-    {folders.length === 0 ? <Empty>{L("Δεν έχετε φακέλους. Φτιάξτε έναν με το «Νέος φάκελος» πάνω από τα αρχεία.", "You have no folders. Make one with “New folder” above the files.")}</Empty>
-      : <div className="stack" role="group" aria-label={L("Οι φάκελοί μου", "My folders")}>{tree(folders).map(f => <label key={f.id} className="check" style={{ padding: 0, marginLeft: f.depth * 22 }}>
-        <input type="checkbox" checked={on.includes(f.id)} onChange={() => flip(f.id)} /><span>{f.name}</span></label>)}</div>}
-    <p className="small muted">{L("Το αρχείο μένει στην κοινή βιβλιοθήκη. Ο φάκελος είναι μόνο δική σας ταξινόμηση.", "The file stays in the shared library. The folder is only your own filing.")}</p>
+    {teamOk && asset.brand && groups.length > 0 && <div className="stack" role="group" aria-label={L("Ομάδα λογοτύπων", "Logo group")}><b className="small">{L("Ομάδα λογοτύπων", "Logo group")}</b>{ticks(groups)}</div>}
+    {teamOk && top.length > 0 && <div className="stack" role="group" aria-label={L("Φάκελοι της ομάδας", "Team folders")}><b className="small">{L("Φάκελοι της ομάδας (τους βλέπουν όλοι)", "Team folders (everyone sees them)")}</b>{ticks(top)}</div>}
+    <div className="stack" role="group" aria-label={L("Οι φάκελοί μου", "My folders")}><b className="small">{L("Οι φάκελοί μου (τους βλέπω μόνο εγώ)", "My folders (only I see them)")}</b>
+      {mine.length === 0 ? <span className="small muted">{L("Δεν έχετε δικούς σας φακέλους. Φτιάξτε έναν με το «Νέος φάκελος» πάνω από τα αρχεία.", "You have no folders of your own. Make one with “New folder” above the files.")}</span> : ticks(mine)}</div>
+    <p className="small muted">{L("Το αρχείο μένει στη βιβλιοθήκη και μπορεί να βρίσκεται σε περισσότερους από έναν φακέλους.", "The file stays in the library and can sit in more than one folder.")}</p>
     <div className="row"><span className="sp" /><button className="btn p" onClick={onClose}>{L("Κλείσιμο", "Close")}</button></div>
   </Modal>;
 }

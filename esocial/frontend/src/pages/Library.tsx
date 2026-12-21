@@ -3,7 +3,7 @@ import { api } from "../api";
 import { fmtDay, fsz, KIND, useApp } from "../ctx";
 import { Empty, Field, ICON, Modal, ask } from "../ui";
 import { CardMaker } from "./Cards";
-import { BrandGuide, Folder, FolderBar, FolderPick } from "./LibraryExtras";
+import { BrandGuide, Folder, FolderBar, FolderPick, TeamBar } from "./LibraryExtras";
 
 export function ConsentLine({ a }: { a: any }) {
   const { L } = useApp();
@@ -209,7 +209,15 @@ export function Library() {
   const { L, B, meta, can, err, toast } = useApp();
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(""); const [shelf, setShelf] = useState(""); const [counts, setCounts] = useState<any>({});
-  const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0);
+  const [folders, setFolders] = useState<Folder[]>([]); const [folder, setFolder] = useState(0); const [loose, setLoose] = useState(false);
+  const mine = folders.filter(f => !f.shared), team = folders.filter(f => f.shared), tops = team.filter(f => !f.parent_id && !f.shelf);
+  const groupIds = team.filter(f => f.shelf === "logo").map(f => f.id);
+  const topOf = (id: number) => { let f = team.find(x => x.id === id); while (f?.parent_id) f = team.find(x => x.id === f!.parent_id); return f?.id || 0; };
+  const addTop = async () => {
+    const name = prompt(L("Όνομα νέου φακέλου της ομάδας. Θα τον βλέπουν όλοι.", "Name of the new team folder. Everyone will see it."));
+    if (!name?.trim()) return;
+    try { const f = await api.post("/folders", { name, shared: true }); loadFolders(); setShelf(""); setFolder(f.id); } catch (e) { err(e); }
+  };
   const loadFolders = () => api.get("/folders").then(setFolders).catch(err);
   useEffect(() => { loadFolders(); }, []);
   const [modal, setModal] = useState<any>(null);
@@ -235,12 +243,15 @@ export function Library() {
       {can("lib.upload") && <button className="btn p" onClick={() => setModal({ upload: true })}>+ {L("Ανέβασμα αρχείου", "Upload file")}</button>}
     </div>
     <div className="shelves" role="group" aria-label={L("Φάκελοι της βιβλιοθήκης", "Library folders")}>
-      {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k} onClick={() => setShelf(k)}>{k ? ICON.folder : ICON.stack}{L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
+      {SHELF.map(([k, el, en]) => <button key={k} type="button" aria-pressed={shelf === k && !topOf(folder)} onClick={() => { setShelf(k); setLoose(false); if (team.some(f => f.id === folder)) setFolder(0); }}>{k ? ICON.folder : ICON.stack}{L(el, en)} <span className="n">{counts[k || "all"] ?? ""}</span></button>)}
+      {tops.map(f => <button key={f.id} type="button" aria-pressed={topOf(folder) === f.id} onClick={() => { setShelf(""); setLoose(false); setFolder(f.id); }}>{ICON.folder}{f.name} <span className="n">{f.count}</span></button>)}
+      {can("admin.settings") && <button type="button" className="addshelf" aria-pressed={false} onClick={addTop} title={L("Νέος φάκελος της ομάδας", "New team folder")}>+ {L("Φάκελος", "Folder")}</button>}
     </div>
     {SHELF.find(x => x[0] === shelf)?.[3] && <p className="small muted" style={{ margin: 0 }}>{L(SHELF.find(x => x[0] === shelf)![3]!, SHELF.find(x => x[0] === shelf)![4]!)}</p>}
-    <FolderBar folders={folders} cur={folder} setCur={setFolder} reload={loadFolders} />
+    <TeamBar team={team} cur={folder} setCur={setFolder} logo={shelf === "logo"} loose={loose} setLoose={setLoose} reload={loadFolders} />
+    <FolderBar folders={mine} cur={folder} setCur={id => { setLoose(false); setFolder(id); }} reload={loadFolders} />
     {rows && rows.length === 0 && <div className="card"><Empty>{folder ? L("Ο φάκελος είναι άδειος. Πατήστε «Φάκελοι» σε ένα αρχείο της βιβλιοθήκης για να το βάλετε εδώ, ή ανεβάστε αρχεία τώρα.", "The folder is empty. Click “Folders” on a library file to put it here, or upload files now.") : L("Δεν βρέθηκαν αρχεία.", "No files found.")}</Empty></div>}
-    <div className="lib">{(rows || []).map(a => <article key={a.id} className="asset">
+    <div className="lib">{(rows || []).filter(a => !(loose && shelf === "logo") || !(a.folders || []).some((i: number) => groupIds.includes(i))).map(a => <article key={a.id} className="asset">
       <a className="pic" href={`/api/assets/${a.id}/file`} target="_blank" rel="noreferrer" aria-label={L("Προβολή αρχείου ", "View file ") + B(a)}>
         {a.has_thumb ? <img src={`/api/assets/${a.id}/thumb`} alt={B(a, "alt")} loading="lazy" /> : <span>{L(...KIND[a.kind])}</span>}</a>
       <div className="in">

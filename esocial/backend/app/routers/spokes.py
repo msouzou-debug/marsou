@@ -1,5 +1,5 @@
 """The spokesperson's screen: the media picture, prepared questions and answers, journalists' enquiries."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -7,12 +7,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, audit, auth, faq, inbox, mailfile, spokes
+from .. import ai, audit, auth, faq, inbox, mailfile, rules, spokes
 from . import library
-from ..common import iso
+from ..common import TZ, iso
 from ..config import settings
 from ..db import get_db, now
-from ..models import Enquiry, QaItem, Statement, User
+from ..models import Enquiry, InboxItem, QaItem, Statement, User, UserRole
 
 router = APIRouter(prefix="/api", tags=["spokes"])
 view, edit = auth.require("spokes.view"), auth.require("spokes.edit")
@@ -64,10 +64,26 @@ class QaIn(BaseModel):
     topic: str = Field(min_length=2, max_length=200)
     question: str = Field(min_length=3, max_length=1000)
     answer: str = Field(min_length=3, max_length=6000)
+    holding: bool = False                      # a holding line: what may be said until the full answer is ready
+    approved_by: str = Field("", max_length=200)
+    valid_until: Optional[date] = None
+
+
+def expired(r: QaItem) -> bool:
+    return bool(r.holding and r.valid_until and r.valid_until < now().astimezone(TZ).date())
 
 
 def _qa(r: QaItem) -> dict:
-    return {"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer, "template": bool(r.template), "updated_by": r.updated_by, "updated_at": iso(r.updated_at)}
+    return {"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer, "template": bool(r.template), "updated_by": r.updated_by, "updated_at": iso(r.updated_at),
+            "holding": bool(r.holding), "approved_by": r.approved_by or "", "valid_until": r.valid_until.isoformat() if r.valid_until else None, "expired": expired(r)}
+
+
+def _qa_fill(r: QaItem, body: QaIn, user: User):
+    if body.holding and len(body.approved_by.strip()) < 2:
+        raise HTTPException(422, "A holding line needs the name of who approved it")
+    r.topic, r.question, r.answer, r.updated_by, r.updated_at = body.topic.strip(), body.question.strip(), body.answer.strip(), user.email, now()
+    r.holding, r.approved_by, r.valid_until = body.holding, body.approved_by.strip() if body.holding else "", body.valid_until if body.holding else None
+    r.template = faq.GAP in r.answer   # saved by a person with no gap left: from now on it is the agreed answer
 
 
 @router.get("/qa")
@@ -76,15 +92,16 @@ def qa_list(q: str = "", user: User = Depends(view), db: Session = Depends(get_d
     if q.strip():
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.question, r.answer)))]
-    return {"items": [_qa(r) for r in rows], "templates": sum(1 for r in rows if r.template), "can_edit": bool(auth.grant(user, "spokes.edit")), "topics": sorted({r.topic for r in rows} | set(inbox.topics()))}
+    return {"items": [_qa(r) for r in rows], "templates": sum(1 for r in rows if r.template), "expired": sum(1 for r in rows if expired(r)), "can_edit": bool(auth.grant(user, "spokes.edit")), "topics": sorted({r.topic for r in rows} | set(inbox.topics()))}
 
 
 @router.post("/qa", status_code=201)
 def qa_add(body: QaIn, user: User = Depends(edit), db: Session = Depends(get_db)):
-    r = QaItem(topic=body.topic.strip(), question=body.question.strip(), answer=body.answer.strip(), updated_by=user.email, template=faq.GAP in body.answer)
+    r = QaItem()
+    _qa_fill(r, body, user)
     db.add(r)
     db.flush()
-    audit.log(db, user, "qa.create", "qa", r.id, None, body.model_dump())
+    audit.log(db, user, "qa.create", "qa", r.id, None, body.model_dump(mode="json"))
     return _qa(r)
 
 
@@ -94,9 +111,8 @@ def qa_edit(qid: int, body: QaIn, user: User = Depends(edit), db: Session = Depe
     if not r:
         raise HTTPException(404, "Not found")
     before = _qa(r)
-    r.topic, r.question, r.answer, r.updated_by, r.updated_at = body.topic.strip(), body.question.strip(), body.answer.strip(), user.email, now()
-    r.template = faq.GAP in r.answer   # saved by a person with no gap left: from now on it is the agreed answer
-    audit.log(db, user, "qa.update", "qa", r.id, before, body.model_dump())
+    _qa_fill(r, body, user)
+    audit.log(db, user, "qa.update", "qa", r.id, before, body.model_dump(mode="json"))
     return _qa(r)
 
 
@@ -122,13 +138,25 @@ class EnquiryIn(BaseModel):
     draft: str = Field("", max_length=8000)
     received_at: Optional[datetime] = None   # from an imported e-mail; otherwise the time of logging
     tone: Optional[str] = Field(None, pattern="^(pos|neu|neg|)$")   # None: leave as it is
+    owner_id: Optional[int] = None   # None: leave as it is; 0: nobody
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=2, max_length=2000)
 
 
 def _enq(e: Enquiry, at: datetime) -> dict:
     return {"id": e.id, "received_at": iso(e.received_at), "journalist": e.journalist, "outlet": e.outlet, "contact": e.contact, "topic": e.topic,
             "question": e.question, "tone": e.tone or "", "tone_by": e.tone_by or "", "deadline": iso(e.deadline) if e.deadline else None, "status": e.status, "answer": e.answer, "draft": e.draft or "",
             "closed_at": iso(e.closed_at) if e.closed_at else None, "closed_by": e.closed_by, "created_by": e.created_by,
-            "overdue": bool(e.status == "open" and e.deadline and e.deadline < at)}
+            "overdue": bool(e.status == "open" and e.deadline and e.deadline < at),
+            "owner": {"id": e.owner.id, "name": e.owner.name} if e.owner else None, "notes": e.notes or []}
+
+
+def desk(db: Session) -> list[User]:
+    """The people who may work an enquiry, to pick an owner from."""
+    roles = [r for r, v in rules.PMAP["spokes.edit"].items() if v == "y"]
+    return list(db.scalars(select(User).join(UserRole).where(UserRole.role.in_(roles), User.active).order_by(User.name)).unique())
 
 
 def set_tone(r, tone: Optional[str], text_changed: bool):
@@ -139,7 +167,12 @@ def set_tone(r, tone: Optional[str], text_changed: bool):
         r.tone, r.tone_by = "", ""
 
 
-def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
+def _enq_fill(e: Enquiry, body: EnquiryIn, user: User, db: Session):
+    if body.owner_id is not None:
+        who = db.get(User, body.owner_id) if body.owner_id else None
+        if body.owner_id and (not who or not who.active or not auth.grant(who, "spokes.edit")):
+            raise HTTPException(422, "This person cannot work enquiries")
+        e.owner_id, e.owner = (who.id if who else None), who
     if body.status not in ("open", "answered", "declined"):
         raise HTTPException(422, "Unknown status")
     if body.status == "answered" and len(body.answer.strip()) < 3:
@@ -158,13 +191,15 @@ def _enq_fill(e: Enquiry, body: EnquiryIn, user: User):
 
 
 @router.get("/enquiries")
-def enquiries(status: str = "open", q: str = "", tone: str = "", user: User = Depends(edit), db: Session = Depends(get_db)):
+def enquiries(status: str = "open", q: str = "", tone: str = "", mine: bool = False, user: User = Depends(edit), db: Session = Depends(get_db)):
     """Journalists' names and contact details are here, so only those who work the desk see the log."""
     sel = select(Enquiry)
     if status in ("open", "answered", "declined"):
         sel = sel.where(Enquiry.status == status)
     if tone in ("pos", "neu", "neg", "none"):
         sel = sel.where(Enquiry.tone == ("" if tone == "none" else tone))
+    if mine:
+        sel = sel.where(Enquiry.owner_id == user.id)
     rows = db.scalars(sel.order_by(Enquiry.received_at.desc()).limit(500)).all()
     if status == "open":
         rows.sort(key=lambda e: (e.deadline is None, e.deadline or e.received_at))
@@ -173,14 +208,44 @@ def enquiries(status: str = "open", q: str = "", tone: str = "", user: User = De
         rows = [r for r in rows if needle in inbox.fold(" ".join((r.topic, r.question, r.outlet, r.journalist, r.answer)))]
     at = now()
     c = spokes.enquiry_counts(db, at, at, at)
-    return {"items": [_enq(e, at) for e in rows], "open": c["open"], "overdue": c["overdue"], "due_24h": c["due_24h"]}
+    return {"items": [_enq(e, at) for e in rows], "open": c["open"], "overdue": c["overdue"], "due_24h": c["due_24h"],
+            "desk": [{"id": u.id, "name": u.name} for u in desk(db)], "me": user.id}
+
+
+@router.get("/enquiries/journalists")
+def journalists(user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Who has asked before, built from the enquiries log itself: nothing is stored twice, and a name blanked
+    after the retention period drops out of this list too."""
+    out: dict[tuple, dict] = {}
+    at = now()
+    for e in db.scalars(select(Enquiry).order_by(Enquiry.received_at.desc()).limit(2000)):
+        if not (e.journalist or e.outlet):
+            continue
+        j = out.setdefault((inbox.fold(e.journalist), inbox.fold(e.outlet)), {"journalist": e.journalist, "outlet": e.outlet, "contact": "", "n": 0, "open": 0, "last": iso(e.received_at), "topics": []})
+        j["n"] += 1
+        j["open"] += e.status == "open"
+        j["contact"] = j["contact"] or e.contact
+        if len(j["topics"]) < 3 and e.topic not in j["topics"]:
+            j["topics"].append(e.topic)
+    return {"items": sorted(out.values(), key=lambda j: (-j["open"], inbox.fold(j["journalist"] or j["outlet"]))), "at": iso(at)}
+
+
+@router.post("/enquiries/{eid}/notes", status_code=201)
+def enquiry_note(eid: int, body: NoteIn, user: User = Depends(edit), db: Session = Depends(get_db)):
+    """An internal note on how the answer is coming along. It is never part of what is sent."""
+    e = db.get(Enquiry, eid)
+    if not e:
+        raise HTTPException(404, "Not found")
+    e.notes = [*(e.notes or []), {"at": iso(now()), "by": user.name, "text": body.text.strip()}]
+    audit.log(db, user, "enquiry.note", "enquiry", e.id, None, {"chars": len(body.text)})
+    return _enq(e, now())
 
 
 @router.post("/enquiries", status_code=201)
 def enquiry_add(body: EnquiryIn, user: User = Depends(edit), db: Session = Depends(get_db)):
     got = body.received_at if body.received_at and body.received_at.tzinfo and body.received_at <= now() else None
     e = Enquiry(created_by=user.email, received_at=got or now())
-    _enq_fill(e, body, user)
+    _enq_fill(e, body, user, db)
     db.add(e)
     db.flush()
     audit.log(db, user, "enquiry.create", "enquiry", e.id, None, {"topic": e.topic, "outlet": e.outlet, "deadline": iso(e.deadline) if e.deadline else None})
@@ -193,7 +258,7 @@ def enquiry_edit(eid: int, body: EnquiryIn, user: User = Depends(edit), db: Sess
     if not e:
         raise HTTPException(404, "Not found")
     before = {"status": e.status, "topic": e.topic, "deadline": iso(e.deadline) if e.deadline else None}
-    _enq_fill(e, body, user)
+    _enq_fill(e, body, user, db)
     audit.log(db, user, "enquiry.update", "enquiry", e.id, before, {"status": e.status, "topic": e.topic, "deadline": iso(e.deadline) if e.deadline else None})
     return _enq(e, now())
 
@@ -270,7 +335,7 @@ def _related(db: Session, topic: str, question: str) -> tuple[list[QaItem], list
         hay = inbox.fold(" ".join(texts))
         return (5 if tp and (tp in hay or inbox.fold(texts[0]) in tp) else 0) + sum(1 for w in words if w in hay)
 
-    qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem).where(QaItem.template.is_(False)))), key=lambda x: -x[0])
+    qa = sorted(((near(r.topic, r.question), r) for r in db.scalars(select(QaItem).where(QaItem.template.is_(False))) if not expired(r)), key=lambda x: (-x[0], not x[1].holding))
     sts = sorted(((near(s.topic, s.text), s) for s in db.scalars(select(Statement).order_by(Statement.said_on.desc()).limit(300))), key=lambda x: -x[0])
     return [r for n, r in qa if n >= 2][:8], [s for n, s in sts if n >= 2][:5]
 
@@ -278,7 +343,8 @@ def _related(db: Session, topic: str, question: str) -> tuple[list[QaItem], list
 def _facts(db: Session, topic: str, question: str) -> tuple[str, int, int, str]:
     """What has been agreed or said on this subject: the material a draft reply may use."""
     qa, sts = _related(db, topic, question)
-    parts = ["AGREED ANSWERS (questions and answers sheet):"] + ([f"- Θέμα: {r.topic}\n  Ερώτηση: {r.question}\n  Απάντηση: {r.answer}" for r in qa] or ["- none"])
+    parts = ["AGREED ANSWERS (questions and answers sheet; a HOLDING LINE is what may be said until the full answer is ready):"]
+    parts += [f"- Θέμα: {r.topic}{' (HOLDING LINE)' if r.holding else ''}\n  Ερώτηση: {r.question}\n  Απάντηση: {r.answer}" for r in qa] or ["- none"]
     parts += ["", "EARLIER STATEMENTS of the organisation:"] + ([f"- {s.said_on.strftime('%d/%m/%Y')}, {s.topic}: {s.text[:1200]}" for s in sts] or ["- none"])
     return "\n".join(parts), len(qa), len(sts), (qa[0].answer if qa else "")
 
@@ -290,7 +356,7 @@ def enquiry_related(eid: int, user: User = Depends(edit), db: Session = Depends(
     if not e:
         raise HTTPException(404, "Not found")
     qa, sts = _related(db, e.topic, e.question)
-    return {"qa": [{"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer} for r in qa[:4]],
+    return {"qa": [{"id": r.id, "topic": r.topic, "question": r.question, "answer": r.answer, "holding": bool(r.holding), "approved_by": r.approved_by or "", "valid_until": r.valid_until.isoformat() if r.valid_until else None} for r in qa[:4]],
             "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet, "text": x.text[:1500]} for x in sts[:3]]}
 
 
@@ -306,3 +372,27 @@ def draft_reply(body: DraftIn, user: User = Depends(edit), db: Session = Depends
         raise HTTPException(502, "The writing assistant is not available right now")
     audit.log(db, user, "ai.press_reply", "assistant", None, None, {"chars": len(body.question), "stub": out["stub"], "qa": n_qa, "statements": n_st})
     return {"text": out["text"], "stub": out["stub"], "qa": n_qa, "statements": n_st}
+
+
+@router.get("/spokes/topic")
+def topic_view(q: str, days: int = 30, user: User = Depends(view), db: Session = Depends(get_db)):
+    """Everything held on one subject, on one screen: what is being said, what was asked, what was said and what is agreed.
+    For the day a subject runs hot. Nothing is stored; it is a search across the four lists."""
+    needle = inbox.fold(q.strip())
+    if len(needle) < 2 or days not in (7, 30, 90):
+        raise HTTPException(422, "Write at least two letters; days: 7, 30 or 90")
+    can = bool(auth.grant(user, "spokes.edit"))
+    at = now()
+    since = at - timedelta(days=days)
+    items = [r for r in db.scalars(select(InboxItem).where(InboxItem.received_at >= since).order_by(InboxItem.received_at.desc()).limit(3000)) if needle in inbox.fold(r.text or "")]
+    tone = {k: sum(1 for r in items if (r.tone or "") == k) for k in ("neg", "neu", "pos", "")}
+    enq = [e for e in db.scalars(select(Enquiry).where((Enquiry.status == "open") | (Enquiry.received_at >= since)).order_by(Enquiry.received_at.desc()).limit(1000))
+           if needle in inbox.fold(e.topic + " " + e.question)] if can else []
+    sts = [s for s in db.scalars(select(Statement).order_by(Statement.said_on.desc()).limit(1000)) if needle in inbox.fold(s.topic + " " + s.text)]
+    qa = [r for r in db.scalars(select(QaItem).order_by(QaItem.holding.desc(), QaItem.id)) if not r.template and not expired(r) and needle in inbox.fold(r.topic + " " + r.question + " " + r.answer)]
+    return {"q": q.strip(), "days": days, "can_edit": can, "tone": tone, "total": len(items),
+            "items": [{"id": r.id, "kind": r.kind, "tone": r.tone or "", "text": r.text[:400], "author": r.author, "url": r.url, "received_at": iso(r.received_at)} for r in items[:50]],
+            "enquiries": [{"id": e.id, "topic": e.topic, "outlet": e.outlet, "status": e.status, "deadline": iso(e.deadline) if e.deadline else None,
+                           "owner": e.owner.name if e.owner else "", "overdue": bool(e.status == "open" and e.deadline and e.deadline < at)} for e in enq[:30]],
+            "statements": [{"id": x.id, "said_on": x.said_on.isoformat(), "topic": x.topic, "outlet": x.outlet, "speaker": x.speaker, "text": x.text[:1500]} for x in sts[:15]],
+            "qa": [_qa(r) for r in qa[:15]], "topics": inbox.topics()}

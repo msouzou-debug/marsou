@@ -42,7 +42,7 @@ const WHO = { editor: /^Συντάκτης 1/, approver: /^Υπεύθυνος έ
     await ed.getByRole('dialog').locator('.box.info').waitFor(); await ed.waitForTimeout(300);
     await ed.screenshot({ path: `${OUT}/import_${lang}.png` });
     const ap = await open('approver', lang);
-    await shot(ap, 'approvals', `approvals_${lang}`, 'article');
+    await ap.goto(`${BASE}/#/approvals`); await ap.waitForSelector('.aphead'); await ap.locator('.aphead').first().click(); await ap.waitForTimeout(700); await ap.screenshot({ path: `${OUT}/approvals_${lang}.png` });
     const ad = await open('admin', lang);
     await shot(ad, 'admin', `users_${lang}`, 'table');
     await ad.getByRole('button', { name: /Πρότυπα αναρτήσεων|Post templates/ }).click(); await ad.waitForTimeout(500);
