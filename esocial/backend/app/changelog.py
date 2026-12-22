@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.34", "date": "2026-12-22",
+     "el": ["Λίστα ενεργειών εκδήλωσης: ενότητες, υπεύθυνο άτομο και υπηρεσία σε κάθε ενέργεια, πληρέστερη αρχική λίστα.",
+            "«Εισαγωγή λίστας από Word»: διαβάζει τον πίνακα Δράση / Οργανισμός-Υπηρεσία / Υπεύθυνο άτομο.",
+            "Προσκλήσεις: το πρόχειρο έχει συνημμένο αρχείο ημερολογίου, και για το προσωπικό του Οργανισμού υπάρχει αρχείο για πρόσκληση ημερολογίου από το Outlook."],
+     "en": ["Event checklist: sections, a person responsible and a service on every action, a fuller starting list.",
+            "“Import a list from Word”: reads the table Action / Organisation-Service / Person responsible.",
+            "Invitations: the draft carries a calendar file, and for the Organisation's staff there is a file for a calendar invitation from Outlook."]},
     {"v": "1.33", "date": "2026-12-22",
      "el": ["Διόρθωση: σε εκδήλωση, μετά από προσθήκη προσκεκλημένου ή αποθήκευση στο «Μετά την εκδήλωση», η οθόνη άδειαζε μέχρι να γίνει ανανέωση.",
             "Αν μια οθόνη δεν μπορέσει να εμφανιστεί, βλέπετε πλέον μήνυμα και κουμπί «Ανανέωση» αντί για κενή σελίδα."],

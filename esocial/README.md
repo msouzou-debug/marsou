@@ -286,6 +286,11 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
 - **v1.33 (22/12/2026).** Fix, frontend only: the event page replaced its state with the answer to `PUT /api/events/{id}`, which lacks
   `material`, `mail` and the rights, so the Guests and Material tabs crashed after any save (blank screen). The answer is now merged
   into the state. `Guard` in `app.tsx` is an error boundary around every page.
+- **v1.34 (22/12/2026).** Checklist actions carry a section (`g` for the usual ones, `group` for imported ones), `owner` and `org`.
+  New defaults in five sections; a new event takes `owner`/`org` from the latest event with the same wording. `POST
+  /api/events/{id}/checklist/file` reads a Word table (action, organisation, person; `mailfile.docx_tables`). No migration (JSON).
+  `GET /api/events/{id}/calendar.ics` and the same file attached to every invitation draft. `STAFF_MAIL_DOMAINS` (default
+  `shso.org.cy`) says which guests are staff. Names of responsible people stay out of the audit log.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -404,8 +409,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.33.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.33.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.33.xlsx` | 212 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.33.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.34.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.34.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.34.xlsx` | 215 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.34.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

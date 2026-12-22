@@ -2,6 +2,7 @@
 import email
 import io
 import struct
+import zipfile
 from datetime import datetime, timedelta, timezone
 
 from app import mailfile
@@ -39,7 +40,7 @@ def test_register_checklist_and_guests(login, db):
     e = c.post("/api/events", json=BASE).json()
     try:
         labels = [i["el"] for i in e["checklist"]]
-        assert "Αποστολή προσκλήσεων" in labels and "Κορδέλα, ψαλίδι, αναμνηστική πλάκα" in labels and e["todo"] == len(labels) and e["done"] == 0
+        assert "Αποστολή προσκλήσεων" in labels and "Δίσκος, ψαλίδια, κορδέλα" in labels and e["checklist"][0]["g"] == "inv" and e["todo"] == len(labels) and e["done"] == 0
         assert [x["id"] for x in c.get("/api/events").json()] == [e["id"]] and c.get("/api/events?when=past").json() == []
         day = WHEN.astimezone(ev.TZ).date().isoformat()
         assert len(c.get(f"/api/events?start={day}&end={day}").json()) == 1
@@ -71,8 +72,8 @@ def test_register_checklist_and_guests(login, db):
         r = c.get(f"/api/events/{e['id']}/invitation")
         m = email.message_from_bytes(r.content, policy=email.policy.default)
         assert r.status_code == 200 and m["X-Unsent"] == "1" and "a.dokimasti@moh.example" in m["Bcc"] and "d.ochi" not in m["Bcc"] and not m["To"]
-        assert BASE["title"] in m["Subject"] and "ΓΝ Λευκωσίας" in m.get_content() and WHEN.astimezone(ev.TZ).strftime("%d/%m/%Y") in m.get_content()
-        assert "Venue: " in email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?lang=en").content, policy=email.policy.default).get_content()
+        assert BASE["title"] in m["Subject"] and "ΓΝ Λευκωσίας" in m.get_body(preferencelist=("plain",)).get_content() and WHEN.astimezone(ev.TZ).strftime("%d/%m/%Y") in m.get_body(preferencelist=("plain",)).get_content()
+        assert "Venue: " in email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?lang=en").content, policy=email.policy.default).get_body(preferencelist=("plain",)).get_content()
 
         # guests added after a draft get a draft of their own; the server keeps who already had one
         now_ = c.get(f"/api/events/{e['id']}").json()["attendees"]
@@ -292,9 +293,9 @@ def test_event_material_goes_to_its_library_folder(login, db):
         assert info["files"] == 3 and info["left_out"] == 0 and info["size"] > 0
         m = email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation").content, policy=email.policy.default)
         names = sorted(p.get_filename() for p in m.iter_attachments())
-        assert names == ["Αφίσα.png", "Πρόγραμμα.pdf", "Φωτογραφία.png"] and "Ημερομηνία" in m.get_body(preferencelist=("plain",)).get_content()
+        assert names == ["ekdilosi.ics", "Αφίσα.png", "Πρόγραμμα.pdf", "Φωτογραφία.png"] and "Ημερομηνία" in m.get_body(preferencelist=("plain",)).get_content()
         assert next(p for p in m.iter_attachments() if p.get_filename() == "Αφίσα.png").get_content() == PNG
-        assert not list(email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?attach=false").content, policy=email.policy.default).iter_attachments())
+        assert [p.get_filename() for p in email.message_from_bytes(c.get(f"/api/events/{e['id']}/invitation?attach=false").content, policy=email.policy.default).iter_attachments()] == ["ekdilosi.ics"]
         # the event lists its material; taking a file out leaves it in the library; a file deleted from the library stops counting
         m = c.get(f"/api/events/{e2['id']}").json()
         assert m["files"] == 1 and [a["id"] for a in m["material"]] == [aid]
@@ -320,6 +321,53 @@ def test_event_material_goes_to_its_library_folder(login, db):
         for f in db.query(Folder).filter(Folder.shared.is_(True), Folder.name == "Εκδηλώσεις", Folder.parent_id.is_(None)).all():
             db.delete(f)
         db.commit()
+        _wipe(db)
+
+
+def _word(rows) -> bytes:
+    """A Word document with one table, enough to stand in for the team's checklist."""
+    cell = lambda t: f"<w:tc><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc>"  # noqa: E731
+    xml = ('<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl>'
+           + "".join("<w:tr>" + "".join(cell(c) for c in r) + "</w:tr>" for r in rows) + "</w:tbl></w:body></w:document>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", xml)
+    return buf.getvalue()
+
+
+def test_checklist_with_responsible_people_and_calendar_file(login, db):
+    c = login(SPOKES)
+    e = c.post("/api/events", json=BASE).json()
+    try:
+        doc = _word([["ΔΡΑΣΕΙΣ", "ΟΡΓ/ΥΠΗΡΕΣΙΑ", "ΥΠΕΥΘΥΝΟ ΑΤΟΜΟ", ""], ["Προσκλήσεις", "", "", ""], ["Αποστολή προσκλήσεων", "ΟΚΥπΥ", "Άννα Δοκιμαστή", ""],
+                      ["", "", "", ""], ["Εξοπλισμός", "", "", ""], ["Αγιασμός", "ΓΝ Δοκιμής", "Βασίλης Τεστ", ""]])
+        up = lambda who, data: who.post(f"/api/events/{e['id']}/checklist/file", files={"file": ("λίστα.docx", io.BytesIO(data), "application/octet-stream")})  # noqa: E731
+        assert login(VIEWER).post(f"/api/events/{e['id']}/checklist/file", files={"file": ("a.docx", io.BytesIO(doc), "application/octet-stream")}).status_code == 403
+        assert up(c, b"not a document").status_code == 422 and up(c, _word([["ΔΡΑΣΕΙΣ", "", ""]])).status_code == 422
+        assert up(c, doc).json() == {"rows": 2}
+        cl = c.get(f"/api/events/{e['id']}").json()["checklist"]
+        assert [(i["group"], i["text"], i["org"], i["owner"]) for i in cl] == [("Προσκλήσεις", "Αποστολή προσκλήσεων", "ΟΚΥπΥ", "Άννα Δοκιμαστή"), ("Εξοπλισμός", "Αγιασμός", "ΓΝ Δοκιμής", "Βασίλης Τεστ")]
+        # a tick survives a second import, and the person responsible is saved with an edit
+        cl[1]["done"], cl[1]["owner"] = True, "Γιώργος Νέος"
+        saved = c.put(f"/api/events/{e['id']}", json={"checklist": cl}).json()["checklist"]
+        assert saved[1]["owner"] == "Γιώργος Νέος" and saved[1]["by"]
+        assert up(c, doc).json() == {"rows": 2} and c.get(f"/api/events/{e['id']}").json()["checklist"][1]["done"]
+        # the next event starts with who was responsible for the same action last time
+        c.put(f"/api/events/{e['id']}", json={"checklist": [{"el": "Αγιασμός", "en": "Blessing", "g": "equip", "owner": "Βασίλης Τεστ", "org": "ΓΝ Δοκιμής"}]})
+        e2 = c.post("/api/events", json={**BASE, "title": "Δεύτερα εγκαίνια"}).json()
+        nxt = {i["el"]: i for i in e2["checklist"]}
+        assert nxt["Αγιασμός"]["owner"] == "Βασίλης Τεστ" and nxt["Αγιασμός"]["org"] == "ΓΝ Δοκιμής" and nxt["Catering"]["owner"] == ""
+        assert c.delete(f"/api/events/{e2['id']}").status_code == 204
+        # the calendar file: the event's own time, in UTC, and its title
+        r = c.get(f"/api/events/{e['id']}/calendar.ics")
+        ics = r.content.decode("utf-8").replace("\r\n ", "")
+        assert r.status_code == 200 and "BEGIN:VEVENT" in ics and "DTSTART:" + WHEN.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ") in ics and BASE["title"] in ics
+        assert all(len(ln.encode("utf-8")) <= 75 for ln in r.content.decode("utf-8").split("\r\n"))
+        assert login(VIEWER).get(f"/api/events/{e['id']}/calendar.ics").status_code == 403
+        assert c.get(f"/api/events/{e['id']}").json()["staff_domains"] == ["shso.org.cy"]
+        log = login(ADMIN).get("/api/admin/audit").text
+        assert "event.checklist_import" in log and "Δοκιμαστή" not in log   # names stay out of the activity log
+    finally:
         _wipe(db)
 
 

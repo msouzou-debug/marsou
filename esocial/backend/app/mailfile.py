@@ -250,6 +250,27 @@ def clean(s: str, limit: int) -> str:
     return re.sub(r"\n{3,}", "\n\n", s).strip()[:limit]
 
 
+def docx_tables(data: bytes) -> list[list[list[str]]]:
+    """The tables of a Word document: for each table its rows, for each row the text of its cells. Nothing but word/document.xml is opened."""
+    import io
+    import zipfile
+    from xml.etree import ElementTree as ET
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        info = z.getinfo("word/document.xml")
+    except (zipfile.BadZipFile, KeyError):
+        raise NotMail("not a Word document")
+    if info.file_size > 30 * 1024 * 1024:
+        raise NotMail("too large")
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    try:
+        root = ET.fromstring(z.read(info))
+    except ET.ParseError:
+        raise NotMail("not a Word document")
+    text = lambda el: " ".join("".join(t.text or "" for t in p.iter(W + "t")) for p in el.iter(W + "p")).strip()  # noqa: E731
+    return [[[text(c) for c in r.findall(W + "tc")] for r in t.findall(W + "tr")] for t in root.iter(W + "tbl")]
+
+
 def _docx(data: bytes) -> str:
     """The text of a Word document: paragraphs of word/document.xml, nothing else is opened."""
     import io

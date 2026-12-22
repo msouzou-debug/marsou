@@ -129,6 +129,8 @@ function EventList() {
   </div>;
 }
 
+const SECTIONS: Record<string, [string, string]> = { inv: ["Προσκλήσεις", "Invitations"], promo: ["Προωθητικές ενέργειες", "Publicity"], design: ["Σχεδιαστικά", "Design"], equip: ["Εξοπλισμός και χώρος", "Equipment and venue"], after: ["Μετά την εκδήλωση", "After the event"] };
+
 function EventPage({ id }: { id: number }) {
   const { L, B, lang, meta, can, err, toast } = useApp();
   const [e, setE] = useState<any>(null);
@@ -139,6 +141,7 @@ function EventPage({ id }: { id: number }) {
   const [g, setG] = useState({ name: "", org: "", email: "" });
   const [paste, setPaste] = useState<string | null>(null);
   const [up, setUp] = useState(false);
+  const [who, setWho] = useState<{ n: number; owner: string; org: string } | null>(null);   // the action whose responsible person is being edited
   const [lib, setLib] = useState(false);   // the "from the library" chooser is open
   const addFiles = async (fs: File[]) => {
     if (!fs.length) return; setUp(true); let n = 0, no = 0;
@@ -162,6 +165,14 @@ function EventPage({ id }: { id: number }) {
   const put = (body: any, done?: string) => api.put(`/events/${id}`, body).then((x: any) => { setE((old: any) => ({ ...old, ...x, posts: old.posts })); /* the answer to a save lacks what only the full read gives (material, mail, rights): keep those */ if (done) toast(done); }).catch(err);
   const label = (i: any) => i.text || L(i.el, i.en || i.el);
   const tick = (n: number) => put({ checklist: e.checklist.map((i: any, k: number) => k === n ? { ...i, done: !i.done } : i) });
+  const section = (i: any) => i.g && SECTIONS[i.g] ? L(...SECTIONS[i.g]) : (i.group || "");
+  const saveWho = () => { if (!who) return; put({ checklist: e.checklist.map((i: any, k: number) => k === who.n ? { ...i, owner: who.owner.trim(), org: who.org.trim() } : i) }); setWho(null); };
+  const importList = async (f: File) => {
+    if (e.checklist.length && !await ask(L("Η λίστα του αρχείου θα αντικαταστήσει τη λίστα της εκδήλωσης. Τα τικ σε ενέργειες με την ίδια διατύπωση μένουν. Συνέχεια;", "The list in the file will replace the event's list. Ticks on actions with the same wording stay. Continue?"))) return;
+    const fd = new FormData(); fd.append("file", f);
+    try { const r: any = await api.post(`/events/${id}/checklist/file`, fd); await load(); toast(L(`Διαβάστηκαν ${r.rows} ενέργειες με τους υπευθύνους τους.`, `${r.rows} actions read, with who is responsible.`)); }
+    catch (x: any) { x?.message === "NOT_WORD" ? toast(L("Το αρχείο δεν είναι έγγραφο Word (.docx).", "The file is not a Word document (.docx).")) : x?.message === "NO_ROWS" ? toast(L("Δεν βρέθηκε πίνακας με ενέργειες και υπευθύνους στο έγγραφο.", "No table with actions and people responsible was found in the document.")) : err(x); }
+  };
   const addItem = () => { if (item.trim()) { put({ checklist: [...e.checklist, { text: item.trim(), done: false }] }); setItem(""); } };
   const guests = (list: any[], done?: string) => put({ attendees: list }, done);
   const okMail = (m: string) => !m || /^\S+@\S+\.\S+$/.test(m);
@@ -180,6 +191,7 @@ function EventPage({ id }: { id: number }) {
   const known = people.filter(p => !e.attendees.some((a: any) => pkey(a) === pkey(p)));   // those not on this guest list yet
   const mails = [...new Set<string>(e.attendees.filter((a: any) => a.email && a.status !== "no").map((a: any) => a.email))];
   const fresh = [...new Set<string>(e.attendees.filter((a: any) => a.email && a.status !== "no" && !a.mailed).map((a: any) => a.email))];   // no invitation draft made for them yet
+  const staff = mails.filter(m => (e.staff_domains || []).includes(m.split("@").pop()!.toLowerCase()));   // guests with an address of the Organisation: they also get a calendar invitation
   const someMailed = e.attendees.some((a: any) => a.mailed);
   const copy = () => navigator.clipboard.writeText(mails.join("; ")).then(() => toast(L(`Αντιγράφηκαν ${mails.length} διευθύνσεις.`, `${mails.length} addresses copied.`))).catch(() => toast(mails.join("; ")));
   const remove = async () => { if (await ask(L("Να διαγραφεί η εκδήλωση με τη λίστα ενεργειών και τους προσκεκλημένους; Οι αναρτήσεις και οι δηλώσεις μένουν.", "Delete the event with its checklist and guests? Posts and statements stay."))) api.del(`/events/${id}`).then(() => { location.hash = "#/events"; }).catch(err); };
@@ -212,15 +224,28 @@ function EventPage({ id }: { id: number }) {
       </div>
 
       {tab === "prep" && <div className="stack" style={{ gap: 4 }}>
-        {e.checklist.map((i: any, n: number) => <div key={n} className="evitem">
-          <label className="check"><input type="checkbox" checked={!!i.done} disabled={!ed} onChange={() => tick(n)} /><span style={{ textDecoration: i.done ? "line-through" : undefined }}>{label(i)}</span></label>
-          {i.done && i.by && <span className="small muted">{i.by} · {fmtDT(i.at)}</span>}
-          {ed && <button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + label(i)} title={L("Αφαίρεση", "Remove")} onClick={() => put({ checklist: e.checklist.filter((_: any, k: number) => k !== n) })}>×</button>}
-        </div>)}
+        {e.checklist.map((i: any, n: number) => { const sec = section(i), head = n === 0 ? !!sec : sec !== section(e.checklist[n - 1]); return <div key={n}>
+          {head && <h3 className="evsec">{sec || L("Άλλες ενέργειες", "Other actions")}</h3>}
+          <div className="evitem">
+            <label className="check"><input type="checkbox" checked={!!i.done} disabled={!ed} onChange={() => tick(n)} /><span><span style={{ textDecoration: i.done ? "line-through" : undefined }}>{label(i)}</span>
+              {(i.owner || i.org) && <span className="small muted" style={{ display: "block" }}>{L("Υπεύθυνος: ", "Responsible: ")}<b>{i.owner || "—"}</b>{i.org ? " · " + i.org : ""}</span>}</span></label>
+            {i.done && i.by && <span className="small muted">{i.by} · {fmtDT(i.at)}</span>}
+            {ed && <button className="btn sm" onClick={() => setWho(who?.n === n ? null : { n, owner: i.owner || "", org: i.org || "" })}>{i.owner ? L("Αλλαγή υπευθύνου", "Change responsible") : L("+ Υπεύθυνος", "+ Responsible")}</button>}
+            {ed && <button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + label(i)} title={L("Αφαίρεση", "Remove")} onClick={() => put({ checklist: e.checklist.filter((_: any, k: number) => k !== n) })}>×</button>}
+          </div>
+          {who?.n === n && <div className="row evwho">
+            <input style={{ flex: 2, minWidth: 160 }} autoFocus list="evowners" value={who.owner} maxLength={120} placeholder={L("Υπεύθυνο άτομο", "Person responsible")} aria-label={L("Υπεύθυνο άτομο", "Person responsible")} onChange={x => setWho({ ...who, owner: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
+            <input style={{ flex: 1, minWidth: 130 }} list="evorgs" value={who.org} maxLength={120} placeholder={L("Οργανισμός ή υπηρεσία", "Organisation or service")} aria-label={L("Οργανισμός ή υπηρεσία", "Organisation or service")} onChange={x => setWho({ ...who, org: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
+            <button className="btn p sm" onClick={saveWho}>{L("Αποθήκευση", "Save")}</button><button className="btn sm" onClick={() => setWho(null)}>{L("Άκυρο", "Cancel")}</button></div>}
+        </div>; })}
+        <datalist id="evowners">{[...new Set<string>(e.checklist.map((i: any) => i.owner).filter(Boolean))].map(o => <option key={o} value={o} />)}</datalist>
+        <datalist id="evorgs">{[...new Set<string>(e.checklist.map((i: any) => i.org).filter(Boolean))].map(o => <option key={o} value={o} />)}</datalist>
         {!e.checklist.length && <Empty>{L("Η λίστα είναι άδεια.", "The list is empty.")}</Empty>}
         {ed && <div className="row" style={{ marginTop: 8 }}><input style={{ flex: 1, minWidth: 180 }} value={item} maxLength={200} placeholder={L("Νέα ενέργεια", "New action")} aria-label={L("Νέα ενέργεια", "New action")}
-          onChange={x => setItem(x.target.value)} onKeyDown={x => { if (x.key === "Enter") addItem(); }} /><button className="btn" disabled={!item.trim()} onClick={addItem}>{L("Προσθήκη", "Add")}</button></div>}
-        <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Η λίστα ξεκινά με τις συνήθεις ενέργειες για το είδος της εκδήλωσης. Προσθέστε ή αφαιρέστε ό,τι χρειάζεται. Το τικ κρατά ποιος το έβαλε και πότε.", "The list starts with the usual actions for this kind of event. Add or remove what you need. A tick records who set it and when.")}</p>
+          onChange={x => setItem(x.target.value)} onKeyDown={x => { if (x.key === "Enter") addItem(); }} /><button className="btn" disabled={!item.trim()} onClick={addItem}>{L("Προσθήκη", "Add")}</button>
+          <label className="btn" style={{ cursor: "pointer" }}>{L("Εισαγωγή λίστας από Word", "Import a list from Word")}
+            <input type="file" accept=".docx" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={x => { const f = x.target.files?.[0]; x.target.value = ""; if (f) importList(f); }} /></label></div>}
+        <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Η λίστα ξεκινά με τις συνήθεις ενέργειες για το είδος της εκδήλωσης και, όπου υπάρχει, με τον υπεύθυνο της ίδιας ενέργειας στην προηγούμενη εκδήλωση: ελέγξτε τον. Προσθέστε ή αφαιρέστε ό,τι χρειάζεται. Το τικ κρατά ποιος το έβαλε και πότε. Η εισαγωγή από Word διαβάζει πίνακα με στήλες Δράση, Οργανισμός/Υπηρεσία, Υπεύθυνο άτομο και αντικαθιστά τη λίστα.", "The list starts with the usual actions for this kind of event and, where known, with who was responsible for the same action at the previous event: check it. Add or remove what you need. A tick records who set it and when. The Word import reads a table with the columns Action, Organisation/Service, Person responsible and replaces the list.")}</p>
       </div>}
 
       {tab === "guests" && <div className="stack" style={{ gap: 10 }}>
@@ -265,8 +290,12 @@ function EventPage({ id }: { id: number }) {
             <button className="btn" disabled={!mails.length} onClick={copy}>{L("Αντιγραφή διευθύνσεων", "Copy addresses")}</button></>}
           <a className="btn" href={`/api/events/${id}/guests.csv?lang=${lang}`} download>{L("Λίστα για την υποδοχή (Excel)", "List for the welcome desk (Excel)")}</a>
         </div>
+        {ed && staff.length > 0 && <div className="box info stack" style={{ gap: 6 }}>
+          <span><b>{L(`Προσωπικό του Οργανισμού: ${staff.length} προσκεκλημένοι`, `Staff of the Organisation: ${staff.length} guests`)}</b> <span className="small">{L("Εκτός από το μήνυμα, στείλτε τους και πρόσκληση ημερολογίου: ανοίξτε το αρχείο στο Outlook, πατήστε «Πρόσκληση συμμετεχόντων», επικολλήστε τις διευθύνσεις και στείλτε.", "As well as the message, send them a calendar invitation: open the file in Outlook, click “Invite Attendees”, paste the addresses and send.")}</span></span>
+          <div className="row"><a className="btn sm" href={`/api/events/${id}/calendar.ics?lang=${invLang}`} download>{L("1. Αρχείο ημερολογίου για το Outlook", "1. Calendar file for Outlook")}</a>
+            <button className="btn sm" onClick={() => navigator.clipboard.writeText(staff.join("; ")).then(() => toast(L(`Αντιγράφηκαν ${staff.length} διευθύνσεις του Οργανισμού.`, `${staff.length} addresses of the Organisation copied.`))).catch(() => toast(staff.join("; ")))}>{L(`2. Αντιγραφή των ${staff.length} διευθύνσεων`, `2. Copy the ${staff.length} addresses`)}</button></div></div>}
         {ed && <label className="check small"><input type="checkbox" checked={withFiles && e.mail.files > 0} disabled={!e.mail.files} onChange={x => setWithFiles(x.target.checked)} />
-          <span>{e.mail.files ? L(`Συνημμένο στο πρόχειρο το υλικό της εκδήλωσης: ${e.mail.files} αρχεία, ${fsz(e.mail.size)}.`, `Attach the event's material to the draft: ${e.mail.files} files, ${fsz(e.mail.size)}.`) : L("Η εκδήλωση δεν έχει υλικό για επισύναψη. Προσθέστε το στην καρτέλα «Υλικό».", "The event has no material to attach. Add it on the “Material” tab.")}
+          <span>{e.mail.files ? L(`Συνημμένο στο πρόχειρο το υλικό της εκδήλωσης: ${e.mail.files} αρχεία, ${fsz(e.mail.size)} Το αρχείο ημερολογίου της εκδήλωσης μπαίνει πάντα.`, `Attach the event's material to the draft: ${e.mail.files} files, ${fsz(e.mail.size)} The event's calendar file always goes.`) : L("Η εκδήλωση δεν έχει υλικό για επισύναψη. Προσθέστε το στην καρτέλα «Υλικό».", "The event has no material to attach. Add it on the “Material” tab.")}
             {e.mail.left_out > 0 && <b className="neg"> {L(`${e.mail.left_out} αρχεία μένουν εκτός (βίντεο, ή το μήνυμα θα ξεπερνούσε τα 20 MB): επισυνάψτε τα μόνοι σας ή στείλτε σύνδεσμο.`, `${e.mail.left_out} files are left out (video, or the message would pass 20 MB): attach them yourself or send a link.`)}</b>}</span></label>}
         <p className="small muted" style={{ margin: 0 }}>{L("Το eSocial δεν στέλνει προσκλήσεις. Το πρόχειρο κατεβαίνει ως αρχείο: ανοίξτε το, το Outlook το δείχνει ως νέο μήνυμα με τους προσκεκλημένους στην κρυφή κοινοποίηση, το ελέγχετε και το στέλνετε εσείς. Όσοι δεν θα έρθουν μένουν εκτός. Αν προσθέσετε προσκεκλημένους αργότερα, το «Πρόχειρο μόνο για τους νέους» φτιάχνει μήνυμα μόνο για αυτούς. Η λίστα έχει προσωπικά δεδομένα: κρατήστε μόνο όσα χρειάζονται για την εκδήλωση.", "eSocial sends no invitations. The draft downloads as a file: open it, Outlook shows it as a new message with the guests in Bcc, you check it and send it yourself. Those not coming are left out. If you add guests later, “Draft for the new guests only” makes a message for them alone. The list holds personal data: keep only what the event needs.")}</p>
       </div>}

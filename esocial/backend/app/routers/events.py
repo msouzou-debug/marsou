@@ -4,7 +4,7 @@ import csv
 import io
 import mimetypes
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Optional
 
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from .. import audit, auth, convert, mailfile, rules
 from .. import inbox as listen
 from ..common import TZ, asset_out, iso
+from ..config import settings
 from ..db import get_db, now
 from ..models import Asset, Event, Folder, FolderItem, InboxItem, Post, Statement, Unit, User
 from ..storage import new_key, store
@@ -31,30 +32,57 @@ MAX_MAIL = 25 * 1024 * 1024
 AFTER_DAYS = 14   # how long after the event its coverage is still counted
 
 # What usually has to be done. Copied into the event when it is created; the team then adds, removes and ticks.
-COMMON = [("Επιβεβαίωση ημερομηνίας, ώρας και χώρου", "Confirm date, time and venue"),
-          ("Πρόγραμμα και ομιλητές", "Programme and speakers"),
-          ("Αποστολή προσκλήσεων", "Send the invitations"),
-          ("Ομιλία ή σημεία ομιλίας για τον ομιλητή του Οργανισμού", "Speech or talking points for the Organisation's speaker"),
-          ("Ενημέρωση των ΜΜΕ πριν από την εκδήλωση", "Tell the media before the event"),
-          ("Φωτογράφος ή βιντεολήπτης", "Photographer or video"),
-          ("Συγκατάθεση για φωτογραφίες ασθενών και προσωπικού", "Consent for photos of patients and staff"),
-          ("Λογότυπα και υλικό με την ταυτότητα του Οργανισμού στον χώρο", "Logos and branded material at the venue"),
-          ("Ανάρτηση πριν από την εκδήλωση", "Post before the event"),
-          ("Δελτίο Τύπου μετά την εκδήλωση", "Press release after the event"),
-          ("Ανάρτηση με φωτογραφίες μετά την εκδήλωση", "Post with photos after the event")]
-EXTRA = {"inaug": [("Σειρά προσφωνήσεων και θέσεις επισήμων", "Order of addresses and seats for officials"), ("Κορδέλα, ψαλίδι, αναμνηστική πλάκα", "Ribbon, scissors, plaque")],
-         "donation": [("Ευχαριστήρια επιστολή προς τον δωρητή", "Thank-you letter to the donor"), ("Αναμνηστικό ή πλακέτα για τον δωρητή", "Memento or plaque for the donor")],
-         "press": [("Φάκελος για τους δημοσιογράφους", "Press pack"), ("Ερωτήσεις που αναμένονται και απαντήσεις", "Expected questions and answers")],
-         "seminar": [("Εγγραφές συμμετεχόντων", "Registration of participants"), ("Πιστοποιητικά παρακολούθησης", "Certificates of attendance")],
-         "awareness": [("Φωταγώγηση κτιρίου: χρώμα και ώρες", "Building lighting: colour and hours")],
-         "visit": [("Υποδοχή και συνοδεία των επισκεπτών", "Welcome and escort for the visitors")]}
+# The usual actions, in the sections the team's own checklists use. (section, Greek, English)
+GROUPS = {"inv": ("Προσκλήσεις", "Invitations"), "promo": ("Προωθητικές ενέργειες", "Publicity"), "design": ("Σχεδιαστικά", "Design"),
+          "equip": ("Εξοπλισμός και χώρος", "Equipment and venue"), "after": ("Μετά την εκδήλωση", "After the event")}
+COMMON = [("inv", "Λίστα προσκεκλημένων", "Guest list"),
+          ("inv", "Αποστολή προσκλήσεων", "Send the invitations"),
+          ("inv", "Πρόσκληση ημερολογίου στο προσωπικό του Οργανισμού", "Calendar invitation to the Organisation's staff"),
+          ("inv", "Επιβεβαιώσεις παρουσίας και υπενθύμιση", "Confirmations of attendance and a reminder"),
+          ("promo", "Φωτογράφος ή βιντεολήπτης", "Photographer or video"),
+          ("promo", "Συγκατάθεση για φωτογραφίες ασθενών και προσωπικού", "Consent for photos of patients and staff"),
+          ("promo", "Πρόσκληση ΜΜΕ για κάλυψη", "Invite the media to cover the event"),
+          ("promo", "Δελτίο Τύπου", "Press release"),
+          ("promo", "Ομιλία ή σημεία ομιλίας για τον ομιλητή του Οργανισμού", "Speech or talking points for the Organisation's speaker"),
+          ("promo", "Ανάρτηση πριν από την εκδήλωση", "Post before the event"),
+          ("design", "Σχεδιασμός πρόσκλησης", "Design of the invitation"),
+          ("design", "Ροή εκδήλωσης (πρόγραμμα και ομιλητές)", "Running order (programme and speakers)"),
+          ("design", "Λογότυπα και υλικό με την ταυτότητα του Οργανισμού στον χώρο", "Logos and branded material at the venue"),
+          ("equip", "Επιβεβαίωση ημερομηνίας, ώρας και χώρου", "Confirm date, time and venue"),
+          ("equip", "Έγκριση δαπάνης και παραγγελίες", "Approval of the spend and orders"),
+          ("equip", "Καρέκλες, μικροφωνική και δοκιμή ήχου", "Chairs, sound system and sound check"),
+          ("equip", "Θέσεις προσκεκλημένων", "Seating plan"),
+          ("equip", "Προσωπικό για επιτόπου συντονισμό", "Staff to coordinate on the day"),
+          ("equip", "Στάθμευση και πρόσβαση προσκεκλημένων", "Parking and access for guests"),
+          ("equip", "Καθαριότητα και επιμέλεια χώρων", "Cleaning and tidying of the venue"),
+          ("after", "Ανάρτηση με φωτογραφίες μετά την εκδήλωση", "Post with photos after the event"),
+          ("after", "Ευχαριστήριες επιστολές", "Thank-you letters")]
+EXTRA = {"inaug": [("promo", "Σειρά προσφωνήσεων και εθιμοτυπία επισήμων", "Order of addresses and protocol for officials"),
+                   ("equip", "Δίσκος, ψαλίδια, κορδέλα", "Tray, scissors, ribbon"), ("equip", "Αγιασμός", "Blessing"), ("equip", "Πλάκα εγκαινίων", "Inauguration plaque"),
+                   ("equip", "Σημαίες (Κυπριακή και ΕΕ)", "Flags (Cyprus and EU)"), ("equip", "Catering", "Catering"),
+                   ("equip", "Βάψιμο και μικροεπισκευές χώρων", "Painting and small repairs"), ("equip", "Πινακίδες σήμανσης", "Signs"),
+                   ("equip", "Ενημέρωση της κλινικής και μέτρα για τους ασθενείς την ώρα της τελετής", "Tell the ward and protect patients during the ceremony")],
+         "donation": [("promo", "Ευχαριστήρια επιστολή προς τον δωρητή", "Thank-you letter to the donor"), ("equip", "Αναμνηστικό ή πλακέτα για τον δωρητή", "Memento or plaque for the donor")],
+         "press": [("promo", "Φάκελος για τους δημοσιογράφους", "Press pack"), ("promo", "Ερωτήσεις που αναμένονται και απαντήσεις", "Expected questions and answers")],
+         "seminar": [("inv", "Εγγραφές συμμετεχόντων", "Registration of participants"), ("after", "Πιστοποιητικά παρακολούθησης", "Certificates of attendance"), ("equip", "Catering", "Catering")],
+         "awareness": [("equip", "Φωταγώγηση κτιρίου: χρώμα και ώρες", "Building lighting: colour and hours")],
+         "visit": [("equip", "Υποδοχή και συνοδεία των επισκεπτών", "Welcome and escort for the visitors")]}
 GUESS = [("press", r"δημοσιογραφικ|συνεντευξη τυπου|press conf"), ("inaug", r"εγκαινι|inaugur"), ("donation", r"δωρε|donat"),
          ("seminar", r"ημεριδ|σεμιναρ|συνεδρι|seminar|conference"), ("awareness", r"παγκοσμια ημερα|φωταγωγ|world .*day"), ("visit", r"επισκεψ|visit")]
 DAYS = {"el": ["Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο", "Κυριακή"], "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
 
 
-def default_checklist(kind: str) -> list[dict]:
-    return [{"el": el, "en": en, "done": False, "by": "", "at": None} for el, en in COMMON + EXTRA.get(kind, [])]
+def default_checklist(kind: str, db: Optional[Session] = None) -> list[dict]:
+    """The usual actions for this kind of event, section by section. Who was responsible for the same action at the latest event is filled in, to be checked."""
+    rows = COMMON + EXTRA.get(kind, [])
+    rows = sorted(rows, key=lambda r: list(GROUPS).index(r[0]))   # the extra actions go into their sections
+    last: dict[str, dict] = {}
+    if db is not None:
+        for e in db.scalars(select(Event).order_by(Event.starts_at.desc()).limit(30)):
+            for i in e.checklist or []:
+                if i.get("owner") and _label(i) not in last:
+                    last[_label(i)] = i
+    return [{"g": g, "el": el, "en": en, "done": False, "by": "", "at": None, "owner": last.get(el, {}).get("owner", ""), "org": last.get(el, {}).get("org", "")} for g, el, en in rows]
 
 
 def guess_kind(title: str) -> str:
@@ -67,6 +95,10 @@ class Item(BaseModel):
     en: str = Field("", max_length=200)
     text: str = Field("", max_length=200)   # an item the team added: one wording, as typed
     done: bool = False
+    g: str = Field("", pattern="^(inv|promo|design|equip|after)?$")   # the section of a usual action
+    group: str = Field("", max_length=80)    # the section of an action read from the team's own list
+    owner: str = Field("", max_length=120)   # the person responsible
+    org: str = Field("", max_length=120)     # their organisation or service
 
 
 class Guest(BaseModel):
@@ -89,7 +121,7 @@ class EventIn(BaseModel):
     status: str = "planned"
     keywords: str = Field("", max_length=300)
     summary: str = Field("", max_length=6000)
-    checklist: Optional[list[Item]] = Field(None, max_length=60)
+    checklist: Optional[list[Item]] = Field(None, max_length=80)
     attendees: Optional[list[Guest]] = Field(None, max_length=1000)
 
 
@@ -162,7 +194,7 @@ def _fill(db: Session, e: Event, body: EventIn, user: User, new: bool):
             rows.append(i)
         e.checklist = rows
     elif new:
-        e.checklist = default_checklist(e.kind)
+        e.checklist = default_checklist(e.kind, db)
 
 
 @router.get("/events")
@@ -272,6 +304,7 @@ def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db
     rows = db.scalars(select(Asset).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == e.folder_id, Asset.deleted_at.is_(None)).order_by(Asset.id)).all() if e.folder_id else []
     material = [asset_out(a) for a in rows if g and (g.full or a.unit_key in g.units | rules.SHARED_UNITS)]
     return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": len(material), "material": material,
+            "staff_domains": settings.staff_domains,
             "mail": (lambda t: {"files": len(t[0]), "size": sum(a.size or 0 for a in t[0]), "left_out": t[1]})(_mail_files(db, e)),
             "can_edit": bool(auth.grant(user, "events.edit")), "can_library": bool(auth.grant(user, "lib.view"))}
 
@@ -406,6 +439,37 @@ def take_from_event(eid: int, asset_id: int, user: User = Depends(edit), db: Ses
     audit.log(db, user, "event.library_remove", "event", e.id, {"asset_id": asset_id}, None)
 
 
+@router.post("/events/{eid}/checklist/file")
+async def checklist_from_word(eid: int, file: UploadFile = File(...), user: User = Depends(edit), db: Session = Depends(get_db)):
+    """Reads the team's checklist from a Word document: a table with the action, the organisation or service and the person responsible.
+    A row with nothing but the first cell is the heading of a section. It becomes the event's checklist; ticks on actions with the same wording stay."""
+    e = _get(db, eid)
+    data = await file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "The file is larger than 10 MB")
+    try:
+        tables = mailfile.docx_tables(data)
+    except mailfile.NotMail:
+        raise HTTPException(422, "NOT_WORD")
+    was = {_label(i): i for i in (e.checklist or [])}
+    rows, group = [], ""
+    for cells in (r for t in tables for r in t):
+        cells = [" ".join(c.split()) for c in cells] + ["", "", ""]
+        action, org, owner = cells[0][:200], cells[1][:120], cells[2][:120]
+        if not action or listen.fold(action).replace("ς", "σ") in ("δρασεισ", "δραση", "ενεργειεσ", "ενεργεια", "actions", "action"):   # the heading row of the table
+            continue
+        if not org and not owner:
+            group = action[:80]
+            continue
+        old = was.get(action, {})
+        rows.append({"el": "", "en": "", "text": action, "g": "", "group": group, "owner": owner, "org": org, "done": bool(old.get("done")), "by": old.get("by", ""), "at": old.get("at")})
+    if not rows:
+        raise HTTPException(422, "NO_ROWS")
+    e.checklist = rows[:80]
+    audit.log(db, user, "event.checklist_import", "event", e.id, None, {"rows": len(e.checklist)})   # no names
+    return {"rows": len(e.checklist)}
+
+
 @router.post("/events/{eid}/files")
 async def add_files(eid: int, file: UploadFile = File(...), user: User = Depends(edit), db: Session = Depends(get_db)):
     """Files the event's material in the library, in the event's folder: a poster, the invitation, the programme, photos.
@@ -487,6 +551,8 @@ def invitation(eid: int, lang: str = "el", only: str = "", attach: bool = True, 
     msg["Bcc"] = ", ".join(to)   # guests do not see each other's addresses
     msg["X-Unsent"] = "1"        # Outlook opens the file as a message to be sent, not as one received
     msg.set_content(text, charset="utf-8")
+    # the calendar file goes with the invitation, so that a guest adds the event to their calendar with one click
+    msg.add_attachment(_ics(e, lang), maintype="text", subtype="calendar", filename="event.ics" if lang == "en" else "ekdilosi.ics")
     files = _mail_files(db, e)[0] if attach else []
     for a in files:   # the event's material goes with the invitation
         main, _, sub = (a.mime or "application/octet-stream").partition("/")
@@ -496,6 +562,37 @@ def invitation(eid: int, lang: str = "el", only: str = "", attach: bool = True, 
     audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new", "files": len(files)})
     db.commit()
     return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
+
+
+def _ics(e: Event, lang: str) -> bytes:
+    """The event as a calendar file. Outlook opens it as an appointment, with date, time, place and text filled in."""
+    esc = lambda t: (t or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")  # noqa: E731
+    utc = lambda d: d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+    end = e.ends_at or e.starts_at + timedelta(hours=1)
+    org = "Οργανισμός Κρατικών Υπηρεσιών Υγείας" if lang == "el" else "State Health Services Organisation"
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SHSO//eSocial//EL", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+             f"UID:esocial-event-{e.id}@{settings.staff_domains[0] if settings.staff_domains else 'esocial'}", f"DTSTAMP:{utc(now())}", f"DTSTART:{utc(e.starts_at)}", f"DTEND:{utc(end)}",
+             f"SUMMARY:{esc(e.title)}", f"LOCATION:{esc(e.place)}", f"DESCRIPTION:{esc(org)}", "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR"]
+    out = []
+    for ln in lines:   # lines longer than 75 bytes are folded
+        b = ln.encode("utf-8")
+        while len(b) > 73:
+            cut = 73
+            while (b[cut] & 0xC0) == 0x80:
+                cut -= 1
+            out.append(b[:cut])
+            b = b" " + b[cut:]
+        out.append(b)
+    return b"\r\n".join(out) + b"\r\n"
+
+
+@router.get("/events/{eid}/calendar.ics")
+def calendar_file(eid: int, lang: str = "el", user: User = Depends(edit), db: Session = Depends(get_db)):
+    """The calendar file of the event, for the meeting invitation the user sends from Outlook to the Organisation's staff."""
+    e = _get(db, eid)
+    audit.log(db, user, "event.calendar", "event", e.id, None, None)
+    db.commit()
+    return Response(_ics(e, "en" if lang == "en" else "el"), media_type="text/calendar; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="event-{e.id}.ics"'})
 
 
 @router.get("/events/{eid}/guests.csv")

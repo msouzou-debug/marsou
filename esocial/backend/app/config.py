@@ -53,6 +53,8 @@ class Settings:
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.smtp_starttls = _bool("SMTP_STARTTLS")
         self.mail_from = os.getenv("MAIL_FROM", "esocial@shso.org.cy")
+        # e-mail domains of the Organisation's own staff: these guests of an event also get a calendar invitation
+        self.staff_domains = [d.strip().lower() for d in os.getenv("STAFF_MAIL_DOMAINS", "shso.org.cy").split(",") if d.strip()]
         # MAIL_MODE: smtp | graph (Microsoft Graph sendMail as the Entra application, as eFinance does) | outbox (store only)
         self.mail_mode = os.getenv("MAIL_MODE", "smtp" if self.smtp_host else "outbox")
         # Graph mail: same setting names as eFinance. Without its own values it uses the sign-in registration.
