@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.32", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.33", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}

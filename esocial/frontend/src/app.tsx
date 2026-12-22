@@ -1,5 +1,5 @@
 import type React from "react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { AppCtx, Ctx, Lang, fmtDay } from "./ctx";
 import { ICON } from "./ui";
@@ -87,6 +87,20 @@ function LangSwitch({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void 
     <button aria-pressed={lang === "el"} onClick={() => setLang("el")} lang="el">ΕΛ</button>
     <button aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
   </div>;
+}
+
+/** If a screen fails while drawing, the user sees what happened and a way on, not an empty page. */
+class Guard extends Component<{ lang: string; children: React.ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidCatch(e: unknown) { console.error(e); }
+  render() {
+    if (!this.state.bad) return this.props.children;
+    const el = this.props.lang !== "en";
+    return <div className="card stack" role="alert"><b>{el ? "Η οθόνη δεν μπόρεσε να εμφανιστεί." : "This screen could not be shown."}</b>
+      <span>{el ? "Ό,τι αποθηκεύσατε έχει κρατηθεί. Πατήστε «Ανανέωση» για να συνεχίσετε και, αν επαναληφθεί, ενημερώστε τον διαχειριστή." : "What you saved has been kept. Click “Reload” to carry on and, if it happens again, tell the administrator."}</span>
+      <div><button className="btn p" onClick={() => location.reload()}>{el ? "Ανανέωση" : "Reload"}</button></div></div>;
+  }
 }
 
 export function App() {
@@ -237,7 +251,7 @@ export function App() {
           <span className="sp" />
           <button className="btn icon" onClick={() => setHelpOpen(true)} aria-label={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} title={L("Βοήθεια για αυτή την οθόνη", "Help for this screen")} style={{ fontWeight: "bold" }}>?</button>
         </header>
-        <main className="content"><Page key={route.view + (route.arg || "") + (route.arg2 || "")} arg={route.arg} arg2={route.arg2} /></main>
+        <main className="content"><Guard key={"g" + route.view + (route.arg || "") + (route.arg2 || "")} lang={lang}><Page key={route.view + (route.arg || "") + (route.arg2 || "")} arg={route.arg} arg2={route.arg2} /></Guard></main>
       </div>
       {desk ? <nav className="tabbar" aria-label={L("Γρήγορη πλοήγηση", "Quick navigation")}>
         <a href="#/spokes" aria-current={route.view === "spokes" && !route.arg ? "page" : undefined}>{ICON.spokes}{L("Ενημέρωση", "Briefing")}</a>

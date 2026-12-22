@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.33", "date": "2026-12-22",
+     "el": ["Διόρθωση: σε εκδήλωση, μετά από προσθήκη προσκεκλημένου ή αποθήκευση στο «Μετά την εκδήλωση», η οθόνη άδειαζε μέχρι να γίνει ανανέωση.",
+            "Αν μια οθόνη δεν μπορέσει να εμφανιστεί, βλέπετε πλέον μήνυμα και κουμπί «Ανανέωση» αντί για κενή σελίδα."],
+     "en": ["Fix: on an event, after adding a guest or saving under “After the event”, the screen went blank until a reload.",
+            "If a screen cannot be shown, you now see a message and a “Reload” button, not an empty page."]},
     {"v": "1.32", "date": "2026-12-21",
      "el": ["Το πρόχειρο πρόσκλησης έχει συνημμένο το υλικό της εκδήλωσης (όχι βίντεο, έως 20 MB). Βγάζετε το τικ αν δεν το θέλετε."],
      "en": ["The invitation draft carries the event's material as attachments (no video, up to 20 MB). Untick the box to leave it out."]},

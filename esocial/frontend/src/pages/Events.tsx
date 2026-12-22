@@ -159,7 +159,7 @@ function EventPage({ id }: { id: number }) {
   useEffect(() => { if (tab === "after") loadCov(); }, [tab]);
   if (!e) return null;
   const ed = e.can_edit;
-  const put = (body: any, done?: string) => api.put(`/events/${id}`, body).then((x: any) => { setE({ ...x, can_edit: ed }); if (done) toast(done); }).catch(err);
+  const put = (body: any, done?: string) => api.put(`/events/${id}`, body).then((x: any) => { setE((old: any) => ({ ...old, ...x, posts: old.posts })); /* the answer to a save lacks what only the full read gives (material, mail, rights): keep those */ if (done) toast(done); }).catch(err);
   const label = (i: any) => i.text || L(i.el, i.en || i.el);
   const tick = (n: number) => put({ checklist: e.checklist.map((i: any, k: number) => k === n ? { ...i, done: !i.done } : i) });
   const addItem = () => { if (item.trim()) { put({ checklist: [...e.checklist, { text: item.trim(), done: false }] }); setItem(""); } };

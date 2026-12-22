@@ -283,6 +283,9 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   without it. The server carries `mailed` over on a guest-list save (by e-mail, else name); the screen cannot set it. No migration (JSON).
 - **v1.32 (21/12/2026).** The invitation draft attaches the files of the event's folder (`_mail_files`: no video, 20 MB in total, in
   upload order; `attach=false` leaves them out). `mail` in `GET /api/events/{id}` says how many go and how many are left out.
+- **v1.33 (22/12/2026).** Fix, frontend only: the event page replaced its state with the answer to `PUT /api/events/{id}`, which lacks
+  `material`, `mail` and the rights, so the Guests and Material tabs crashed after any save (blank screen). The answer is now merged
+  into the state. `Guard` in `app.tsx` is an error boundary around every page.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -401,8 +404,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.32.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.32.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.32.xlsx` | 211 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.32.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.33.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.33.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.33.xlsx` | 212 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.33.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |
