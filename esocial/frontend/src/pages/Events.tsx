@@ -129,6 +129,18 @@ function EventList() {
   </div>;
 }
 
+/** The list to pick a responsible person from: users of eSocial, others named before, or someone new. */
+function WhoSelect({ L, people, value, first, label, onPick }: { L: (el: string, en: string) => string; people: { team: any[]; others: any[] }; value: string; first: string; label: string; onPick: (p: any) => void }) {
+  const k = (p: any) => ((p.email || p.name || "") as string).trim().toLowerCase();
+  const all = [...people.team, ...people.others];
+  return <select className={"evwhosel" + (value ? " set" : "")} value={value} aria-label={label} onChange={x => { const v = x.target.value; x.target.blur(); onPick(v === "+" ? "other" : v === "" ? null : all.find(p => k(p) === v)); }}>
+    <option value="">{value ? L("— Κανένας —", "— Nobody —") : first}</option>
+    <optgroup label={L("Χρήστες του eSocial", "Users of eSocial")}>{people.team.map(p => <option key={k(p)} value={k(p)}>{p.name}</option>)}</optgroup>
+    {people.others.length > 0 && <optgroup label={L("Άλλα άτομα", "Other people")}>{people.others.map(p => <option key={k(p)} value={k(p)}>{p.name}{p.org ? " · " + p.org : ""}</option>)}</optgroup>}
+    <option value="+">{L("+ Άλλο άτομο…", "+ Someone else…")}</option>
+  </select>;
+}
+
 const SECTIONS: Record<string, [string, string]> = { inv: ["Προσκλήσεις", "Invitations"], promo: ["Προωθητικές ενέργειες", "Publicity"], design: ["Σχεδιαστικά", "Design"], equip: ["Εξοπλισμός και χώρος", "Equipment and venue"], after: ["Μετά την εκδήλωση", "After the event"] };
 
 function EventPage({ id }: { id: number }) {
@@ -141,7 +153,8 @@ function EventPage({ id }: { id: number }) {
   const [g, setG] = useState({ name: "", org: "", email: "" });
   const [paste, setPaste] = useState<string | null>(null);
   const [up, setUp] = useState(false);
-  const [who, setWho] = useState<{ n: number; owner: string; org: string } | null>(null);   // the action whose responsible person is being edited
+  const [show, setShow] = useState<"all" | "mine" | "open" | "none">("all");
+  const [who, setWho] = useState<{ idx: number[]; name: string; email: string; org: string } | null>(null);   // the action whose responsible person is being edited
   const [lib, setLib] = useState(false);   // the "from the library" chooser is open
   const addFiles = async (fs: File[]) => {
     if (!fs.length) return; setUp(true); let n = 0, no = 0;
@@ -166,7 +179,16 @@ function EventPage({ id }: { id: number }) {
   const label = (i: any) => i.text || L(i.el, i.en || i.el);
   const tick = (n: number) => put({ checklist: e.checklist.map((i: any, k: number) => k === n ? { ...i, done: !i.done } : i) });
   const section = (i: any) => i.g && SECTIONS[i.g] ? L(...SECTIONS[i.g]) : (i.group || "");
-  const saveWho = () => { if (!who) return; put({ checklist: e.checklist.map((i: any, k: number) => k === who.n ? { ...i, owner: who.owner.trim(), org: who.org.trim() } : i) }); setWho(null); };
+  const wkey = (p: any) => ((p.email || p.name || "") as string).trim().toLowerCase();
+  const whoMail = (m: string) => !m.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.trim());
+  // who can be picked: the users of eSocial, the others named before, and anyone on this list who is in neither
+  const wknown = new Set([...(e.team || []), ...(e.others || [])].map(wkey));
+  const wextra = e.checklist.filter((i: any) => i.owner).map((i: any) => ({ name: i.owner, email: i.owner_email || "", org: i.org || "" })).filter((p: any, k: number, a: any[]) => !wknown.has(wkey(p)) && a.findIndex(q => wkey(q) === wkey(p)) === k);
+  const whoList = { team: e.team || [], others: [...(e.others || []), ...wextra] };
+  const assign = (idx: number[], p: any) => put({ checklist: e.checklist.map((i: any, k: number) => idx.includes(k) ? { ...i, owner: p?.name || "", owner_email: p?.email || "", org: p?.org || i.org || "" } : i) });
+  const saveWho = () => { if (!who || !who.name.trim() || !whoMail(who.email)) return; assign(who.idx, { name: who.name.trim(), email: who.email.trim(), org: who.org.trim() }); setWho(null); };
+  const mine = (i: any) => !!i.owner && ((i.owner_email || "").toLowerCase() === (e.me?.email || "").toLowerCase() || i.owner === e.me?.name);
+  const rows = e.checklist.map((i: any, n: number) => ({ i, n })).filter(({ i }: any) => show === "mine" ? mine(i) : show === "open" ? !i.done : show === "none" ? !i.owner : true);
   const importList = async (f: File) => {
     if (e.checklist.length && !await ask(L("Η λίστα του αρχείου θα αντικαταστήσει τη λίστα της εκδήλωσης. Τα τικ σε ενέργειες με την ίδια διατύπωση μένουν. Συνέχεια;", "The list in the file will replace the event's list. Ticks on actions with the same wording stay. Continue?"))) return;
     const fd = new FormData(); fd.append("file", f);
@@ -224,28 +246,39 @@ function EventPage({ id }: { id: number }) {
       </div>
 
       {tab === "prep" && <div className="stack" style={{ gap: 4 }}>
-        {e.checklist.map((i: any, n: number) => { const sec = section(i), head = n === 0 ? !!sec : sec !== section(e.checklist[n - 1]); return <div key={n}>
-          {head && <h3 className="evsec">{sec || L("Άλλες ενέργειες", "Other actions")}</h3>}
+        {e.checklist.length > 0 && <div className="row" style={{ justifyContent: "space-between" }}>
+          <div className="seg evfilter" role="group" aria-label={L("Ποιες ενέργειες φαίνονται", "Which actions show")}>
+            <button type="button" aria-pressed={show === "all"} onClick={() => setShow("all")}>{L("Όλες", "All")} ({e.checklist.length})</button>
+            <button type="button" aria-pressed={show === "mine"} onClick={() => setShow("mine")}>{L("Οι δικές μου", "Mine")} ({e.checklist.filter(mine).length})</button>
+            <button type="button" aria-pressed={show === "open"} onClick={() => setShow("open")}>{L("Εκκρεμείς", "Open")} ({e.checklist.filter((i: any) => !i.done).length})</button>
+            <button type="button" aria-pressed={show === "none"} onClick={() => setShow("none")}>{L("Χωρίς υπεύθυνο", "Nobody responsible")} ({e.checklist.filter((i: any) => !i.owner).length})</button>
+          </div></div>}
+        {rows.map(({ i, n }: any, v: number) => { const sec = section(i), head = v === 0 ? !!sec : sec !== section(rows[v - 1].i); const inSec = e.checklist.map((x: any, k: number) => section(x) === sec ? k : -1).filter((k: number) => k >= 0); return <div key={n}>
+          {head && <div className="evsec"><h3>{sec || L("Άλλες ενέργειες", "Other actions")} <span className="muted">{inSec.filter((k: number) => e.checklist[k].done).length}/{inSec.length}</span></h3>
+            {ed && <WhoSelect L={L} people={whoList} value="" first={L("Ένας υπεύθυνος για όλη την ενότητα…", "One person for the whole section…")} label={L("Υπεύθυνος για όλη την ενότητα: ", "Responsible for the whole section: ") + sec} onPick={p => p === "other" ? setWho({ idx: inSec, name: "", email: "", org: "" }) : assign(inSec, p)} />}</div>}
           <div className="evitem">
             <label className="check"><input type="checkbox" checked={!!i.done} disabled={!ed} onChange={() => tick(n)} /><span><span style={{ textDecoration: i.done ? "line-through" : undefined }}>{label(i)}</span>
-              {(i.owner || i.org) && <span className="small muted" style={{ display: "block" }}>{L("Υπεύθυνος: ", "Responsible: ")}<b>{i.owner || "—"}</b>{i.org ? " · " + i.org : ""}</span>}</span></label>
-            {i.done && i.by && <span className="small muted">{i.by} · {fmtDT(i.at)}</span>}
-            {ed && <button className="btn sm" onClick={() => setWho(who?.n === n ? null : { n, owner: i.owner || "", org: i.org || "" })}>{i.owner ? L("Αλλαγή υπευθύνου", "Change responsible") : L("+ Υπεύθυνος", "+ Responsible")}</button>}
+              {(i.org || (!ed && i.owner) || (i.done && i.by)) && <span className="small muted" style={{ display: "block" }}>{[!ed && i.owner ? L("Υπεύθυνος: ", "Responsible: ") + i.owner : "", i.org, i.done && i.by ? L("Έγινε: ", "Done: ") + i.by + " · " + fmtDT(i.at) : ""].filter(Boolean).join(" · ")}</span>}</span></label>
+            {ed && <WhoSelect L={L} people={whoList} value={wkey({ name: i.owner, email: i.owner_email })} first={L("Υπεύθυνος…", "Responsible…")} label={L("Υπεύθυνος: ", "Responsible: ") + label(i)} onPick={p => p === "other" ? setWho({ idx: [n], name: "", email: "", org: i.org || "" }) : assign([n], p)} />}
             {ed && <button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + label(i)} title={L("Αφαίρεση", "Remove")} onClick={() => put({ checklist: e.checklist.filter((_: any, k: number) => k !== n) })}>×</button>}
           </div>
-          {who?.n === n && <div className="row evwho">
-            <input style={{ flex: 2, minWidth: 160 }} autoFocus list="evowners" value={who.owner} maxLength={120} placeholder={L("Υπεύθυνο άτομο", "Person responsible")} aria-label={L("Υπεύθυνο άτομο", "Person responsible")} onChange={x => setWho({ ...who, owner: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
-            <input style={{ flex: 1, minWidth: 130 }} list="evorgs" value={who.org} maxLength={120} placeholder={L("Οργανισμός ή υπηρεσία", "Organisation or service")} aria-label={L("Οργανισμός ή υπηρεσία", "Organisation or service")} onChange={x => setWho({ ...who, org: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
-            <button className="btn p sm" onClick={saveWho}>{L("Αποθήκευση", "Save")}</button><button className="btn sm" onClick={() => setWho(null)}>{L("Άκυρο", "Cancel")}</button></div>}
+          {who && who.idx[0] === n && <div className="evwho stack" style={{ gap: 6 }}>
+            <b className="small">{who.idx.length > 1 ? L(`Άλλο άτομο για τις ${who.idx.length} ενέργειες της ενότητας`, `Someone else for the ${who.idx.length} actions of the section`) : L("Άλλο άτομο, εκτός eSocial", "Someone else, outside eSocial")}</b>
+            <div className="row">
+              <input style={{ flex: 2, minWidth: 160 }} autoFocus value={who.name} maxLength={120} placeholder={L("Ονοματεπώνυμο", "Full name")} aria-label={L("Ονοματεπώνυμο", "Full name")} onChange={x => setWho({ ...who, name: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
+              <input style={{ flex: 2, minWidth: 180 }} type="email" value={who.email} maxLength={200} placeholder="e-mail" aria-label="e-mail" onChange={x => setWho({ ...who, email: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
+              <input style={{ flex: 1, minWidth: 130 }} value={who.org} maxLength={120} placeholder={L("Υπηρεσία (προαιρετικά)", "Service (optional)")} aria-label={L("Υπηρεσία", "Service")} onChange={x => setWho({ ...who, org: x.target.value })} onKeyDown={x => { if (x.key === "Enter") saveWho(); }} />
+              <button className="btn p sm" disabled={!who.name.trim() || !whoMail(who.email)} onClick={saveWho}>{L("Αποθήκευση", "Save")}</button><button className="btn sm" onClick={() => setWho(null)}>{L("Άκυρο", "Cancel")}</button></div>
+            {who.email.trim() !== "" && !whoMail(who.email) && <span className="small" style={{ color: "var(--neg)" }}>{L("Το e-mail δεν είναι σωστό.", "The e-mail is not valid.")}</span>}
+          </div>}
         </div>; })}
-        <datalist id="evowners">{[...new Set<string>(e.checklist.map((i: any) => i.owner).filter(Boolean))].map(o => <option key={o} value={o} />)}</datalist>
-        <datalist id="evorgs">{[...new Set<string>(e.checklist.map((i: any) => i.org).filter(Boolean))].map(o => <option key={o} value={o} />)}</datalist>
         {!e.checklist.length && <Empty>{L("Η λίστα είναι άδεια.", "The list is empty.")}</Empty>}
+        {e.checklist.length > 0 && !rows.length && <Empty>{L("Καμία ενέργεια σε αυτή την προβολή.", "No actions in this view.")}</Empty>}
         {ed && <div className="row" style={{ marginTop: 8 }}><input style={{ flex: 1, minWidth: 180 }} value={item} maxLength={200} placeholder={L("Νέα ενέργεια", "New action")} aria-label={L("Νέα ενέργεια", "New action")}
           onChange={x => setItem(x.target.value)} onKeyDown={x => { if (x.key === "Enter") addItem(); }} /><button className="btn" disabled={!item.trim()} onClick={addItem}>{L("Προσθήκη", "Add")}</button>
           <label className="btn" style={{ cursor: "pointer" }}>{L("Εισαγωγή λίστας από Word", "Import a list from Word")}
             <input type="file" accept=".docx" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={x => { const f = x.target.files?.[0]; x.target.value = ""; if (f) importList(f); }} /></label></div>}
-        <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Η λίστα ξεκινά με τις συνήθεις ενέργειες για το είδος της εκδήλωσης και, όπου υπάρχει, με τον υπεύθυνο της ίδιας ενέργειας στην προηγούμενη εκδήλωση: ελέγξτε τον. Προσθέστε ή αφαιρέστε ό,τι χρειάζεται. Το τικ κρατά ποιος το έβαλε και πότε. Η εισαγωγή από Word διαβάζει πίνακα με στήλες Δράση, Οργανισμός/Υπηρεσία, Υπεύθυνο άτομο και αντικαθιστά τη λίστα.", "The list starts with the usual actions for this kind of event and, where known, with who was responsible for the same action at the previous event: check it. Add or remove what you need. A tick records who set it and when. The Word import reads a table with the columns Action, Organisation/Service, Person responsible and replaces the list.")}</p>
+        <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Διαλέξτε υπεύθυνο από τη λίστα δίπλα σε κάθε ενέργεια: πρώτα οι χρήστες του eSocial, μετά όσοι άλλοι έχουν οριστεί ξανά. Με το «Άλλο άτομο…» γράφετε όνομα και e-mail. Στον τίτλο κάθε ενότητας ορίζετε έναν υπεύθυνο για όλες τις ενέργειές της. Σε νέα εκδήλωση προτείνεται ο υπεύθυνος της προηγούμενης: ελέγξτε τον. Η εισαγωγή από Word αντικαθιστά τη λίστα.", "Pick who is responsible from the list next to each action: first the users of eSocial, then others named before. “Someone else…” takes a name and an e-mail. The heading of each section sets one person for all its actions. A new event suggests the person from the previous one: check it. The Word import replaces the list.")}</p>
       </div>}
 
       {tab === "guests" && <div className="stack" style={{ gap: 10 }}>

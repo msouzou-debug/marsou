@@ -358,6 +358,16 @@ def test_checklist_with_responsible_people_and_calendar_file(login, db):
         nxt = {i["el"]: i for i in e2["checklist"]}
         assert nxt["Αγιασμός"]["owner"] == "Βασίλης Τεστ" and nxt["Αγιασμός"]["org"] == "ΓΝ Δοκιμής" and nxt["Catering"]["owner"] == ""
         assert c.delete(f"/api/events/{e2['id']}").status_code == 204
+        # the people to pick from: the users of eSocial, then others named with an e-mail; a bad e-mail is refused
+        one = {"el": "Αγιασμός", "en": "Blessing", "g": "equip"}
+        assert c.put(f"/api/events/{e['id']}", json={"checklist": [{**one, "owner": "Χ", "owner_email": "not-an-email"}]}).status_code == 422
+        c.put(f"/api/events/{e['id']}", json={"checklist": [{**one, "owner": "Έλενα Εξωτερική", "owner_email": "elena@hospital.example", "org": "ΓΝ Δοκιμής"}]})
+        got = c.get(f"/api/events/{e['id']}").json()
+        assert SPOKES in [t["email"] for t in got["team"]] and got["me"]["email"] == SPOKES
+        assert got["others"] == [{"name": "Έλενα Εξωτερική", "email": "elena@hospital.example", "org": "ΓΝ Δοκιμής"}]
+        e3 = c.post("/api/events", json={**BASE, "title": "Τρίτα εγκαίνια"}).json()
+        assert next(i for i in e3["checklist"] if i["el"] == "Αγιασμός")["owner_email"] == "elena@hospital.example"
+        assert c.delete(f"/api/events/{e3['id']}").status_code == 204
         # the calendar file: the event's own time, in UTC, and its title
         r = c.get(f"/api/events/{e['id']}/calendar.ics")
         ics = r.content.decode("utf-8").replace("\r\n ", "")

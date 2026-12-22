@@ -82,7 +82,7 @@ def default_checklist(kind: str, db: Optional[Session] = None) -> list[dict]:
             for i in e.checklist or []:
                 if i.get("owner") and _label(i) not in last:
                     last[_label(i)] = i
-    return [{"g": g, "el": el, "en": en, "done": False, "by": "", "at": None, "owner": last.get(el, {}).get("owner", ""), "org": last.get(el, {}).get("org", "")} for g, el, en in rows]
+    return [{"g": g, "el": el, "en": en, "done": False, "by": "", "at": None, "owner": last.get(el, {}).get("owner", ""), "owner_email": last.get(el, {}).get("owner_email", ""), "org": last.get(el, {}).get("org", "")} for g, el, en in rows]
 
 
 def guess_kind(title: str) -> str:
@@ -98,6 +98,7 @@ class Item(BaseModel):
     g: str = Field("", pattern="^(inv|promo|design|equip|after)?$")   # the section of a usual action
     group: str = Field("", max_length=80)    # the section of an action read from the team's own list
     owner: str = Field("", max_length=120)   # the person responsible
+    owner_email: str = Field("", max_length=200, pattern=r"^(|[^@\s]+@[^@\s]+\.[^@\s]+)$")
     org: str = Field("", max_length=120)     # their organisation or service
 
 
@@ -296,6 +297,18 @@ def people(user: User = Depends(edit), db: Session = Depends(get_db)):
     return sorted(seen.values(), key=lambda p: (-p["events"], listen.fold(p["name"])))[:1000]
 
 
+def _team(db: Session, user: User) -> dict:
+    """Who can be made responsible for an action: the people who use eSocial, then others the team has named before, with their e-mail."""
+    team = [{"name": u.name, "email": u.email} for u in db.scalars(select(User).where(User.active.is_(True)).order_by(User.name))]
+    have, others = {t["email"].lower() for t in team}, {}
+    for e in db.scalars(select(Event).order_by(Event.starts_at.desc()).limit(60)):
+        for i in e.checklist or []:
+            m = (i.get("owner_email") or "").lower()
+            if i.get("owner") and m and m not in have and m not in others:
+                others[m] = {"name": i["owner"], "email": i["owner_email"], "org": i.get("org", "")}
+    return {"team": team, "others": sorted(others.values(), key=lambda p: listen.fold(p["name"])), "me": {"name": user.name, "email": user.email}}
+
+
 @router.get("/events/{eid}")
 def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db)):
     e = _get(db, eid)
@@ -304,7 +317,7 @@ def get_event(eid: int, user: User = Depends(view), db: Session = Depends(get_db
     rows = db.scalars(select(Asset).join(FolderItem, FolderItem.asset_id == Asset.id).where(FolderItem.folder_id == e.folder_id, Asset.deleted_at.is_(None)).order_by(Asset.id)).all() if e.folder_id else []
     material = [asset_out(a) for a in rows if g and (g.full or a.unit_key in g.units | rules.SHARED_UNITS)]
     return {**_out(e, True, db.scalar(select(func.count()).select_from(Post).where(Post.event_id == e.id)) or 0), "files": len(material), "material": material,
-            "staff_domains": settings.staff_domains,
+            "staff_domains": settings.staff_domains, **_team(db, user),
             "mail": (lambda t: {"files": len(t[0]), "size": sum(a.size or 0 for a in t[0]), "left_out": t[1]})(_mail_files(db, e)),
             "can_edit": bool(auth.grant(user, "events.edit")), "can_library": bool(auth.grant(user, "lib.view"))}
 
@@ -462,7 +475,7 @@ async def checklist_from_word(eid: int, file: UploadFile = File(...), user: User
             group = action[:80]
             continue
         old = was.get(action, {})
-        rows.append({"el": "", "en": "", "text": action, "g": "", "group": group, "owner": owner, "org": org, "done": bool(old.get("done")), "by": old.get("by", ""), "at": old.get("at")})
+        rows.append({"el": "", "en": "", "text": action, "g": "", "group": group, "owner": owner, "owner_email": "", "org": org, "done": bool(old.get("done")), "by": old.get("by", ""), "at": old.get("at")})
     if not rows:
         raise HTTPException(422, "NO_ROWS")
     e.checklist = rows[:80]

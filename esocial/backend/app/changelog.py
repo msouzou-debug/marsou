@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.35", "date": "2026-12-22",
+     "el": ["Λίστα ενεργειών εκδήλωσης: ο υπεύθυνος επιλέγεται από λίστα με τους χρήστες του eSocial· «Άλλο άτομο» με όνομα και e-mail.",
+            "Ένας υπεύθυνος για όλη την ενότητα με μία επιλογή, και φίλτρα «Οι δικές μου», «Εκκρεμείς», «Χωρίς υπεύθυνο»."],
+     "en": ["Event checklist: the responsible person is picked from a list of eSocial users; “Someone else” takes a name and an e-mail.",
+            "One person for a whole section in one choice, and the filters “Mine”, “Open”, “Nobody responsible”."]},
     {"v": "1.34", "date": "2026-12-22",
      "el": ["Λίστα ενεργειών εκδήλωσης: ενότητες, υπεύθυνο άτομο και υπηρεσία σε κάθε ενέργεια, πληρέστερη αρχική λίστα.",
             "«Εισαγωγή λίστας από Word»: διαβάζει τον πίνακα Δράση / Οργανισμός-Υπηρεσία / Υπεύθυνο άτομο.",
