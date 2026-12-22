@@ -146,14 +146,15 @@ def test_enquiries_and_deadlines(login, db, monkeypatch):
 def test_weekly_summary(login, db, monkeypatch):
     for k, v in (("weekly_summary", True), ("weekly_summary_to", ""), ("brief_hour", 8), ("listen_topics", "απεργία, ΓεΣΥ")):
         monkeypatch.setattr(settings, k, v)
+    at = now().astimezone(inbox.TZ)
+    monday = (at - timedelta(days=at.weekday()) + timedelta(days=7 if at.weekday() else 0)).replace(hour=9, minute=0)  # the Monday after today; today, when run on a Monday
+    # the items are dated from that Monday back, so that they fall in its week on whichever day the test runs
     for i, tone in enumerate(("neg", "neg", "pos")):
         db.add(InboxItem(kind="news", source="feed", network="web", external_id=f"wk-{i}-{now().timestamp()}", author="Εφημερίδα Ψ", text=f"Απεργία στον ΟΚΥπΥ, είδηση {i}",
-                         url="https://news.example.cy/w", received_at=now() - timedelta(days=1 + i), status="open", tone=tone))
+                         url="https://news.example.cy/w", received_at=monday - timedelta(days=1 + i), status="open", tone=tone))
     db.add(InboxItem(kind="news", source="feed", network="web", external_id=f"wk-old-{now().timestamp()}", author="Εφημερίδα Ψ", text="Παλιά είδηση", url="https://news.example.cy/o",
-                     received_at=now() - timedelta(days=10), status="open", tone="neg"))
+                     received_at=monday - timedelta(days=10), status="open", tone="neg"))
     db.commit()
-    at = now().astimezone(inbox.TZ)
-    monday = (at - timedelta(days=at.weekday()) + timedelta(days=7 if at.weekday() else 0)).replace(hour=9, minute=0)  # the Monday after these items; today, when run on a Monday
     assert spokes.send_weekly(db, at=monday) is None  # nobody to send to
     assert login(EDITOR).post("/api/spokes/weekly").status_code == 409
     monkeypatch.setattr(settings, "weekly_summary_to", "ceo@example.org, board@example.org, ceo@example.org")
