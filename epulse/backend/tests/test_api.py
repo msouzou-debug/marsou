@@ -214,3 +214,70 @@ def test_mail_settings_report_by_email_and_password_mail(monkeypatch, login):
     assert [p.get_content_type() for p in m.iter_attachments()] == ["application/pdf"]
     assert login("management").post("/api/sources/mail-test").status_code == 403
     c.put("/api/sources/settings", json={"mail_host": "", "mail_from": "", "mail_user": "", "mail_password": ""})
+
+
+PAGES_BY_MONTH = """# ----------------------------------------
+# Pages and screens: Page path and screen class
+# Start date: 20260101
+# End date: 20261222
+Page path and screen class,Month,Views,Active users,Online active user views,Average online active user engagement time,Event count,Key events,Total revenue
+/anazitisi-iatrou/,10,80,30,2.5,50.0,160,0,0
+/anazitisi-iatrou/,11,100,40,2.5,60.0,200,0,0
+/anazitisi-iatrou/,12,70,20,2.5,60.0,140,0,0
+/news,10,6,6,1,10,6,0,0
+"""
+USERS_BY_MONTH = """# ----------------------------------------
+# User acquisition: First user primary channel group (Default Channel Group)
+# Start date: 20260101
+# End date: 20261222
+First user primary channel group (Default Channel Group),Month,Total users,New users,Returning users,Average online active user engagement time,Engaged online sessions per active user,Event count,Key events,User key event rate
+Organic Search,11,300,280,60,117.3,1.7,3000,0,0
+Direct,11,80,70,20,140.1,2.2,900,0,0
+AI Assistant,11,15,15,2,70.6,1.3,100,0,0
+Cross-network,11,5,5,0,16.5,1,9,0,0
+Organic Search,12,200,190,40,117.3,1.7,2000,0,0
+"""
+SESSIONS_NOV = """# ----------------------------------------
+# Traffic acquisition: Session primary channel group (Default Channel Group)
+# Start date: 20261101
+# End date: 20261130
+Session primary channel group (Default Channel Group),Sessions,Engaged sessions,Engagement rate,Average engagement time per session,Events per session,Event count,Key events,Session key event rate,Total revenue
+Organic Search,400,240,0.6,50,7,2800,0,0,0
+Direct,100,60,0.6,80,7,700,0,0,0
+"""
+
+
+def test_ga4_files_by_month_and_by_channel(login):
+    """Runs after the monthly-file test above, on real figures only."""
+    c = login("admin")
+    up = lambda text: c.post("/api/sources/import/ga4_pages", files={"file": ("f.csv", text.encode(), "text/csv")})  # noqa: E731
+    year = up(GA4_FILE.format(a="20250101", b="20251231"))
+    assert year.status_code == 422 and "Month" in year.json()["detail"]  # a yearly total is never split into months
+    r = up(PAGES_BY_MONTH)
+    assert r.status_code == 200 and r.json()["rows"] == 3 and "12/2026" in r.json()["dates"], r.text  # December is not complete: left out
+    k = lambda q: {x["key"]: x for x in c.get("/api/module/a?" + q).json()["kpis"]}  # noqa: E731
+    nov, octo = "start=2026-11-01&end=2026-11-30", "start=2026-10-01&end=2026-10-31"
+    assert k(nov)["views"]["value"] == 100 and k(octo)["views"]["value"] == 86
+    assert k(nov)["views"]["delta"] == 16.3 and k(nov)["users"]["value"] is None  # compared with October, loaded from the same file
+
+    r = up(USERS_BY_MONTH)
+    assert r.status_code == 200 and r.json()["rows"] == 4 and r.json()["dates"].startswith("User acquisition"), r.text
+    a = c.get("/api/module/a?" + nov).json()
+    kk = {x["key"]: x["value"] for x in a["kpis"]}
+    assert (kk["users"], kk["new_users"], kk["returning_users"], kk["sessions"]) == (400, 370, 82, None)
+    assert a["channels_metric"] == "users" and [(x["key"], x["value"]) for x in a["channels"]] == [("organic_search", 300), ("direct", 80), ("ai_assistant", 15), ("other", 5)]
+    assert a["devices"] == [] and a["series"] == [] and a["coverage"]["channel_months"] == ["2026-11-01"]
+    b = c.get("/api/module/b?" + nov).json()
+    assert b["new_returning"]["new"] == 370 and b["devices"] == []
+    assert k(octo)["users"]["value"] is None  # no sources file for October: not measured, not zero
+    assert c.get("/api/module/a?start=2026-11-01&end=2026-11-30&device=mobile").json()["channels"] == []  # the file has no devices
+
+    r = up(SESSIONS_NOV)
+    assert r.status_code == 200 and r.json()["dates"].startswith("Traffic acquisition"), r.text
+    a = c.get("/api/module/a?" + nov).json()
+    kk = {x["key"]: x["value"] for x in a["kpis"]}
+    assert (kk["sessions"], kk["engagement_rate"], kk["users"]) == (500, 60.0, 400)
+    assert a["channels_metric"] == "sessions" and a["channels"][0]["value"] == 400 and a["channels"][0]["share"] == 80.0
+    assert c.get("/api/sources").json()["counts"]["channel_months"]["by_origin"] == {"file": 6}
+    assert c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el"}).status_code == 200
+    assert c.get("/api/module/a/xlsx?" + nov).status_code == 200

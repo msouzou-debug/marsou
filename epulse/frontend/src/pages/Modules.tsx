@@ -17,7 +17,8 @@ function Dashboard() {
     <Frame m={m} mkey="a">{(d) => (<>
       <div className="kpis">{d.kpis.map((k: any) => <Kpi key={k.key} label={L(k.key).replace(/ \(.*\)| %$/g, "")} value={show(k.key, k.value)} delta={filters.compare === "none" ? undefined : k.delta} yoy={filters.compare === "yoy" ? undefined : k.yoy}
         target={d.targets[k.key] ? { value: k.value, of: d.targets[k.key] } : null} note={d.targets[k.key] ? `${T("στόχος", "target")} ${show(k.key, d.targets[k.key])}` : undefined} />)}</div>
-      {d.users_basis !== "month" && <p className="note">{d.users_basis === "day_sum" ? T("Οι χρήστες είναι άθροισμα ημερήσιων τιμών: όποιος ήρθε δύο ημέρες μετρά δύο φορές. Για ακριβή αριθμό διαλέξτε ολόκληρους μήνες.", "Users are a sum of daily values: someone who came on two days counts twice. Pick whole months for an exact number.")
+      {d.users_basis === "file" && d.kpis[0].value != null && <p className="note">{T("Χρήστες, νέοι και επαναλαμβανόμενοι προέρχονται από το αρχείο «User acquisition» του Google Analytics. Για περισσότερους από έναν μήνες είναι άθροισμα των μηνών: όποιος ήρθε σε δύο μήνες μετρά δύο φορές.", "Users, new and returning users come from the Google Analytics \"User acquisition\" file. Over more than one month they are the months added up: someone who came in two months counts twice.")}</p>}
+      {d.users_basis !== "month" && d.users_basis !== "file" && <p className="note">{d.users_basis === "day_sum" ? T("Οι χρήστες είναι άθροισμα ημερήσιων τιμών: όποιος ήρθε δύο ημέρες μετρά δύο φορές. Για ακριβή αριθμό διαλέξτε ολόκληρους μήνες.", "Users are a sum of daily values: someone who came on two days counts twice. Pick whole months for an exact number.")
         : T("Με φίλτρα, οι χρήστες είναι άθροισμα επιμέρους τιμών και μπορεί να μετρούν το ίδιο άτομο περισσότερες από μία φορές.", "With filters on, users are a sum of partial values and may count the same person more than once.")}</p>}
       <Panel title={T("Ημερήσια πορεία", "Daily trend")} sub={T("Η πράσινη κουκκίδα είναι σημείωση της ομάδας.", "A green dot is a note left by the team.")}
         actions={<div className="row"><Seg value={metric} onChange={setMetric} options={[["sessions", L("sessions")], ["users", L("users")], ["views", L("views")]]} />
@@ -30,7 +31,7 @@ function Dashboard() {
           marks={d.annotations.map((a: any) => ({ x: a.date, text: a.text }))} />
       </Panel>
       <div className="grid g3">
-        <Panel title={T("Από πού έρχονται", "Where visits come from")} sub={L("sessions")}><BarList rows={d.channels} /></Panel>
+        <Panel title={T("Από πού έρχονται", "Where visits come from")} sub={d.channels_metric === "users" ? T("Χρήστες, κατά την πηγή που τους έφερε πρώτη φορά (αρχείο)", "Users, by the source that first brought them (file)") : L("sessions")}><BarList rows={d.channels} /></Panel>
         <Panel title={T("Συσκευές", "Devices")} sub={L("sessions")}><Donut rows={d.devices} /></Panel>
         <Panel title={T("Υπηρεσίες με τις περισσότερες προβολές", "Most viewed services")} sub={L("views")}><BarList rows={d.top_services} color="#8BC53F" /></Panel>
       </div>

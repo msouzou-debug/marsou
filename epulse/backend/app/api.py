@@ -20,7 +20,7 @@ from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target,
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
@@ -306,7 +306,7 @@ def sources(user: User = Depends(require("view")), db: Session = Depends(get_db)
                     "last": _run_out(last), "last_ok": _run_out(ok), "tested": False})
     return {"connectors": out, "not_connected": [{"key": k, "el": a, "en": b, "what": {"el": c, "en": d}} for k, a, b, c, d in NOT_CONNECTED],
             "settings": vault.state(db) if admin else {}, "counts": {k: {**v, "from": v["from"] and v["from"].isoformat(), "to": v["to"] and v["to"].isoformat()} for k, v in sync.origin_counts(db).items()},
-            "csv_tables": {"ga4_pages": ["Page path and screen class", "Views", "Active users", "Average engagement time"],
+            "csv_tables": {"ga4_pages": [],
                            **{k: [c.name for c in M.__table__.columns if c.name not in ("id", "origin")] for k, M in sync.CSV_TABLES.items()}},
             "proxy": bool(settings.https_proxy), "ai": ai.available(db), "retention_months": settings.retention_months}
 
@@ -377,15 +377,18 @@ def mail_test(user: User = Depends(require("sources")), db: Session = Depends(ge
         return {"ok": False, "answer": f"{type(e).__name__}: {e}"[:300]}
 
 
+GA4_FILES = {"ga4_pages": sync.import_ga4, "ga4_channels": sync.import_ga4}  # either name takes either kind of file
+
+
 @router.post("/sources/import/{table}")
 async def import_file(table: str, file: UploadFile = File(...), user: User = Depends(require("sync")), db: Session = Depends(get_db)):
-    if table not in sync.CSV_TABLES and table != "ga4_pages":
+    if table not in sync.CSV_TABLES and table not in GA4_FILES:
         raise HTTPException(404)
     content = await file.read(5_000_001)
     if len(content) > 5_000_000:
         raise HTTPException(413, "The file is larger than 5 MB")
     try:
-        n, span = sync.import_ga4_pages(db, content) if table == "ga4_pages" else sync.import_csv(db, table, content)
+        n, span = GA4_FILES[table](db, content) if table in GA4_FILES else sync.import_csv(db, table, content)
     except (ValueError, UnicodeDecodeError) as e:
         raise HTTPException(422, str(e))
     db.add(SyncRun(connector="file", status="ok", rows=n, message=f"{table}: {span}", actor=user.name, finished=sync.now()))

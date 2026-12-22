@@ -18,7 +18,7 @@ from .common import today
 from .config import settings
 from .connectors import google, meta, site
 from .db import SessionLocal, now
-from .models import (FACTS, AdStat, EventStat, HourStat, Page, PageStat, SearchStat, SiteSearch, SyncRun, TechStat, Totals,
+from .models import (FACTS, AdStat, ChannelMonth, EventStat, HourStat, Page, PageStat, SearchStat, SiteSearch, SyncRun, TechStat, Totals,
                      Traffic, UxCheck)
 
 # key: (function, settings it needs, tables it feeds, days re-read every night, Greek, English)
@@ -92,7 +92,7 @@ def purge(db) -> int:
     if not settings.retention_months:
         return 0
     limit = today() - timedelta(days=settings.retention_months * 30.44)
-    n = sum(db.execute(delete(m).where(m.date < limit)).rowcount for m in FACTS.values())
+    n = sum(db.execute(delete(m).where(m.date < limit)).rowcount for m in (*FACTS.values(), ChannelMonth))
     if n:
         audit.log(db, None, "retention.purge", "facts", None, {"before": limit.isoformat(), "rows": n}, actor="schedule")
     return n
@@ -145,66 +145,186 @@ def import_csv(db, table: str, content: bytes) -> tuple[int, str]:
     return len(rows), f"{lo.isoformat()} – {hi.isoformat()}"
 
 
-def import_ga4_pages(db, content: bytes) -> tuple[int, str]:
-    """The "Pages and screens" report downloaded from Google Analytics 4 as CSV, for one whole calendar month.
+GA4_MONTH = ("year month", "yearmonth", "month")
 
-    The file has one total per page for the month: views, users and engagement time. It has no daily figures, sessions,
-    channels or devices, so rows are stored on the first day of the month with origin "file" and analytics.py shows
-    everything the file does not hold as not measured. English paths (/en/...) are kept as language "en" of the Greek
-    path. Loading a real month removes every demo row, so real and invented figures never share a screen."""
+
+def _month_end(d: date) -> date:
+    return (d.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def _ga4_file(content: bytes):
+    """Opens a CSV downloaded from Google Analytics 4. Returns the period in its heading, the column names in lower
+    case, the data rows, and a function that gives the month of a row.
+
+    A file for one whole calendar month needs nothing more. A longer file must carry a "Month" or "Year month" column
+    (added in GA4 as a second dimension), so that each row belongs to one month: a yearly total cannot be split into
+    months without inventing figures, so it is refused."""
     lines = content.decode("utf-8-sig").splitlines()
     span = {}
     for ln in lines[:30]:
         m = re.match(r"#\s*(Start|End) date:\s*(\d{4})(\d{2})(\d{2})", ln)
         if m:
             span[m[1]] = date(int(m[2]), int(m[3]), int(m[4]))
+        m = re.match(r"#\s*(\d{4})(\d{2})(\d{2})\s*-\s*(\d{4})(\d{2})(\d{2})\s*$", ln)  # the heading of an Explore download
+        if m:
+            span = {"Start": date(int(m[1]), int(m[2]), int(m[3])), "End": date(int(m[4]), int(m[5]), int(m[6]))}
     if len(span) != 2:
-        raise ValueError("This is not the GA4 'Pages and screens' CSV: the lines '# Start date' and '# End date' are missing")
+        raise ValueError("This is not a CSV downloaded from Google Analytics 4: the lines '# Start date' and '# End date' are missing")
     lo, hi = span["Start"], span["End"]
-    if lo.day != 1 or (hi + timedelta(days=1)).day != 1 or (lo.year, lo.month) != (hi.year, hi.month):
-        raise ValueError(f"The file covers {lo.isoformat()} to {hi.isoformat()}. Download one whole calendar month at a time")
     rd = csv.reader(ln for ln in lines if ln.strip() and not ln.startswith("#"))
     head = [h.strip().lower() for h in next(rd, [])]
+    im = next((i for i, h in enumerate(head) if h in GA4_MONTH), None)
+    iy = head.index("year") if "year" in head else None
+    if im is None:
+        if lo.day != 1 or hi != _month_end(lo):
+            raise ValueError(f"The file covers {lo.isoformat()} to {hi.isoformat()} as one total. Download one whole calendar month, "
+                             "or add 'Month' as a second dimension in Google Analytics so that the file has a line per month")
+        return lo, hi, head, rd, lambda row: lo
+
+    def month(row):
+        v = row[im].strip() if im < len(row) else ""
+        m = re.fullmatch(r"(\d{4})-?(\d{2})", v)
+        if m and 1 <= int(m[2]) <= 12:
+            return date(int(m[1]), int(m[2]), 1)
+        if re.fullmatch(r"\d{1,2}", v) and 1 <= int(v) <= 12:
+            if iy is None and lo.year != hi.year:
+                raise ValueError("The file covers more than one year: use the dimension 'Year month', not 'Month'")
+            return date(int(row[iy]) if iy is not None else lo.year, int(v), 1)
+        return None  # totals lines
+    return lo, hi, head, rd, month
+
+
+def _span_note(lo: date, hi: date, months: set, partial: set, skipped: int = 0) -> str:
+    fmt = lambda ms: ", ".join(f"{m.month:02d}/{m.year}" for m in sorted(ms))  # noqa: E731
+    note = (f"{lo.isoformat()} – {hi.isoformat()}" if len(months) == 1 and not partial else f"months {fmt(months)}")
+    if partial:
+        note += f". Left out because the month is not complete in the file: {fmt(partial)}"
+    if skipped:
+        note += f". {skipped} lines without a page path or a month skipped"
+    return note
+
+
+def _whole(months: set, lo: date, hi: date) -> tuple[set, set]:
+    ok = {m for m in months if m >= lo and _month_end(m) <= hi}
+    if not ok:
+        raise ValueError("The file holds no complete calendar month")
+    return ok, months - ok
+
+
+def import_ga4_pages(db, content: bytes) -> tuple[int, str]:
+    """The "Pages and screens" report downloaded from Google Analytics 4 as CSV: one whole calendar month, or several
+    months with a "Month" column.
+
+    The file has one total per page for each month: views, users and engagement time. It has no daily figures, sessions,
+    channels or devices, so rows are stored on the first day of the month with origin "file" and analytics.py shows
+    everything the file does not hold as not measured. English paths (/en/...) are kept as language "en" of the Greek
+    path. Loading a real month removes every demo row, so real and invented figures never share a screen."""
+    lo, hi, head, rd, month = _ga4_file(content)
 
     def col(*words):
         hit = [i for i, h in enumerate(head) if all(w in h for w in words)]
         return hit[0] if hit else None
-    ci = {"path": col("page path"), "views": 1 if len(head) > 1 and head[1] == "views" else col("views"), "users": col("active users"), "eng": col("engagement time")}
-    if None in (ci["path"], ci["views"], ci["users"]) or head[ci["views"]] != "views":
+    ci = {"path": col("page path"), "views": head.index("views") if "views" in head else None, "users": col("active users"), "eng": col("engagement time")}
+    if None in (ci["path"], ci["views"], ci["users"]):
         raise ValueError("Columns needed: 'Page path and screen class', 'Views', 'Active users'. Found: " + ", ".join(head))
     agg, skipped = {}, 0
     for i, row in enumerate(rd, 1):
         try:
-            raw = row[ci["path"]].strip()
-            if not raw.startswith("/"):  # "(not set)", totals lines
+            raw, mo = row[ci["path"]].strip(), month(row)
+            if not raw.startswith("/") or mo is None:  # "(not set)", totals lines
                 skipped += 1
                 continue
             v, u = int(float(row[ci["views"]])), int(float(row[ci["users"]]))
             e = float(row[ci["eng"]]) * u if ci["eng"] is not None and row[ci["eng"]] else 0.0
-        except (ValueError, IndexError):
+        except IndexError:
             raise ValueError(f"Data line {i} cannot be read")
-        a = agg.setdefault(C.normalise(raw), [0, 0, 0.0])
+        except ValueError as x:
+            raise x if "year" in str(x) else ValueError(f"Data line {i} cannot be read")
+        a = agg.setdefault((mo,) + C.normalise(raw), [0, 0, 0.0])
         a[0], a[1], a[2] = a[0] + v, a[1] + u, a[2] + e
     if not agg:
         raise ValueError("The file has no page rows")
-    if db.scalar(select(PageStat.id).where(PageStat.date >= lo, PageStat.date <= hi, PageStat.origin.notin_(("demo", "file"))).limit(1)):
-        raise ValueError("This month already has figures from the Google Analytics connection. The file is not loaded on top of them")
+    months, partial = _whole({k[0] for k in agg}, lo, hi)
+    if db.scalar(select(PageStat.id).where(PageStat.date.in_(months), PageStat.origin.notin_(("demo", "file"))).limit(1)):
+        raise ValueError("A month in the file already has figures from the Google Analytics connection. The file is not loaded on top of them")
     demo.clear(db)
-    db.execute(delete(PageStat).where(PageStat.date >= lo, PageStat.date <= hi, PageStat.origin == "file"))
-    db.execute(delete(Totals).where(Totals.grain == "month", Totals.date == lo, Totals.origin == "file"))
+    db.execute(delete(PageStat).where(PageStat.date.in_(months), PageStat.origin == "file"))
+    db.execute(delete(Totals).where(Totals.grain == "month", Totals.date.in_(months), Totals.origin == "file"))
     db.flush()
-    db.add_all(PageStat(origin="file", date=lo, path=p, lang=lang, device="", channel="", views=v, users=u, engagement_sec=round(e, 1))
-               for (p, lang), (v, u, e) in agg.items())
-    if not db.scalar(select(Totals.id).where(Totals.grain == "month", Totals.date == lo)):
-        db.add(Totals(origin="file", grain="month", date=lo, views=sum(a[0] for a in agg.values())))
+    rows = [dict(origin="file", date=mo, path=p, lang=lang, device="", channel="", views=v, users=u, engagement_sec=round(e, 1))
+            for (mo, p, lang), (v, u, e) in agg.items() if mo in months]
+    for j in range(0, len(rows), 5000):
+        db.execute(PageStat.__table__.insert(), rows[j:j + 5000])
+    have = set(db.scalars(select(Totals.date).where(Totals.grain == "month", Totals.date.in_(months))))
+    db.add_all(Totals(origin="file", grain="month", date=mo, views=sum(r["views"] for r in rows if r["date"] == mo)) for mo in months - have)
     db.flush()
     ensure_pages(db)
-    return len(agg), f"{lo.isoformat()} – {hi.isoformat()}" + (f", {skipped} lines without a page path skipped" if skipped else "")
+    return len(rows), _span_note(lo, hi, months, partial, skipped)
+
+
+def import_ga4_channels(db, content: bytes) -> tuple[int, str]:
+    """The channel reports of Google Analytics 4 as CSV, for one whole month or with a "Month" column.
+
+    "User acquisition" (First user primary channel group) gives users, new and returning users per channel.
+    "Traffic acquisition" (Session primary channel group) gives sessions and engaged sessions per channel. The two are
+    kept side by side (ChannelMonth.basis), because the first counts people by the channel that first brought them and
+    the second counts visits. Neither holds devices, places or days."""
+    lo, hi, head, rd, month = _ga4_file(content)
+    ich = next((i for i, h in enumerate(head) if "channel group" in h), None)
+    basis = None if ich is None else "first_user" if head[ich].startswith("first user") else "session" if head[ich].startswith("session") else None
+    if not basis:
+        raise ValueError("This is not a channel report. The first column must be 'First user primary channel group' (User acquisition) "
+                         "or 'Session primary channel group' (Traffic acquisition). Found: " + ", ".join(head))
+    ix = lambda name: head.index(name) if name in head else None  # noqa: E731
+    need = {"first_user": ("total users", "new users"), "session": ("sessions",)}[basis]
+    if any(ix(n) is None for n in need):
+        raise ValueError("Columns needed: " + ", ".join(f"'{n.capitalize()}'" for n in need) + ". Found: " + ", ".join(head))
+    cols = {"users": ix("total users"), "new_users": ix("new users"), "returning_users": ix("returning users")} if basis == "first_user" else \
+           {"sessions": ix("sessions"), "engaged_sessions": ix("engaged sessions")}
+    ieng = ix("average engagement time per session") if basis == "session" else None
+    agg, skipped = {}, 0
+    for i, row in enumerate(rd, 1):
+        try:
+            name, mo = row[ich].strip(), month(row)
+            if not name or mo is None or name.lower() in ("totals", "total", "grand total"):
+                skipped += 1
+                continue
+            vals = {k: int(float(row[c])) if c is not None and row[c] else 0 for k, c in cols.items()}
+            vals["engagement_sec"] = float(row[ieng]) * vals["sessions"] if ieng is not None and row[ieng] else 0.0
+        except IndexError:
+            raise ValueError(f"Data line {i} cannot be read")
+        except ValueError as x:
+            raise x if "year" in str(x) else ValueError(f"Data line {i} cannot be read")
+        a = agg.setdefault((mo, google.CHANNEL.get(name, "other")), {})
+        for k, v in vals.items():
+            a[k] = a.get(k, 0) + v
+    if not agg:
+        raise ValueError("The file has no channel rows")
+    months, partial = _whole({k[0] for k in agg}, lo, hi)
+    if db.scalar(select(Traffic.id).where(Traffic.date >= min(months), Traffic.date <= _month_end(max(months)), Traffic.origin != "demo").limit(1)):
+        raise ValueError("A month in the file already has figures from the Google Analytics connection. The file is not loaded on top of them")
+    demo.clear(db)
+    db.execute(delete(ChannelMonth).where(ChannelMonth.date.in_(months), ChannelMonth.basis == basis))
+    rows = [ChannelMonth(origin="file", date=mo, basis=basis, channel=ch, **{k: (round(v, 1) if k == "engagement_sec" else v) for k, v in vals.items()})
+            for (mo, ch), vals in agg.items() if mo in months]
+    db.add_all(rows)
+    db.flush()
+    return len(rows), ("User acquisition, " if basis == "first_user" else "Traffic acquisition, ") + _span_note(lo, hi, months, partial)
+
+
+def import_ga4(db, content: bytes) -> tuple[int, str]:
+    """Any of the Google Analytics files ePulse reads: the kind is recognised from the column names, so several files
+    of different kinds can be loaded in one go."""
+    head = next((ln for ln in content.decode("utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")), "").lower()
+    if "channel group" in head:
+        return import_ga4_channels(db, content)
+    n, note = import_ga4_pages(db, content)
+    return n, "Pages and screens, " + note
 
 
 def origin_counts(db) -> dict:
     out = {}
-    for name, M in FACTS.items():
+    for name, M in {**FACTS, "channel_months": ChannelMonth}.items():
         out[name] = {"by_origin": {o: n for o, n in db.execute(select(M.origin, func.count()).group_by(M.origin))},
                      "from": (db.scalar(select(func.min(M.date))) or None), "to": (db.scalar(select(func.max(M.date))) or None)}
     return out

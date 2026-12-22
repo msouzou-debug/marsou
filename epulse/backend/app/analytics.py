@@ -16,7 +16,7 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from . import catalog as C
-from .models import (AdStat, Annotation, EventStat, HourStat, Page, PageStat, SearchStat, SiteSearch, Target, TechStat,
+from .models import (AdStat, Annotation, ChannelMonth, EventStat, HourStat, Page, PageStat, SearchStat, SiteSearch, Target, TechStat,
                      Totals, Traffic, UxCheck)
 
 DIMS = ("device", "lang", "channel", "campaign", "district")
@@ -122,11 +122,11 @@ def pct(a, b) -> Optional[float]:
 
 
 def rate(a, b, digits=1) -> Optional[float]:
-    return None if not b else round(a / b * 100, digits)
+    return None if not b or a is None else round(a / b * 100, digits)
 
 
 def div(a, b, digits=2) -> Optional[float]:
-    return None if not b else round(a / b, digits)
+    return None if not b or a is None else round(a / b, digits)
 
 
 def origins(db: Session, *models) -> bool:
@@ -154,7 +154,8 @@ def coverage(db: Session, f: F) -> dict:
 
     def has(M, *where):
         return bool(db.scalar(select(M.id).where(M.date >= f.start, M.date <= f.end, *where).limit(1)))
-    return {"file_months": [m.isoformat() for m in months],
+    ch = sorted(db.scalars(select(ChannelMonth.date).where(ChannelMonth.date <= f.end, ChannelMonth.date >= f.start.replace(day=1)).distinct()))
+    return {"file_months": [m.isoformat() for m in months], "channel_months": [m.isoformat() for m in ch],
             "file_partial": [m.isoformat() for m in months if m < f.start or month_end(m) > f.end],
             "detail": has(Traffic) or has(Totals, Totals.grain == "day") or has(PageStat, PageStat.origin != "file"),
             "events": has(EventStat)}
@@ -182,6 +183,46 @@ def blank(node, keys: set):
                 node[k] = None
             else:
                 blank(v, keys)
+
+
+# ---------------------------------------------------------------- channel files
+CH_KEYS = {"first_user": ("users", "new_users", "returning_users"), "session": ("sessions", "engaged_sessions", "engagement_sec")}
+# KPI cards that a channel file makes measurable, although the period has no daily source
+CH_CARDS = {"first_user": {"new_users", "returning_users", "new", "returning"}, "session": {"sessions", "engaged_sessions", "engagement_rate", "views_per_session"}}
+
+
+def channel_bases(db: Session, f: F) -> list[str]:
+    """Which channel files cover every month of the period. Only for whole months without filters: the files hold
+    one figure per channel and month, with no page, device or language."""
+    if f.page_filtered or f.dim_filtered or not f.whole_months:
+        return []
+    n = (f.end.year - f.start.year) * 12 + f.end.month - f.start.month + 1
+    got = dict(db.execute(select(ChannelMonth.basis, func.count(ChannelMonth.date.distinct())).where(ChannelMonth.date >= f.start, ChannelMonth.date <= f.end)
+                          .group_by(ChannelMonth.basis)).all())
+    return [b for b in ("session", "first_user") if got.get(b) == n]
+
+
+def channel_sums(db: Session, f: F) -> dict:
+    """Site figures for the period from the channel files: every visit and every user belongs to exactly one channel,
+    so the channels of a month add up to the site. Months are added up as the monthly totals are."""
+    out = {}
+    for b in channel_bases(db, f):
+        row = db.execute(select(*[func.sum(getattr(ChannelMonth, k)) for k in CH_KEYS[b]]).where(ChannelMonth.date >= f.start, ChannelMonth.date <= f.end, ChannelMonth.basis == b)).one()
+        out.update(zip(CH_KEYS[b], row))
+    return out
+
+
+def file_channels(db: Session, f: F) -> tuple[list[dict], str]:
+    """Channel shares from a file, for a period with no daily source. Visits when the Traffic acquisition file is
+    there, otherwise users by the channel that first brought them."""
+    bases = channel_bases(db, f)
+    if not bases:
+        return [], "sessions"
+    b, metric = bases[0], "sessions" if bases[0] == "session" else "users"
+    col = getattr(ChannelMonth, metric)
+    rows = [{"channel": c, metric: v or 0} for c, v in db.execute(select(ChannelMonth.channel, func.sum(col)).where(ChannelMonth.date >= f.start, ChannelMonth.date <= f.end, ChannelMonth.basis == b)
+                                                                      .group_by(ChannelMonth.channel))]
+    return shares(rows, "channel", metric, C.CHANNELS), metric
 
 
 # ---------------------------------------------------------------- site KPIs
@@ -214,6 +255,10 @@ def site_kpis(db: Session, f: F) -> dict:
             r, basis = one(db, Totals, f, SITE + ("new_users", "returning_users"), where=(Totals.grain == "day",)), "day_sum"
             if not db.scalar(select(Totals.id).where(Totals.grain == "day", Totals.date >= f.start, Totals.date <= f.end).limit(1)):
                 r = {k: None for k in r}
+        if basis == "file" or all(v is None for v in r.values()):
+            cs = channel_sums(db, f)
+            if cs:
+                r, basis = {**r, **cs}, "file"
     r = {k: (v or 0) if v is not None else None for k, v in r.items()}
     r["engagement_rate"] = rate(r["engaged_sessions"], r["sessions"])
     r["avg_engagement"] = div(r["engagement_sec"], r["users"], 0)
@@ -694,8 +739,19 @@ def run(db: Session, key: str, f: F, **kw) -> dict:
     _ui[0] = f.ui
     out = MODULES[key](db, f, **kw)
     cov = coverage(db, f)
+    if key == "a":
+        out["channels_metric"] = "sessions"
     if not cov["detail"]:
+        keep = set().union(*[CH_CARDS[b] for b in channel_bases(db, f)]) if key in ("a", "b") else set()
+        cards = [dict(c) for c in out.get("kpis", []) if c["key"] in keep]
+        nr = dict(out["new_returning"]) if key == "b" and keep & {"new", "returning"} else None
         blank(out, NEED_DETAIL)
+        for c in cards:  # figures a channel file does hold for this period
+            next(x for x in out["kpis"] if x["key"] == c["key"]).update(c)
+        if nr:
+            out["new_returning"] = nr
+        if key == "a":
+            out["channels"], out["channels_metric"] = file_channels(db, f)
         for r in out.get("rows", []) if key == "c" else []:
             r["spark"] = []
         for k in ("landing", "exits"):  # lists ranked by a figure the file does not hold

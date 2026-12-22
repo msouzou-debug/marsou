@@ -32,7 +32,7 @@ BLUE, DEEP, GREEN, GREY, LIGHT, RED = "069FEC", "1B75BB", "8BC53F", "58595B", "E
 # In a formula, [key] is replaced by the cell of that column in the same row. Formula columns are also applied to the total row.
 X = {
     "a": [("Δείκτες", "Indicators", "kpis", [("Δείκτης", "Indicator", "key"), ("Περίοδος", "Period", "value"), ("Προηγούμενη", "Previous", "prev"), ("Μεταβολή %", "Change %", '=IF([prev]=0,"",([value]-[prev])/[prev])')]),
-          ("Πηγές", "Sources", "channels", [("Πηγή", "Source", "label"), ("Επισκέψεις", "Sessions", "value"), ("Μερίδιο", "Share", "=[value]/SUM([value:col])")]),
+          ("Πηγές", "Sources", "channels", [("Πηγή", "Source", "label"), ("Επισκέψεις (ή χρήστες, από αρχείο πηγών)", "Sessions (or users, from a sources file)", "value"), ("Μερίδιο", "Share", "=[value]/SUM([value:col])")]),
           ("Σελίδες", "Pages", "top_pages", [("Σελίδα", "Page", "title"), ("Διαδρομή", "Path", "path"), ("Προβολές", "Views", "views"), ("Χρήστες", "Users", "users"), ("Επισκέψεις", "Sessions", "sessions"),
                                              ("Επισκέψεις με αλληλεπίδραση", "Engaged sessions", "engaged_sessions"), ("Ποσοστό αλληλεπίδρασης", "Engagement rate", '=IF([sessions]=0,"",[engaged_sessions]/[sessions])')]),
           ("Ανά ημέρα", "Daily", "series", [("Ημερομηνία", "Date", "date"), ("Επισκέψεις", "Sessions", "sessions"), ("Χρήστες", "Users", "users"), ("Προβολές", "Views", "views"), ("Προβολές ανά επίσκεψη", "Views per session", '=IF([sessions]=0,"",[views]/[sessions])')])],

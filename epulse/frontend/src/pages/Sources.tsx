@@ -11,7 +11,7 @@ const FIELDS: Record<string, [string, string]> = {
   mail_user: ["Λογαριασμός αλληλογραφίας (αν ζητείται σύνδεση)", "Mail account (if sign-in is required)"], mail_password: ["Κωδικός λογαριασμού αλληλογραφίας", "Mail account password"], mail_from: ["Διεύθυνση αποστολέα, π.χ. epulse@shso.org.cy", "Sender address, e.g. epulse@shso.org.cy"],
   ai_key: ["Κλειδί ψηφιακού βοηθού (Anthropic)", "Assistant key (Anthropic)"], ai_model: ["Μοντέλο ψηφιακού βοηθού (προαιρετικό)", "Assistant model (optional)"],
 };
-const TABLES: Record<string, [string, string]> = { ga4_pages: ["Google Analytics: Σελίδες και οθόνες (αρχείο μήνα)", "Google Analytics: Pages and screens (monthly file)"], totals: ["Σύνολα ιστοσελίδας", "Site totals"], traffic: ["Κίνηση ανά πηγή", "Traffic by source"], page_stats: ["Σελίδες", "Pages"], event_stats: ["Ενέργειες", "Events"], hour_stats: ["Ώρες", "Hours"], tech_stats: ["Φυλλομετρητές", "Browsers"], search_stats: ["Αναζητήσεις Google", "Google queries"], site_search: ["Αναζήτηση ιστοσελίδας", "Site search"], ad_stats: ["Διαφημίσεις", "Ads"] };
+const TABLES: Record<string, [string, string]> = { ga4_pages: ["Google Analytics: αρχεία σελίδων και πηγών", "Google Analytics: pages and sources files"], channel_months: ["Πηγές ανά μήνα (από αρχείο)", "Sources per month (from a file)"], totals: ["Σύνολα ιστοσελίδας", "Site totals"], traffic: ["Κίνηση ανά πηγή", "Traffic by source"], page_stats: ["Σελίδες", "Pages"], event_stats: ["Ενέργειες", "Events"], hour_stats: ["Ώρες", "Hours"], tech_stats: ["Φυλλομετρητές", "Browsers"], search_stats: ["Αναζητήσεις Google", "Google queries"], site_search: ["Αναζήτηση ιστοσελίδας", "Site search"], ad_stats: ["Διαφημίσεις", "Ads"] };
 
 export function Sources() {
   const { user, meta, lang, reload } = useApp(); const T = useT(); const f = useFmt();
@@ -23,9 +23,21 @@ export function Sources() {
   const say = (ok: boolean, text: string) => setMsg({ ok, text });
   const save = () => api.put("/sources/settings", vals).then(() => { setVals({}); say(true, T("Αποθηκεύτηκε.", "Saved.")); load(); reload(); }).catch((e) => say(false, e.message));
   const sync = (k: string) => api.post(`/sources/${k}/sync`, {}).then(() => { say(true, T("Η λήψη ξεκίνησε. Η κατάσταση ανανεώνεται μόνη της.", "The run has started. The status refreshes by itself.")); load(); }).catch((e) => say(false, e.message));
-  const upload = (file: File) => { if (csvTable === "ga4_pages" && meta.demo && !confirm(T("Με τη φόρτωση πραγματικών στοιχείων σβήνονται όλα τα δοκιμαστικά δεδομένα. Να συνεχίσω;", "Loading real figures deletes all demo data. Continue?"))) return; const fd = new FormData(); fd.append("file", file); api.post(`/sources/import/${csvTable}`, fd).then((r) => { say(true, T(`Φορτώθηκαν ${r.rows} γραμμές (${r.dates}).`, `${r.rows} rows loaded (${r.dates}).`)); load(); reload(); }).catch((e) => say(false, e.message)); };
+  const upload = async (files: File[]) => {
+    const ga = csvTable === "ga4_pages";
+    if (ga && meta.demo && !confirm(T("Με τη φόρτωση πραγματικών στοιχείων σβήνονται όλα τα δοκιμαστικά δεδομένα. Να συνεχίσω;", "Loading real figures deletes all demo data. Continue?"))) return;
+    const out: string[] = []; let bad = 0;
+    for (const [i, file] of files.entries()) {  // one after the other, so a failed file never stops the rest
+      say(true, T(`Φόρτωση ${i + 1} από ${files.length}: ${file.name}`, `Loading ${i + 1} of ${files.length}: ${file.name}`));
+      const fd = new FormData(); fd.append("file", file);
+      try { const r = await api.post(`/sources/import/${csvTable}`, fd); out.push(`✓ ${file.name}: ${T(`${r.rows} γραμμές`, `${r.rows} rows`)} (${r.dates})`); }
+      catch (e: any) { bad++; out.push(`✗ ${file.name}: ${e.message}`); }
+    }
+    say(bad === 0, (files.length > 1 ? T(`Φορτώθηκαν ${files.length - bad} από ${files.length} αρχεία.`, `${files.length - bad} of ${files.length} files loaded.`) + "\n" : "") + out.join("\n"));
+    load(); reload();
+  };
   return (<>
-    {msg && <div className={"panel " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
+    {msg && <div className={"panel " + (msg.ok ? "ok" : "err")} role="status" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{msg.text}</div>}
     <div className="grid g2">{d.connectors.map((c: any) => (
       <Panel key={c.key} title={pick(c, lang)} actions={<span className={"state " + c.state}>{T(...STATE[c.state])}</span>}>
         <p className="small">{pick(c.needs, lang)}</p>
@@ -59,9 +71,18 @@ export function Sources() {
     {user.perms.sync && (
       <Panel title={T("Φόρτωση αρχείου CSV", "Upload a CSV file")} sub={T("Μόνο συγκεντρωτικά ποσά. Αρχείο με στήλες προσωπικών στοιχείων απορρίπτεται.", "Aggregated counts only. A file with personal columns is refused.")}>
         <div className="row"><select className="in" style={{ width: 380, maxWidth: "100%" }} value={csvTable} onChange={(e) => setCsvTable(e.target.value)}>{Object.keys(d.csv_tables).map((k) => <option key={k} value={k}>{T(...TABLES[k])}</option>)}</select>
-          <input type="file" accept=".csv,text/csv" onChange={(e) => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ""; }} /></div>
-        {csvTable === "ga4_pages" && <p className="note">{T("Στο Google Analytics: Reports → Engagement → Pages and screens, διάσταση «Page path and screen class», ένας ολόκληρος ημερολογιακός μήνας, Share → Download file → CSV. Το αρχείο δίνει προβολές, χρήστες και χρόνο ανά σελίδα για τον μήνα. Επισκέψεις, πηγές, συσκευές και ημερήσια πορεία δεν περιέχονται και εμφανίζονται ως «Δεν μετριέται». Αν ο μήνας έχει ήδη αρχείο, αντικαθίσταται.", "In Google Analytics: Reports → Engagement → Pages and screens, dimension \"Page path and screen class\", one whole calendar month, Share → Download file → CSV. The file gives views, users and time per page for the month. Sessions, sources, devices and the daily trend are not in it and show as \"Not measured\". If the month already has a file, it is replaced.")}</p>}
-        <p className="note">{T("Στήλες", "Columns")}: <code>{d.csv_tables[csvTable].join(", ")}</code>. {csvTable === "event_stats" && T("Για ραντεβού που έκλεισαν, από το σύστημα ραντεβού: event = booking_complete.", "For appointments booked, from the booking system: event = booking_complete.")}</p>
+          <input type="file" multiple accept=".csv,text/csv" aria-label={T("Αρχεία CSV, ένα ή περισσότερα", "CSV files, one or more")} onChange={(e) => { const x = Array.from(e.target.files || []); if (x.length) upload(x); e.target.value = ""; }} /></div>
+        <p className="note">{T("Μπορείτε να διαλέξετε πολλά αρχεία μαζί. Φορτώνονται ένα ένα και βλέπετε το αποτέλεσμα για το καθένα.", "You can pick several files at once. They load one by one and you see the result for each.")}</p>
+        {csvTable === "ga4_pages" && <div className="note">
+          <p>{T("Το ePulse αναγνωρίζει μόνο του το είδος κάθε αρχείου. Διαβάζει τρεις αναφορές του Google Analytics, με Share → Download file → CSV:", "ePulse recognises the kind of each file by itself. It reads three Google Analytics reports, downloaded with Share → Download file → CSV:")}</p>
+          <ul>
+            <li>{T("Reports → Engagement → Pages and screens: προβολές, χρήστες και χρόνος ανά σελίδα.", "Reports → Engagement → Pages and screens: views, users and time per page.")}</li>
+            <li>{T("Reports → Acquisition → User acquisition: χρήστες, νέοι και επαναλαμβανόμενοι ανά πηγή.", "Reports → Acquisition → User acquisition: users, new and returning users per source.")}</li>
+            <li>{T("Reports → Acquisition → Traffic acquisition: επισκέψεις ανά πηγή.", "Reports → Acquisition → Traffic acquisition: sessions per source.")}</li>
+          </ul>
+          <p>{T("Κάθε αρχείο καλύπτει είτε έναν ολόκληρο ημερολογιακό μήνα, είτε περισσότερους μήνες με τη στήλη «Month»: στον πίνακα της αναφοράς πατήστε το + δίπλα στην πρώτη στήλη και διαλέξτε Time → Month. Αρχείο με ένα σύνολο για όλο το έτος δεν γίνεται δεκτό, γιατί δεν χωρίζεται σε μήνες. Μήνας που δεν έχει κλείσει παραλείπεται. Συσκευές, τοποθεσία και ημερήσια πορεία δεν περιέχονται και εμφανίζονται ως «Δεν μετριέται». Μήνας που έχει ήδη αρχείο αντικαθίσταται.", "Each file covers either one whole calendar month, or several months with a \"Month\" column: in the report table press + next to the first column and choose Time → Month. A file with one total for the whole year is refused, because it cannot be split into months. A month that has not closed is left out. Devices, location and the daily trend are not in the files and show as \"Not measured\". A month that already has a file is replaced.")}</p>
+        </div>}
+        {csvTable !== "ga4_pages" && <p className="note">{T("Στήλες", "Columns")}: <code>{d.csv_tables[csvTable].join(", ")}</code>. {csvTable === "event_stats" && T("Για ραντεβού που έκλεισαν, από το σύστημα ραντεβού: event = booking_complete.", "For appointments booked, from the booking system: event = booking_complete.")}</p>}
       </Panel>)}
 
     <Panel title={T("Τι πρέπει να στέλνει η ιστοσελίδα στο GA4", "What the website must send to GA4")} sub={T("Σχέδιο μέτρησης για τον συνεργάτη που διαχειρίζεται την ιστοσελίδα. Κανένα συμβάν δεν μεταφέρει προσωπικά στοιχεία.", "Tracking plan for the agency that runs the website. No event carries personal data.")}>

@@ -40,6 +40,14 @@ Press "Run now" on each source. The first run reads 14 months so that the same m
 that the nightly run re-reads the last few days, because Google revises recent figures. Each run's answer, including
 any error text from Google or Meta, is shown on the screen.
 
+## Google Analytics files, until the connection is in place
+
+On the Data sources screen, under Upload a CSV file, several files can be picked at once. ePulse recognises three
+reports by their column names: Pages and screens, User acquisition (users per source) and Traffic acquisition (sessions
+per source). A file covers one whole calendar month, or several months with a `Month` or `Year month` column added in
+GA4 as a second dimension. A file with one total for a year is refused: it cannot be split into months. A month that is
+not complete in the file is left out. Not yet checked against a real GA4 download that carries the Month column.
+
 ## CSV
 
 Columns are listed on the screen for each table. `date` is `YYYY-MM-DD`. A file with a column that looks personal

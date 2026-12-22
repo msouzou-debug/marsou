@@ -113,6 +113,21 @@ class Traffic(Base, _Fact):
     views: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class ChannelMonth(Base, _Fact):
+    """One channel in one month, from a downloaded Google Analytics file (date = first of the month). Kept apart from
+    `traffic` because it has no device, language or place. basis: session = the channel of each visit (Traffic
+    acquisition report), first_user = the channel that first brought each user (User acquisition report)."""
+    __tablename__ = "channel_months"
+    basis: Mapped[str] = mapped_column(String(10))
+    channel: Mapped[str] = mapped_column(String(30))
+    users: Mapped[int] = mapped_column(Integer, default=0)
+    new_users: Mapped[int] = mapped_column(Integer, default=0)
+    returning_users: Mapped[int] = mapped_column(Integer, default=0)
+    sessions: Mapped[int] = mapped_column(Integer, default=0)
+    engaged_sessions: Mapped[int] = mapped_column(Integer, default=0)
+    engagement_sec: Mapped[float] = mapped_column(Float, default=0)
+
+
 class PageStat(Base, _Fact):
     __tablename__ = "page_stats"
     __table_args__ = (Index("ix_page_stats_path_date", "path", "date"),)
