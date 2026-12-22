@@ -16,7 +16,7 @@ const TABLES: Record<string, [string, string]> = { ga4_pages: ["Google Analytics
 export function Sources() {
   const { user, meta, lang, reload } = useApp(); const T = useT(); const f = useFmt();
   const [d, setD] = useState<any>(null); const [runs, setRuns] = useState<any[]>([]); const [vals, setVals] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [csvTable, setCsvTable] = useState("ga4_pages");
+  const [csvTable, setCsvTable] = useState("ga4_pages"); const [up, setUp] = useState<{ ok: boolean; busy: boolean; text: string } | null>(null);
   const load = () => { api.get("/sources").then(setD); api.get("/sources/runs").then(setRuns); };
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
   if (!d) return <div className="loading">{T("Φόρτωση…", "Loading…")}</div>;
@@ -28,12 +28,12 @@ export function Sources() {
     if (ga && meta.demo && !confirm(T("Με τη φόρτωση πραγματικών στοιχείων σβήνονται όλα τα δοκιμαστικά δεδομένα. Να συνεχίσω;", "Loading real figures deletes all demo data. Continue?"))) return;
     const out: string[] = []; let bad = 0;
     for (const [i, file] of files.entries()) {  // one after the other, so a failed file never stops the rest
-      say(true, T(`Φόρτωση ${i + 1} από ${files.length}: ${file.name}`, `Loading ${i + 1} of ${files.length}: ${file.name}`));
+      setUp({ ok: true, busy: true, text: T(`Φόρτωση ${i + 1} από ${files.length}: ${file.name} …`, `Loading ${i + 1} of ${files.length}: ${file.name} …`) + (out.length ? "\n" + out.join("\n") : "") });
       const fd = new FormData(); fd.append("file", file);
       try { const r = await api.post(`/sources/import/${csvTable}`, fd); out.push(`✓ ${file.name}: ${T(`${r.rows} γραμμές`, `${r.rows} rows`)} (${r.dates})`); }
       catch (e: any) { bad++; out.push(`✗ ${file.name}: ${e.message}`); }
     }
-    say(bad === 0, (files.length > 1 ? T(`Φορτώθηκαν ${files.length - bad} από ${files.length} αρχεία.`, `${files.length - bad} of ${files.length} files loaded.`) + "\n" : "") + out.join("\n"));
+    setUp({ ok: bad === 0, busy: false, text: T(`Φορτώθηκαν ${files.length - bad} από ${files.length} αρχεία.`, `${files.length - bad} of ${files.length} files loaded.`) + "\n" + out.join("\n") });
     load(); reload();
   };
   return (<>
@@ -71,8 +71,10 @@ export function Sources() {
     {user.perms.sync && (
       <Panel title={T("Φόρτωση αρχείου CSV", "Upload a CSV file")} sub={T("Μόνο συγκεντρωτικά ποσά. Αρχείο με στήλες προσωπικών στοιχείων απορρίπτεται.", "Aggregated counts only. A file with personal columns is refused.")}>
         <div className="row"><select className="in" style={{ width: 380, maxWidth: "100%" }} value={csvTable} onChange={(e) => setCsvTable(e.target.value)}>{Object.keys(d.csv_tables).map((k) => <option key={k} value={k}>{T(...TABLES[k])}</option>)}</select>
-          <input type="file" multiple accept=".csv,text/csv" aria-label={T("Αρχεία CSV, ένα ή περισσότερα", "CSV files, one or more")} onChange={(e) => { const x = Array.from(e.target.files || []); if (x.length) upload(x); e.target.value = ""; }} /></div>
-        <p className="note">{T("Μπορείτε να διαλέξετε πολλά αρχεία μαζί. Φορτώνονται ένα ένα και βλέπετε το αποτέλεσμα για το καθένα.", "You can pick several files at once. They load one by one and you see the result for each.")}</p>
+          <label className={"btn pri" + (up?.busy ? " disabled" : "")} style={{ cursor: "pointer" }}>{T("Επιλογή αρχείων", "Choose files")}
+            <input type="file" multiple disabled={up?.busy} accept=".csv,text/csv" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={(e) => { const x = Array.from(e.target.files || []); if (x.length) upload(x); e.target.value = ""; }} /></label></div>
+        {up && <div className={"upres " + (up.busy ? "busy" : up.ok ? "good" : "bad")} role="status" aria-live="polite">{up.text}</div>}
+        <p className="note">{T("Μπορείτε να διαλέξετε πολλά αρχεία μαζί (κρατήστε πατημένο το Ctrl). Φορτώνονται ένα ένα και βλέπετε το αποτέλεσμα για το καθένα.", "You can pick several files at once (hold Ctrl). They load one by one and you see the result for each.")}</p>
         {csvTable === "ga4_pages" && <div className="note">
           <p>{T("Το ePulse αναγνωρίζει μόνο του το είδος κάθε αρχείου. Διαβάζει τρεις αναφορές του Google Analytics, με Share → Download file → CSV:", "ePulse recognises the kind of each file by itself. It reads three Google Analytics reports, downloaded with Share → Download file → CSV:")}</p>
           <ul>

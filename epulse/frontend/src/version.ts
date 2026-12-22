@@ -1,6 +1,9 @@
 /** The version this front end was built as, and what changed in each release. The server's VERSION must match the
  *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
 export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.5.2", date: "22/12/2026",
+    el: ["Το αποτέλεσμα της φόρτωσης αρχείων φαίνεται ακριβώς κάτω από το κουμπί «Επιλογή αρχείων», με την πρόοδο όσο φορτώνουν."],
+    en: ["The result of a file upload shows right under the Choose files button, with progress while the files load."] },
   { v: "1.5.1", date: "22/12/2026",
     el: ["Φόρτωση πολλών αρχείων μαζί στις «Πηγές δεδομένων», με αποτέλεσμα για κάθε αρχείο.", "Νέα αρχεία του Google Analytics: «User acquisition» (χρήστες ανά πηγή) και «Traffic acquisition» (επισκέψεις ανά πηγή).", "Ένα αρχείο μπορεί να έχει πολλούς μήνες, με τη στήλη «Month».", "Η «Επισκόπηση» δείχνει χρήστες, νέους και επαναλαμβανόμενους και από πού έρχονται, όταν υπάρχει αρχείο πηγών για τον μήνα."],
     en: ["Several files can be uploaded at once under Data sources, with a result for each file.", "New Google Analytics files: User acquisition (users per source) and Traffic acquisition (sessions per source).", "One file can hold many months, with the Month column.", "Overview shows users, new and returning users and where they come from, when the month has a sources file."] },
