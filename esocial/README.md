@@ -294,6 +294,9 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
 - **v1.35 (22/12/2026).** The responsible person is picked from a list: `team` (active users), `others` (people named with an
   e-mail on the last 60 events) and "someone else" (name, e-mail, service). Actions carry `owner_email`. One person can be set for a
   whole section; filters All / Mine / Open / Nobody responsible. `GET /api/events/{id}` returns `team`, `others`, `me`.
+- **v1.36 (22/12/2026).** Actions carry `due` (YYYY-MM-DD); `late` on the event counts open actions past their date (Cyprus time).
+  `GET /api/events/my-actions` (overview card), `GET /api/events/{id}/reminder?who=<e-mail>` (unsent .eml to one person),
+  `GET /api/events/{id}/checklist.xlsx` (openpyxl; totals are formulas). No migration.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -412,8 +415,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.35.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.35.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.35.xlsx` | 217 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.35.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.36.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.36.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.36.xlsx` | 220 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.36.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

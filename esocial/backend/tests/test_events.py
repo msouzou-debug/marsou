@@ -368,6 +368,27 @@ def test_checklist_with_responsible_people_and_calendar_file(login, db):
         e3 = c.post("/api/events", json={**BASE, "title": "Τρίτα εγκαίνια"}).json()
         assert next(i for i in e3["checklist"] if i["el"] == "Αγιασμός")["owner_email"] == "elena@hospital.example"
         assert c.delete(f"/api/events/{e3['id']}").status_code == 204
+        # dates due: an overdue open action counts as late; the user's own open actions come across events, overdue first
+        past, later = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d"), (datetime.now(timezone.utc) + timedelta(days=9)).strftime("%Y-%m-%d")
+        assert c.put(f"/api/events/{e['id']}", json={"checklist": [{**one, "due": "12/01/2027"}]}).status_code == 422
+        rows = [{**one, "owner": "Εκπρόσωπος", "owner_email": SPOKES, "due": later}, {"text": "Σημαίες", "owner": "Εκπρόσωπος", "owner_email": SPOKES.upper(), "due": past},
+                {"text": "Έγινε ήδη", "owner": "Εκπρόσωπος", "owner_email": SPOKES, "due": past, "done": True}, {"text": "Catering", "owner": "Έλενα Εξωτερική", "owner_email": "elena@hospital.example", "due": past}]
+        assert c.put(f"/api/events/{e['id']}", json={"checklist": rows}).json()["late"] == 2
+        acts = [a for a in c.get("/api/events/my-actions").json() if a["event_id"] == e["id"]]
+        assert [(a["el"], a["late"]) for a in acts] == [("Σημαίες", True), ("Αγιασμός", False)] and acts[1]["en"] == "Blessing"
+        assert login(INBOX).get("/api/events/my-actions").status_code == 403
+        # the reminder draft: to that person only, their open actions, nothing sent
+        r = c.get(f"/api/events/{e['id']}/reminder?who=ELENA@hospital.example")
+        m = email.message_from_bytes(r.content, policy=email.policy.default)
+        body = m.get_content()
+        assert r.status_code == 200 and m["To"] == "elena@hospital.example" and m["X-Unsent"] == "1" and "Catering" in body and "έχει λήξει" in body and "Σημαίες" not in body
+        assert c.get(f"/api/events/{e['id']}/reminder?who=nobody@x.example").status_code == 409 and login(VIEWER).get(f"/api/events/{e['id']}/reminder?who={SPOKES}").status_code == 403
+        # the Excel file: one row per action, totals as formulas
+        r = c.get(f"/api/events/{e['id']}/checklist.xlsx")
+        from openpyxl import load_workbook
+        ws = load_workbook(io.BytesIO(r.content)).active
+        assert r.status_code == 200 and ws["B11"].value == "Αγιασμός" and ws["D14"].value == "Έλενα Εξωτερική" and ws["G13"].value == "Ναι" and ws["F12"].number_format == "DD/MM/YYYY"
+        assert ws["B5"].value == "=COUNTA(B11:B14)" and ws["B6"].value.startswith("=COUNTIF(G11:G14") and ws["B7"].value == "=B5-B6" and "TODAY()" in ws["B8"].value
         # the calendar file: the event's own time, in UTC, and its title
         r = c.get(f"/api/events/{e['id']}/calendar.ics")
         ics = r.content.decode("utf-8").replace("\r\n ", "")

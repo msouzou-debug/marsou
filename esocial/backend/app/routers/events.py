@@ -82,7 +82,7 @@ def default_checklist(kind: str, db: Optional[Session] = None) -> list[dict]:
             for i in e.checklist or []:
                 if i.get("owner") and _label(i) not in last:
                     last[_label(i)] = i
-    return [{"g": g, "el": el, "en": en, "done": False, "by": "", "at": None, "owner": last.get(el, {}).get("owner", ""), "owner_email": last.get(el, {}).get("owner_email", ""), "org": last.get(el, {}).get("org", "")} for g, el, en in rows]
+    return [{"g": g, "el": el, "en": en, "done": False, "by": "", "at": None, "owner": last.get(el, {}).get("owner", ""), "owner_email": last.get(el, {}).get("owner_email", ""), "org": last.get(el, {}).get("org", ""), "due": ""} for g, el, en in rows]
 
 
 def guess_kind(title: str) -> str:
@@ -100,6 +100,7 @@ class Item(BaseModel):
     owner: str = Field("", max_length=120)   # the person responsible
     owner_email: str = Field("", max_length=200, pattern=r"^(|[^@\s]+@[^@\s]+\.[^@\s]+)$")
     org: str = Field("", max_length=120)     # their organisation or service
+    due: str = Field("", pattern=r"^(|\d{4}-\d{2}-\d{2})$")   # the date the action has to be done by
 
 
 class Guest(BaseModel):
@@ -126,6 +127,32 @@ class EventIn(BaseModel):
     attendees: Optional[list[Guest]] = Field(None, max_length=1000)
 
 
+def _today() -> str:
+    return now().astimezone(TZ).strftime("%Y-%m-%d")
+
+
+def _late(i: dict) -> bool:
+    return bool(i.get("due")) and not i.get("done") and i["due"] < _today()
+
+
+def _text(i: dict, lang: str) -> str:
+    return i.get("text") or (i.get("en") if lang == "en" else "") or i.get("el") or ""
+
+
+def _sec(i: dict, lang: str) -> str:
+    return GROUPS[i["g"]][lang == "en"] if i.get("g") in GROUPS else (i.get("group") or "")
+
+
+def _dmy(d: str) -> str:
+    return f"{d[8:10]}/{d[5:7]}/{d[0:4]}" if d else ""
+
+
+def _is(i: dict, name: str, email: str) -> bool:
+    """Whether this person is responsible for the action: by e-mail where there is one, otherwise by name."""
+    m = (i.get("owner_email") or "").lower()
+    return bool(i.get("owner")) and (m == email.lower() if m and email else i["owner"] == name)
+
+
 def _label(i: dict) -> str:
     return i.get("el") or i.get("text") or ""
 
@@ -133,7 +160,7 @@ def _label(i: dict) -> str:
 def _out(e: Event, full: bool = True, posts: int = 0) -> dict:
     cl, at = e.checklist or [], e.attendees or []
     d = {"id": e.id, "title": e.title, "kind": e.kind, "starts_at": iso(e.starts_at), "ends_at": iso(e.ends_at), "place": e.place, "unit_key": e.unit_key,
-         "organiser": e.organiser, "speaker": e.speaker, "status": e.status, "done": sum(1 for i in cl if i.get("done")), "todo": len(cl),
+         "organiser": e.organiser, "speaker": e.speaker, "status": e.status, "done": sum(1 for i in cl if i.get("done")), "todo": len(cl), "late": sum(1 for i in cl if _late(i)),
          "guests": len(at), "coming": sum(1 for a in at if a.get("status") in ("yes", "came")), "posts": posts}
     d["folder_id"] = e.folder_id
     if full:
@@ -281,6 +308,17 @@ def event_folders(user: User = Depends(auth.require("lib.view")), db: Session = 
         pic = next((a.id for a in mine if a.kind == "image" and a.thumb_key), None)   # the poster or invitation picture
         out.append({"folder_id": f.id, "event_id": e.id if e else None, "title": e.title if e else (m.group(2) if m else f.name), "day": day, "files": len(mine), "thumb": pic})
     return {"top": top.id, "events": sorted(out, key=lambda x: x["day"], reverse=True)}
+
+
+@router.get("/events/my-actions")
+def my_actions(user: User = Depends(view), db: Session = Depends(get_db)):
+    """The open actions of the signed-in user across all events that are not cancelled: overdue first, then by date due, then by event."""
+    out = []
+    for e in db.scalars(select(Event).where(Event.status != "cancelled", Event.starts_at >= now() - timedelta(days=60)).order_by(Event.starts_at)):
+        for i in e.checklist or []:
+            if not i.get("done") and _is(i, user.name, user.email):
+                out.append({"event_id": e.id, "title": e.title, "starts_at": iso(e.starts_at), "el": _text(i, "el"), "en": _text(i, "en"), "due": i.get("due", ""), "late": _late(i)})
+    return sorted(out, key=lambda a: (a["due"] or "9999", a["starts_at"]))[:100]
 
 
 @router.get("/events/people")
@@ -475,7 +513,7 @@ async def checklist_from_word(eid: int, file: UploadFile = File(...), user: User
             group = action[:80]
             continue
         old = was.get(action, {})
-        rows.append({"el": "", "en": "", "text": action, "g": "", "group": group, "owner": owner, "owner_email": "", "org": org, "done": bool(old.get("done")), "by": old.get("by", ""), "at": old.get("at")})
+        rows.append({"el": "", "en": "", "text": action, "g": "", "group": group, "owner": owner, "owner_email": old.get("owner_email", "") if old.get("owner") == owner else "", "org": org, "due": old.get("due", ""), "done": bool(old.get("done")), "by": old.get("by", ""), "at": old.get("at")})
     if not rows:
         raise HTTPException(422, "NO_ROWS")
     e.checklist = rows[:80]
@@ -575,6 +613,91 @@ def invitation(eid: int, lang: str = "el", only: str = "", attach: bool = True, 
     audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new", "files": len(files)})
     db.commit()
     return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
+
+
+@router.get("/events/{eid}/reminder")
+def reminder(eid: int, who: str, lang: str = "el", user: User = Depends(edit), db: Session = Depends(get_db)):
+    """An unsent e-mail (.eml) to one responsible person, with the actions they still have open for this event. eSocial sends nothing."""
+    e = _get(db, eid)
+    lang = "en" if lang == "en" else "el"
+    mine = [i for i in (e.checklist or []) if not i.get("done") and (i.get("owner_email") or "").lower() == who.strip().lower() and i.get("owner")]
+    if not mine:
+        raise HTTPException(409, "NO_OPEN")
+    day, hours = _when(e, lang)
+    mine.sort(key=lambda i: i.get("due") or "9999")
+    if lang == "el":
+        lines = [f"- {_text(i, lang)}" + (f" (έως {_dmy(i['due'])}{', έχει λήξει' if _late(i) else ''})" if i.get("due") else "") for i in mine]
+        subject = f"Εκκρεμείς ενέργειες: {e.title}"
+        text = (f"Καλημέρα,\n\nΓια την εκδήλωση «{e.title}» ({day}, {hours}{', ' + e.place if e.place else ''}) εκκρεμούν οι πιο κάτω ενέργειες με υπεύθυνο εσάς:\n\n"
+                + "\n".join(lines) + "\n\nΠαρακαλώ ενημερώστε με μόλις ολοκληρωθούν ή αν χρειάζεστε κάτι.\n\nΕυχαριστώ,\n")
+    else:
+        lines = [f"- {_text(i, lang)}" + (f" (by {_dmy(i['due'])}{', overdue' if _late(i) else ''})" if i.get("due") else "") for i in mine]
+        subject = f"Open actions: {e.title}"
+        text = (f"Good morning,\n\nFor the event \"{e.title}\" ({day}, {hours}{', ' + e.place if e.place else ''}) the actions below are still open in your name:\n\n"
+                + "\n".join(lines) + "\n\nPlease let me know when they are done or if you need anything.\n\nThank you,\n")
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["To"] = mine[0]["owner_email"]
+    msg["X-Unsent"] = "1"
+    msg.set_content(text, charset="utf-8")
+    audit.log(db, user, "event.reminder", "event", e.id, None, {"actions": len(mine), "lang": lang})   # no names
+    db.commit()
+    return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="reminder-{e.id}.eml"'})
+
+
+@router.get("/events/{eid}/checklist.xlsx")
+def checklist_xlsx(eid: int, lang: str = "el", user: User = Depends(view), db: Session = Depends(get_db)):
+    """The checklist as an Excel file, for people who do not use eSocial. The totals are formulas over the rows."""
+    import io
+    from datetime import date as D
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    e = _get(db, eid)
+    lang = "en" if lang == "en" else "el"
+    T = (lambda el, en: en) if lang == "en" else (lambda el, en: el)
+    yes, no = T("Ναι", "Yes"), T("Όχι", "No")
+    wb = Workbook()
+    ws = wb.active
+    ws.title = T("Λίστα ελέγχου", "Checklist")
+    F = lambda **k: Font(name="Arial", size=10, **k)  # noqa: E731
+    line = Border(bottom=Side(style="thin", color="D0D7DE"))
+    day, hours = _when(e, lang)
+    ws["A1"], ws["A2"] = T("ΛΙΣΤΑ ΕΛΕΓΧΟΥ", "CHECKLIST"), e.title
+    ws["A3"] = f"{day}, {hours}" + (f", {e.place}" if e.place else "")
+    ws["A1"].font, ws["A2"].font, ws["A3"].font = Font(name="Arial", size=14, bold=True, color="1B75BB"), F(bold=True), F()
+    head = [T("Ενότητα", "Section"), T("Δράση", "Action"), T("Οργανισμός / Υπηρεσία", "Organisation / Service"), T("Υπεύθυνο άτομο", "Person responsible"), "E-mail",
+            T("Προθεσμία", "Due"), T("Έγινε", "Done"), T("Σημειώθηκε από", "Ticked by")]
+    H, first = 10, 11
+    for c, t in enumerate(head, 1):
+        x = ws.cell(H, c, t)
+        x.font, x.fill, x.alignment = F(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1B75BB"), Alignment(vertical="center", wrap_text=True)
+    cl = e.checklist or []
+    for r, i in enumerate(cl, first):
+        vals = [_sec(i, lang), _text(i, lang), i.get("org", ""), i.get("owner", ""), i.get("owner_email", ""), D.fromisoformat(i["due"]) if i.get("due") else None, yes if i.get("done") else no, i.get("by", "")]
+        for c, v in enumerate(vals, 1):
+            x = ws.cell(r, c, v)
+            x.font, x.border, x.alignment = F(), line, Alignment(vertical="top", wrap_text=True)
+        ws.cell(r, 6).number_format = "DD/MM/YYYY"
+    last = max(first, first + len(cl) - 1)
+    rng = lambda col: f"{col}{first}:{col}{last}"  # noqa: E731
+    # the totals are worked out by Excel from the rows, so they stay right when someone edits the file
+    for r, (t, f) in enumerate([(T("Ενέργειες", "Actions"), f"=COUNTA({rng('B')})"), (T("Έγιναν", "Done"), f'=COUNTIF({rng("G")},"{yes}")'),
+                                (T("Εκκρεμούν", "Open"), "=B5-B6"), (T("Εκπρόθεσμες σήμερα", "Overdue today"), f'=COUNTIFS({rng("G")},"{no}",{rng("F")},"<"&TODAY(),{rng("F")},"<>")')], 5):
+        ws.cell(r, 1, t).font = F(bold=True)
+        ws.cell(r, 2, f).font = F()
+        ws.cell(r, 2).alignment = Alignment(horizontal="left")
+    for col, w in zip("ABCDEFGH", (22, 46, 24, 26, 30, 13, 9, 22)):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = ws.cell(first, 1)
+    ws.auto_filter.ref = f"A{H}:H{last}"
+    ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    buf = io.BytesIO()
+    wb.save(buf)
+    audit.log(db, user, "event.checklist_export", "event", e.id, None, {"rows": len(cl)})
+    db.commit()
+    return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="checklist-{e.id}.xlsx"'})
 
 
 def _ics(e: Event, lang: str) -> bytes:

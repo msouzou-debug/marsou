@@ -1,5 +1,5 @@
 """Builds the eSocial UAT pack (Greek primary, English columns). Scenarios are in uat_scenarios.py.
-Usage: python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.35.xlsx"""
+Usage: python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.36.xlsx"""
 import sys
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -31,7 +31,7 @@ wb = Workbook()
 # ------------------------------------------------------------------ Instructions
 ws = wb.active; ws.title = "Οδηγίες"
 ws["A1"] = "eSocial: έλεγχος αποδοχής από τους χρήστες (UAT)"; ws["A1"].font = f_title
-ws["A2"] = "eSocial user acceptance tests (UAT) · v1.35 · 21/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
+ws["A2"] = "eSocial user acceptance tests (UAT) · v1.36 · 21/12/2026 · για την εφαρμογή όπως κατασκευάστηκε / for the application as built"; ws["A2"].font = f_note
 rows = [
  ("Σκοπός / Purpose", "Οι χρήστες του Μάρκετινγκ, ένας συνεργάτης νοσοκομείου και ο διαχειριστής ελέγχουν ότι το eSocial κάνει ό,τι λέει η περιγραφή απαιτήσεων, πριν μπει σε παραγωγή. / Marketing users, a hospital contributor and the administrator confirm eSocial does what the brief says before go-live."),
  ("Περιβάλλον / Environment", "Ο διακομιστής των εφαρμογών του ΟΚΥπΥ, πριν δοθεί το eSocial σε χρήση. Δεν υπάρχει ξεχωριστό περιβάλλον ελέγχου. Χρησιμοποιούνται δοκιμαστικά δεδομένα και χρήστες με ονόματα ρόλων. Τίποτα δεν δημοσιεύεται στα δίκτυα. / The SHSO e-apps server, before eSocial is released for use. There is no separate test environment. Test data and role-named users are used. Nothing is posted to the networks."),

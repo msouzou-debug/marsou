@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { fmtDate, fmtDT, fmtTime, fsz, toLocalInput, useApp } from "../ctx";
+import { fmtDate, fmtDay, fmtDT, fmtTime, fsz, toLocalInput, useApp } from "../ctx";
 import { ask, Empty, Field, Modal, Thumb } from "../ui";
 
 /** Events of the Organisation: the register, what has to be done, who is invited and what came of it. Spokesperson and Marketing only. */
@@ -120,7 +120,7 @@ function EventList() {
         <span className="apc"><small>{L("Πότε", "When")}</small><b>{fmtDate(e.starts_at)} {fmtTime(e.starts_at)}</b><span className="small muted">{day(e.starts_at)}</span></span>
         <span className="apc wide"><small>{L("Εκδήλωση", "Event")}</small><b>{e.title}</b><span className="small muted">{L(...(EV_KIND[e.kind] || EV_KIND.other))} · {unit(e.unit_key)}</span></span>
         <span className="apc"><small>{L("Πού", "Where")}</small><span>{e.place || "—"}</span></span>
-        <span className="apc"><small>{L("Προετοιμασία", "Preparation")}</small><span>{L(`${e.done} από ${e.todo} ενέργειες`, `${e.done} of ${e.todo} actions`)}</span>
+        <span className="apc"><small>{L("Προετοιμασία", "Preparation")}</small><span>{L(`${e.done} από ${e.todo} ενέργειες`, `${e.done} of ${e.todo} actions`)}{e.late > 0 && <b style={{ color: "var(--neg)" }}>{L(` · ${e.late} εκπρόθεσμες`, ` · ${e.late} overdue`)}</b>}</span>
           <span className="small muted">{L(`${e.guests} προσκεκλημένοι · ${e.posts} αναρτήσεις`, `${e.guests} guests · ${e.posts} posts`)}</span></span>
         <span className="apc flags"><StatusPill s={e.status} /></span>
       </a></div>)}
@@ -153,7 +153,7 @@ function EventPage({ id }: { id: number }) {
   const [g, setG] = useState({ name: "", org: "", email: "" });
   const [paste, setPaste] = useState<string | null>(null);
   const [up, setUp] = useState(false);
-  const [show, setShow] = useState<"all" | "mine" | "open" | "none">("all");
+  const [show, setShow] = useState<"all" | "mine" | "open" | "none" | "late">("all");
   const [who, setWho] = useState<{ idx: number[]; name: string; email: string; org: string } | null>(null);   // the action whose responsible person is being edited
   const [lib, setLib] = useState(false);   // the "from the library" chooser is open
   const addFiles = async (fs: File[]) => {
@@ -187,8 +187,13 @@ function EventPage({ id }: { id: number }) {
   const whoList = { team: e.team || [], others: [...(e.others || []), ...wextra] };
   const assign = (idx: number[], p: any) => put({ checklist: e.checklist.map((i: any, k: number) => idx.includes(k) ? { ...i, owner: p?.name || "", owner_email: p?.email || "", org: p?.org || i.org || "" } : i) });
   const saveWho = () => { if (!who || !who.name.trim() || !whoMail(who.email)) return; assign(who.idx, { name: who.name.trim(), email: who.email.trim(), org: who.org.trim() }); setWho(null); };
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Nicosia" });   // YYYY-MM-DD, as the dates due are kept
+  const late = (i: any) => !!i.due && !i.done && i.due < today;
+  const setDue = (n: number, due: string) => put({ checklist: e.checklist.map((i: any, k: number) => k === n ? { ...i, due } : i) });
   const mine = (i: any) => !!i.owner && ((i.owner_email || "").toLowerCase() === (e.me?.email || "").toLowerCase() || i.owner === e.me?.name);
-  const rows = e.checklist.map((i: any, n: number) => ({ i, n })).filter(({ i }: any) => show === "mine" ? mine(i) : show === "open" ? !i.done : show === "none" ? !i.owner : true);
+  const rows = e.checklist.map((i: any, n: number) => ({ i, n })).filter(({ i }: any) => show === "mine" ? mine(i) : show === "open" ? !i.done : show === "none" ? !i.owner : show === "late" ? late(i) : true);
+  // the people with open actions, for the reminder drafts
+  const chase = Object.values(e.checklist.filter((i: any) => !i.done && i.owner).reduce((m: any, i: any) => { const k = wkey({ name: i.owner, email: i.owner_email }); (m[k] = m[k] || { name: i.owner, email: i.owner_email || "", n: 0, late: 0 }).n++; if (late(i)) m[k].late++; return m; }, {})) as any[];
   const importList = async (f: File) => {
     if (e.checklist.length && !await ask(L("Η λίστα του αρχείου θα αντικαταστήσει τη λίστα της εκδήλωσης. Τα τικ σε ενέργειες με την ίδια διατύπωση μένουν. Συνέχεια;", "The list in the file will replace the event's list. Ticks on actions with the same wording stay. Continue?"))) return;
     const fd = new FormData(); fd.append("file", f);
@@ -252,7 +257,9 @@ function EventPage({ id }: { id: number }) {
             <button type="button" aria-pressed={show === "mine"} onClick={() => setShow("mine")}>{L("Οι δικές μου", "Mine")} ({e.checklist.filter(mine).length})</button>
             <button type="button" aria-pressed={show === "open"} onClick={() => setShow("open")}>{L("Εκκρεμείς", "Open")} ({e.checklist.filter((i: any) => !i.done).length})</button>
             <button type="button" aria-pressed={show === "none"} onClick={() => setShow("none")}>{L("Χωρίς υπεύθυνο", "Nobody responsible")} ({e.checklist.filter((i: any) => !i.owner).length})</button>
-          </div></div>}
+            <button type="button" aria-pressed={show === "late"} onClick={() => setShow("late")} style={e.checklist.some(late) ? { color: "var(--neg)" } : undefined}>{L("Εκπρόθεσμες", "Overdue")} ({e.checklist.filter(late).length})</button>
+          </div>
+          <a className="btn sm" href={`/api/events/${id}/checklist.xlsx?lang=${lang}`} download>{L("Λήψη λίστας σε Excel", "Download the list in Excel")}</a></div>}
         {rows.map(({ i, n }: any, v: number) => { const sec = section(i), head = v === 0 ? !!sec : sec !== section(rows[v - 1].i); const inSec = e.checklist.map((x: any, k: number) => section(x) === sec ? k : -1).filter((k: number) => k >= 0); return <div key={n}>
           {head && <div className="evsec"><h3>{sec || L("Άλλες ενέργειες", "Other actions")} <span className="muted">{inSec.filter((k: number) => e.checklist[k].done).length}/{inSec.length}</span></h3>
             {ed && <WhoSelect L={L} people={whoList} value="" first={L("Ένας υπεύθυνος για όλη την ενότητα…", "One person for the whole section…")} label={L("Υπεύθυνος για όλη την ενότητα: ", "Responsible for the whole section: ") + sec} onPick={p => p === "other" ? setWho({ idx: inSec, name: "", email: "", org: "" }) : assign(inSec, p)} />}</div>}
@@ -260,6 +267,8 @@ function EventPage({ id }: { id: number }) {
             <label className="check"><input type="checkbox" checked={!!i.done} disabled={!ed} onChange={() => tick(n)} /><span><span style={{ textDecoration: i.done ? "line-through" : undefined }}>{label(i)}</span>
               {(i.org || (!ed && i.owner) || (i.done && i.by)) && <span className="small muted" style={{ display: "block" }}>{[!ed && i.owner ? L("Υπεύθυνος: ", "Responsible: ") + i.owner : "", i.org, i.done && i.by ? L("Έγινε: ", "Done: ") + i.by + " · " + fmtDT(i.at) : ""].filter(Boolean).join(" · ")}</span>}</span></label>
             {ed && <WhoSelect L={L} people={whoList} value={wkey({ name: i.owner, email: i.owner_email })} first={L("Υπεύθυνος…", "Responsible…")} label={L("Υπεύθυνος: ", "Responsible: ") + label(i)} onPick={p => p === "other" ? setWho({ idx: [n], name: "", email: "", org: i.org || "" }) : assign([n], p)} />}
+            {ed ? <input type="date" className={"evdue" + (late(i) ? " late" : "")} value={i.due || ""} title={L("Προθεσμία", "Due date")} aria-label={L("Προθεσμία: ", "Due date: ") + label(i)} onChange={x => setDue(n, x.target.value)} />
+              : i.due && <span className={"small" + (late(i) ? "" : " muted")} style={late(i) ? { color: "var(--neg)", fontWeight: 600 } : undefined}>{L("έως ", "by ")}{fmtDay(i.due)}</span>}
             {ed && <button className="btn sm d" aria-label={L("Αφαίρεση: ", "Remove: ") + label(i)} title={L("Αφαίρεση", "Remove")} onClick={() => put({ checklist: e.checklist.filter((_: any, k: number) => k !== n) })}>×</button>}
           </div>
           {who && who.idx[0] === n && <div className="evwho stack" style={{ gap: 6 }}>
@@ -278,6 +287,11 @@ function EventPage({ id }: { id: number }) {
           onChange={x => setItem(x.target.value)} onKeyDown={x => { if (x.key === "Enter") addItem(); }} /><button className="btn" disabled={!item.trim()} onClick={addItem}>{L("Προσθήκη", "Add")}</button>
           <label className="btn" style={{ cursor: "pointer" }}>{L("Εισαγωγή λίστας από Word", "Import a list from Word")}
             <input type="file" accept=".docx" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={x => { const f = x.target.files?.[0]; x.target.value = ""; if (f) importList(f); }} /></label></div>}
+        {ed && chase.length > 0 && <div className="box info stack" style={{ gap: 6, marginTop: 10 }}>
+          <span><b>{L("Υπενθύμιση στους υπευθύνους", "Reminder to the people responsible")}</b> <span className="small">{L("Πατήστε ένα όνομα: ανοίγει πρόχειρο στο Outlook με τις ενέργειες που του εκκρεμούν. Το στέλνετε εσείς.", "Click a name: a draft opens in Outlook with the actions still open in their name. You send it.")}</span></span>
+          <div className="row">{chase.filter(p => p.email).map(p => <a key={p.email} className="btn sm" href={`/api/events/${id}/reminder?who=${encodeURIComponent(p.email)}&lang=${invLang}`} download>{p.name} ({p.n}{p.late ? L(`, ${p.late} εκπρόθεσμες`, `, ${p.late} overdue`) : ""})</a>)}</div>
+          {chase.some(p => !p.email) && <span className="small muted">{L("Χωρίς e-mail, άρα χωρίς πρόχειρο: ", "No e-mail, so no draft: ")}{chase.filter(p => !p.email).map(p => `${p.name} (${p.n})`).join(", ")}</span>}
+        </div>}
         <p className="small muted" style={{ margin: "8px 0 0" }}>{L("Διαλέξτε υπεύθυνο από τη λίστα δίπλα σε κάθε ενέργεια: πρώτα οι χρήστες του eSocial, μετά όσοι άλλοι έχουν οριστεί ξανά. Με το «Άλλο άτομο…» γράφετε όνομα και e-mail. Στον τίτλο κάθε ενότητας ορίζετε έναν υπεύθυνο για όλες τις ενέργειές της. Σε νέα εκδήλωση προτείνεται ο υπεύθυνος της προηγούμενης: ελέγξτε τον. Η εισαγωγή από Word αντικαθιστά τη λίστα.", "Pick who is responsible from the list next to each action: first the users of eSocial, then others named before. “Someone else…” takes a name and an e-mail. The heading of each section sets one person for all its actions. A new event suggests the person from the previous one: check it. The Word import replaces the list.")}</p>
       </div>}
 

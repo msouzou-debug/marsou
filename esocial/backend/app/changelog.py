@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.36", "date": "2026-12-22",
+     "el": ["Λίστα ενεργειών εκδήλωσης: προθεσμία σε κάθε ενέργεια, οι εκπρόθεσμες με κόκκινο και σε δικό τους φίλτρο.",
+            "«Υπενθύμιση στους υπευθύνους»: πρόχειρο για το Outlook με τις εκκρεμείς ενέργειες κάθε ατόμου.",
+            "Επισκόπηση: κάρτα «Οι ενέργειές μου στις εκδηλώσεις». Λήψη της λίστας σε Excel."],
+     "en": ["Event checklist: a due date on every action, overdue ones in red and in their own filter.",
+            "“Reminder to the people responsible”: an Outlook draft with each person's open actions.",
+            "Overview: the card “My actions for events”. The list can be downloaded in Excel."]},
     {"v": "1.35", "date": "2026-12-22",
      "el": ["Λίστα ενεργειών εκδήλωσης: ο υπεύθυνος επιλέγεται από λίστα με τους χρήστες του eSocial· «Άλλο άτομο» με όνομα και e-mail.",
             "Ένας υπεύθυνος για όλη την ενότητα με μία επιλογή, και φίλτρα «Οι δικές μου», «Εκκρεμείς», «Χωρίς υπεύθυνο»."],

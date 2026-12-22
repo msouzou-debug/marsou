@@ -6,7 +6,8 @@ import { Empty, Nets, Pill } from "../ui";
 export function Overview() {
   const { L, err, can } = useApp();
   const [o, setO] = useState<any>(null);
-  useEffect(() => { api.get("/overview").then(setO).catch(err); }, []);
+  const [acts, setActs] = useState<any[]>([]);   // the user's open actions for events
+  useEffect(() => { api.get("/overview").then(setO).catch(err); if (can("events.view")) api.get("/events/my-actions").then(setActs).catch(() => { }); }, []);
   if (!o) return <p role="status">…</p>;
   return <div className="stack">
     <div className="grid g4">
@@ -19,6 +20,13 @@ export function Overview() {
       <div className="card kpi"><div className="l">{L("Ημέρες χωρίς ανάρτηση", "Days with nothing planned")}</div><div className="v">{o.gaps.length}</div>
         <div className="small muted">{L("στις επόμενες 7 ημέρες", "in the next 7 days")}</div></div>
     </div>
+    {acts.length > 0 && <section className="card">
+      <div className="row"><h2>{L("Οι ενέργειές μου στις εκδηλώσεις", "My actions for events")} ({acts.length})</h2><span className="sp" /><a className="btn sm" href="#/events">{L("Εκδηλώσεις", "Events")}</a></div>
+      <ul className="myacts">{acts.slice(0, 8).map((a: any, n: number) => <li key={n}>
+        <a href={`#/events/${a.event_id}`} style={{ textDecoration: "none", color: "inherit", minWidth: 0 }}><b>{L(a.el, a.en || a.el)}</b><span className="small muted" style={{ display: "block" }}>{a.title} · {fmtDate(a.starts_at)}</span></a>
+        <span className="small" style={{ whiteSpace: "nowrap", ...(a.late ? { color: "var(--neg)", fontWeight: 600 } : {}) }}>{a.due ? L("έως ", "by ") + fmtDay(a.due) + (a.late ? L(" · εκπρόθεσμη", " · overdue") : "") : L("χωρίς προθεσμία", "no due date")}</span></li>)}</ul>
+      {acts.length > 8 && <p className="small muted" style={{ margin: "6px 0 0" }}>{L(`και ${acts.length - 8} ακόμη, μέσα στις εκδηλώσεις.`, `and ${acts.length - 8} more, inside the events.`)}</p>}
+    </section>}
     <div className="grid g2">
       <section className="card">
         <div className="row"><h2>{L("Τι ακολουθεί", "Coming up")}</h2><span className="sp" /><a className="btn sm" href="#/calendar">{L("Ημερολόγιο", "Open calendar")}</a></div>
