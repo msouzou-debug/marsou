@@ -101,8 +101,9 @@ def check(key: str, value) -> str:
             raise ValueError(f"{key}: {f[3]} to {f[4]}")
         return str(n)
     text = str(value).strip()
-    if len(text) > 2000 or any(c in text for c in "\r\n\x00"):
-        raise ValueError(f"{key}: one line, up to 2000 characters")
+    limit = 6000 if key in ("listen_keywords", "listen_topics") else 2000
+    if len(text) > limit or any(c in text for c in "\r\n\x00"):
+        raise ValueError(f"{key}: one line, up to {limit} characters")
     if kind.startswith("choice:") and text not in kind[7:].split(","):
         raise ValueError(f"{key}: one of {kind[7:]}")
     if key == "meta_api_version" and text and not re.fullmatch(r"v\d{1,3}\.\d", text):

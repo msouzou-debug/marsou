@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDT, useApp } from "../ctx";
+import { WordList } from "../ui";
 
 type F = { key: string; group: string; type: string; source: string; value?: any; set?: boolean; unreadable?: boolean; choices?: string[]; min?: number; max?: number; updated_by?: string; updated_at?: string };
 
@@ -94,7 +95,7 @@ export function Settings() {
       "What you save here wins over the server's settings file. Keys and secrets are stored encrypted and are never shown again: the screen only says whether one is set. Every change goes to the audit log, without the keys' values.")}</div>
     {data.groups.map(g => <fieldset key={g} className="setg">
       <legend>{L(GROUP[g][0], GROUP[g][1])}</legend>
-      {data.fields.filter(f => f.group === g).map(f => { const lb = LABEL[f.key]; const id = "set-" + f.key; return <div key={f.key} className="setf">
+      {data.fields.filter(f => f.group === g).map(f => { const lb = LABEL[f.key]; const id = "set-" + f.key; const wl = f.key === "listen_keywords" || f.key === "listen_topics"; return <div key={f.key} className={"setf" + (wl ? " wide" : "")}>
         {f.type === "bool" ? <label className="check"><input id={id} type="checkbox" checked={!!val(f)} onChange={e => put(f.key, e.target.checked)} /><span>{L(lb[0], lb[1])}</span></label>
           : <><label htmlFor={id}>{L(lb[0], lb[1])}</label>
             {f.type === "choice" ? <select id={id} value={val(f)} onChange={e => put(f.key, e.target.value)}>{f.choices!.map(c => <option key={c} value={c}>{L(CHOICE[c][0], CHOICE[c][1])}</option>)}</select>
@@ -102,6 +103,7 @@ export function Settings() {
                 placeholder={f.set ? L("Έχει οριστεί. Αφήστε το κενό για να μείνει ως έχει.", "Set. Leave empty to keep it.") : L("Δεν έχει οριστεί", "Not set")} />
                 <button type="button" aria-pressed={!!show[f.key]} onClick={() => setShow({ ...show, [f.key]: !show[f.key] })} aria-label={show[f.key] ? L("Απόκρυψη", "Hide") : L("Εμφάνιση όσων γράφετε", "Show what you type")}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{show[f.key] && <path d="M4 4l16 16" />}</svg></button></span>
+                : wl ? <WordList label="" words={String(val(f) ?? "").split(",").map(s => s.trim()).filter(Boolean)} onChange={w => put(f.key, w.join(", "))} max={f.key === "listen_topics" ? 40 : 80} />
                 : <input id={id} className="w" type={f.type === "int" ? "number" : "text"} min={f.min} max={f.max} value={val(f) ?? ""} onChange={e => put(f.key, e.target.value)} autoCapitalize="off" spellCheck={false} />}</>}
         <div className="small muted seth">
           {f.unreadable && <span className="pill review">{L("Πρέπει να γραφτεί ξανά", "Must be typed again")}</span>}{" "}

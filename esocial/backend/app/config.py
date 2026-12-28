@@ -99,6 +99,7 @@ class Settings:
         self.keydate_days = os.getenv("KEYDATE_DAYS", "7,2")
         self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
+        self.listen_read_pages = os.getenv("LISTEN_READ_PAGES", "true").lower() != "false"   # read the article when a feed gives the headline only
         self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις, Προσωπικοί Ιατροί, Κέντρα Υγείας, Ψυχικής Υγείας, Ασθενοφόρα, Διακομιδές, "
                                        "Διοικητικό Συμβούλιο, Εκτελεστικός Διευθυντής, Παράπονα, Προϋπολογισμός, Αυτονόμηση, Έλλειμμα, Ποιότητα, Ημερίδα, Εγκαίνια, Αναπτυξιακά, "
                                        "Λοιμώξεις, Φαρμακεία, Φάρμακα, Δικαιούχοι, ΟΑΥ, Φαγητό, Νοσηλευτές, Καθαριότητα")  # filters on the listening screen

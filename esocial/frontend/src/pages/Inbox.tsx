@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, useApp } from "../ctx";
-import { Empty, Field, Modal, More, ask } from "../ui";
+import { Empty, Field, Modal, More, WordList, ask } from "../ui";
 
 const ST: Record<string, [string, string, string]> = {
   new: ["Νέο", "New", "review"], progress: ["Σε εξέλιξη", "In progress", "scheduled"], answered: ["Απαντήθηκε", "Answered", "approved"],
@@ -259,6 +259,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [add, setAdd] = useState(false);
+  const [link, setLink] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tone, setTone] = useState("");
   const [showTrends, setShowTrends] = useState(false);
@@ -275,8 +276,9 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const sp = data.spokesperson, hh = sp ? String(sp.hour).padStart(2, "0") + ":00" : "";
   const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
   return <div className="stack">
+    {link && <LinkCheck canSave={data.can_add} onClose={() => setLink(false)} onSaved={load} />}
     <div className="card stack">
-      {listen && <p className="small muted" style={{ margin: 0 }}>{L(`Λέξεις παρακολούθησης: ${data.keywords}`, `Listening keywords: ${data.keywords}`)}</p>}
+      {listen && <Words onSaved={load} />}
       {listen && <div className="row"><span className="small muted">{run ? L(`Τελευταία συλλογή ${fmtDT(run.at)}. Ειδήσεις: ${part(run.feeds)}. Meta: ${part(run.meta)}.`, `Last collection ${fmtDT(run.at)}. News: ${part(run.feeds)}. Meta: ${part(run.meta)}.`) : L("Δεν έχει γίνει ακόμη συλλογή.", "No collection has run yet.")}</span>
         <span className="sp" />{can("inbox.assign") && <button className="btn sm" disabled={busy} onClick={() => { setBusy(true); api.post("/inbox/collect").then((r: any) => { toast(L(`Ειδήσεις: ${part(r.feeds)}. Meta: ${part(r.meta)}.`, `News: ${part(r.feeds)}. Meta: ${part(r.meta)}.`)); load(); }).catch(err).finally(() => setBusy(false)); }}>{L("Συλλογή τώρα", "Collect now")}</button>}</div>}
       {listen && run && [...(run.feeds?.errors || []), ...(run.meta?.errors || [])].length > 0 && <details className="small"><summary>{L("Τι δεν διαβάστηκε", "What could not be read")}</summary><ul style={{ margin: "6px 0", paddingLeft: 18 }}>{[...(run.feeds?.errors || []), ...(run.meta?.errors || [])].map((e: string, i: number) => <li key={i}>{e}</li>)}</ul></details>}
@@ -295,6 +297,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
         <span className="sp" />
         <button className="btn" aria-expanded={showTrends} onClick={() => setShowTrends(!showTrends)}>{showTrends ? L("Απόκρυψη τάσεων", "Hide trends") : L("Τάσεις", "Trends")}</button>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στο κείμενο", "Search the text")} />
+        {listen && <button className="btn" onClick={() => setLink(true)}>{L("Έλεγχος άρθρου", "Check an article")}</button>}
         {data.can_add && <button className="btn" onClick={() => setAdd(true)}>{listen ? L("Καταχώριση αναφοράς", "Record a mention") : L("Καταχώριση σχολίου", "Record a comment")}</button>}
       </div>
     </div>
@@ -307,3 +310,53 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
 
 export const Inbox = ({ arg }: { arg?: string }) => <Board listen={false} arg={arg} />;
 export const Listening = ({ arg }: { arg?: string }) => <Board listen arg={arg} />;
+
+
+/** The words the listening searches for and the subjects it sorts by, as two tables the spokesperson keeps. */
+function Words({ onSaved }: { onSaved: () => void }) {
+  const { L, err, toast } = useApp();
+  const [d, setD] = useState<any>(null); const [kw, setKw] = useState<string[]>([]); const [tp, setTp] = useState<string[]>([]); const [busy, setBusy] = useState(false);
+  const take = (r: any) => { setD(r); setKw(r.keywords); setTp(r.topics); };
+  useEffect(() => { api.get("/inbox/words").then(take).catch(err); }, []);
+  if (!d) return null;
+  const dirty = kw.join("|") !== d.keywords.join("|") || tp.join("|") !== d.topics.join("|");
+  const save = () => { setBusy(true); api.put("/inbox/words", { keywords: kw, topics: tp }).then((r: any) => { take(r); toast(L("Αποθηκεύτηκε. Ισχύει από την επόμενη συλλογή.", "Saved. In force from the next collection.")); onSaved(); }).catch(err).finally(() => setBusy(false)); };
+  return <details className="wlwrap">
+    <summary>{L(`Λέξεις και θέματα παρακολούθησης (${d.keywords.length} λέξεις, ${d.topics.length} θέματα)`, `Listening keywords and subjects (${d.keywords.length} keywords, ${d.topics.length} subjects)`)}{dirty && <span className="pill review" style={{ marginLeft: 8 }}>{L("Δεν έχει αποθηκευτεί", "Not saved")}</span>}</summary>
+    <div className="wlgrid">
+      <WordList label={L("Λέξεις παρακολούθησης", "Listening keywords")} words={kw} onChange={setKw} max={d.max_keywords} readOnly={!d.can_edit}
+        help={L("Για κάθε λέξη γίνεται αναζήτηση στις ειδήσεις. Τα ονόματα αναζητούνται ακριβώς όπως τα γράφετε. Θέμα μαζί με «ΟΚΥπΥ», π.χ. «Παράπονα ΟΚΥπΥ», φέρνει άρθρα που αναφέρουν τον Οργανισμό και μιλούν για το θέμα.",
+          "Each word is searched for in the news. Names are searched exactly as written. A subject with “ΟΚΥπΥ”, e.g. “Παράπονα ΟΚΥπΥ”, brings articles that name the Organisation and are about that subject.")} />
+      <WordList label={L("Θέματα για φίλτρο", "Subjects to filter by")} words={tp} onChange={setTp} max={d.max_topics} readOnly={!d.can_edit}
+        help={L("Δεν φέρνουν νέα άρθρα. Ταξινομούν όσα έφεραν οι λέξεις: εμφανίζονται ως φίλτρο στη λίστα.", "They bring no new articles. They sort what the keywords brought: they appear as a filter on the list.")} />
+    </div>
+    {d.can_edit && <div className="row" style={{ marginTop: 10 }}><span className="sp" />{dirty && <button className="btn" onClick={() => { setKw(d.keywords); setTp(d.topics); }}>{L("Αναίρεση αλλαγών", "Undo changes")}</button>}
+      <button className="btn p" disabled={!dirty || busy || !kw.length} onClick={save}>{L("Αποθήκευση", "Save")}</button></div>}
+  </details>;
+}
+
+/** Paste an article's address: eSocial reads it on the server and says which listening keywords it holds. */
+function LinkCheck({ canSave, onClose, onSaved }: { canSave: boolean; onClose: () => void; onSaved: () => void }) {
+  const { L, err, toast } = useApp();
+  const [url, setUrl] = useState(""); const [r, setR] = useState<any>(null); const [busy, setBusy] = useState(false); const [fail, setFail] = useState("");
+  const go = (save: boolean) => { setBusy(true); setFail(""); api.post("/inbox/link", { url: url.trim(), save }).then((x: any) => { setR(x); if (x.saved) { toast(L("Καταχωρίστηκε στην παρακολούθηση.", "Filed under listening.")); onSaved(); onClose(); } })
+    .catch((e: any) => { const c = e?.detail?.code; setR(null); if (c === "BAD_LINK") setFail(L("Χρειάζεται δημόσια διεύθυνση που αρχίζει με https://.", "It needs a public address that starts with https://."));
+      else if (c === "NOT_READ") setFail(L(`Ο διακομιστής δεν μπόρεσε να διαβάσει τη σελίδα (${e.detail.why}). Ίσως ο ιστότοπος δεν επιτρέπεται από το δίκτυο του Οργανισμού.`, `The server could not read the page (${e.detail.why}). The site may not be allowed by the Organisation's network.`)); else err(e); }).finally(() => setBusy(false)); };
+  return <Modal title={L("Έλεγχος άρθρου", "Check an article")} onClose={onClose}>
+    <form className="stack" onSubmit={e => { e.preventDefault(); go(false); }}>
+      <p className="small muted" style={{ margin: 0 }}>{L("Επικολλήστε τη διεύθυνση ενός άρθρου που δεν εμφανίστηκε. Το eSocial το διαβάζει και σας λέει ποιες λέξεις παρακολούθησης περιέχει.", "Paste the address of an article that did not show up. eSocial reads it and tells you which listening keywords it holds.")}</p>
+      <Field label={L("Διεύθυνση άρθρου", "Article address")}><input className="w" type="url" required value={url} onChange={e => { setUrl(e.target.value); setR(null); }} placeholder="https://" /></Field>
+      {fail && <div className="box err" role="alert">{fail}</div>}
+      {r && <div className={"box " + (r.found.length ? "ok" : "info")} role="status">
+        <b>{r.title || r.host}</b>
+        <p style={{ margin: "6px 0" }}>{r.found.length ? L(`Περιέχει: ${r.found.join(", ")}.`, `It holds: ${r.found.join(", ")}.`)
+          : L("Δεν περιέχει καμία από τις λέξεις παρακολούθησης, γι' αυτό δεν βρέθηκε. Προσθέστε στη λίστα τη λέξη με την οποία το άρθρο αναφέρεται στον Οργανισμό.", "It holds none of the listening keywords, which is why it was not found. Add to the list the word the article uses for the Organisation.")}</p>
+        {r.found.length > 0 && !r.known && <p className="small" style={{ margin: "6px 0" }}>{L("Οι λέξεις υπάρχουν, άρα η αναζήτηση ειδήσεων δεν επέστρεψε το άρθρο. Συμβαίνει με στήλες σχολίων και παλαιότερα άρθρα. Μπορείτε να το καταχωρίσετε εδώ.", "The words are there, so the news search did not return the article. It happens with opinion columns and older articles. You can file it here.")}</p>}
+        {r.known && <p className="small" style={{ margin: "6px 0" }}>{L("Το άρθρο βρίσκεται ήδη στην παρακολούθηση.", "The article is already under listening.")}</p>}
+        <p className="small muted" style={{ margin: 0 }}>{r.extract}</p></div>}
+      <div className="row"><span className="sp" /><button type="button" className="btn" onClick={onClose}>{L("Κλείσιμο", "Close")}</button>
+        {r && !r.known && canSave && <button type="button" className="btn" disabled={busy} onClick={() => go(true)}>{L("Καταχώριση στην παρακολούθηση", "File under listening")}</button>}
+        <button className="btn p" disabled={busy}>{busy ? "…" : L("Έλεγχος", "Check")}</button></div>
+    </form>
+  </Modal>;
+}

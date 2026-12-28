@@ -87,3 +87,29 @@ export function More({ items, label }: { items: ([string, () => void, boolean?] 
       <span className="moremenu" role="menu">{list.map(([t, f, neg]) => <button key={t} type="button" role="menuitem" className={"mi" + (neg ? " neg" : "")} onClick={() => { setOpen(false); f(); }}>{t}</button>)}</span></>}
   </span>;
 }
+
+
+/** A list of words kept as a table: add one or paste many, search, delete. */
+export function WordList({ label, help, words, onChange, max, readOnly }: { label: string; help?: string; words: string[]; onChange: (w: string[]) => void; max: number; readOnly?: boolean }) {
+  const { L } = useApp();
+  const [text, setText] = useState(""); const [q, setQ] = useState("");
+  const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ").trim();
+  const fresh = text.split(/[,;\n]/).map(s => s.replace(/\s+/g, " ").trim()).filter(s => s.length >= 3 && s.length <= 80 && !words.some(w => key(w) === key(s)));
+  const room = max - words.length;
+  const add = () => { if (fresh.length) onChange([...words, ...fresh.filter((s, i) => fresh.findIndex(x => key(x) === key(s)) === i).slice(0, room)]); setText(""); };
+  const shown = words.filter(w => !q.trim() || key(w).includes(key(q)));
+  return <div className="wl">
+    <div className="row" style={{ alignItems: "baseline" }}><b>{label}</b><span className="small muted">{words.length} / {max}</span></div>
+    {help && <p className="small muted" style={{ margin: "2px 0 8px" }}>{help}</p>}
+    {!readOnly && <div className="row wladd">
+      <input className="w" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }} disabled={room <= 0}
+        placeholder={room <= 0 ? L("Η λίστα είναι γεμάτη", "The list is full") : L("Νέα λέξη ή φράση. Πολλές μαζί, χωρισμένες με κόμμα.", "New word or phrase. Several at once, separated by commas.")} aria-label={L(`Προσθήκη στη λίστα «${label}»`, `Add to “${label}”`)} />
+      <button type="button" className="btn p" onClick={add} disabled={!fresh.length || room <= 0}>+ {L("Προσθήκη", "Add")}</button></div>}
+    {text.trim().length > 0 && !fresh.length && <p className="small muted" style={{ margin: "4px 0 0" }}>{L("Υπάρχει ήδη, ή είναι κάτω από 3 χαρακτήρες.", "Already listed, or shorter than 3 characters.")}</p>}
+    {words.length > 10 && <input className="w wlq" value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση στη λίστα", "Search the list")} aria-label={L("Αναζήτηση στη λίστα", "Search the list")} />}
+    <div className="wlbox"><table><tbody>
+      {shown.map(w => <tr key={w}><td>{w}</td>{!readOnly && <td><button type="button" className="btn sm d" onClick={() => onChange(words.filter(x => x !== w))} aria-label={L(`Διαγραφή: ${w}`, `Delete: ${w}`)}>{L("Διαγραφή", "Delete")}</button></td>}</tr>)}
+      {!shown.length && <tr><td className="muted">{words.length ? L("Καμία λέξη δεν ταιριάζει.", "No word matches.") : L("Η λίστα είναι άδεια.", "The list is empty.")}</td></tr>}
+    </tbody></table></div>
+  </div>;
+}

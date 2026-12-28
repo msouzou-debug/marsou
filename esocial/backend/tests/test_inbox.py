@@ -1,12 +1,13 @@
 """Inbox (public comments) and listening (mentions, news)."""
 import httpx
+import pytest
 from sqlalchemy import select
 
 from app import inbox, runtime
 from app.config import settings
 from app.db import now
 from app.models import Account, AuditLog, EmailOutbox, InboxItem
-from .conftest import EDITOR, EDITOR2, INBOX, LCA, VIEWER
+from .conftest import ADMIN, EDITOR, EDITOR2, INBOX, LCA, VIEWER
 
 RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>x</title>
 <item><title>Ο ΟΚΥπΥ ανακοίνωσε νέο ωράριο</title><link>https://news.example.cy/a1</link><guid>a1</guid>
@@ -92,6 +93,7 @@ def test_add_by_hand(login, db):
 
 def test_keywords_and_feed(db, monkeypatch):
     monkeypatch.setattr(inbox, "MAX_SEARCHES", 0)   # this test is about the configured feeds only
+    monkeypatch.setattr(settings, "listen_read_pages", False)
     kws = inbox.keywords()
     assert inbox.matches("Νέα από τον οκυπυ σήμερα", kws) and inbox.matches("Statement by SHSO.", kws)
     assert not inbox.matches("A day at the fishsoup festival", kws)  # no match inside another word
@@ -276,3 +278,45 @@ def test_subject_keywords_and_defaults():
         assert must in kw
     assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(inbox.feed_list()) >= len(kw)   # every default keyword gets its search
     assert "Παράπονα" in inbox.topics() and len(inbox.topics()) <= 40
+
+
+def test_word_lists_and_link_check(login, db, monkeypatch):
+    """The spokesperson keeps the keywords as a list; a pasted article is read and checked against them."""
+    c = login(ADMIN)
+    w = c.get("/api/inbox/words").json()
+    assert w["can_edit"] and "ΟΚΥπΥ" in w["keywords"] and w["max_keywords"] == inbox.MAX_SEARCHES
+    r = c.put("/api/inbox/words", json={"keywords": ["ΟΚΥπΥ", "οκυπυ", "Μακάρειο  Νοσοκομείο", "Παιδιατρική Μακαρείου"], "topics": ["Παράπονα"]})
+    assert r.status_code == 200 and r.json()["keywords"] == ["ΟΚΥπΥ", "Μακάρειο Νοσοκομείο", "Παιδιατρική Μακαρείου"] and r.json()["topics"] == ["Παράπονα"]
+    assert c.put("/api/inbox/words", json={"keywords": ["α,β γ"], "topics": []}).status_code == 422
+    assert c.put("/api/inbox/words", json={"keywords": [], "topics": []}).status_code == 422
+    assert login(VIEWER).put("/api/inbox/words", json={"keywords": ["ΟΚΥπΥ"], "topics": []}).status_code == 403
+
+    page = "<html><head><title>Σεβασμός</title><script>var x='ΟΚΥπΥ'</script></head><body><p>Οι γονείς περίμεναν ώρες στην Παιδιατρική Μακαρείου χωρίς ενημέρωση.</p></body></html>"
+    monkeypatch.setattr(inbox, "read_page", lambda url: inbox.page_text(page.encode()))
+    monkeypatch.setattr(inbox, "check_url", lambda url: "news.example.com")
+    r = c.post("/api/inbox/link", json={"url": "https://news.example.com/a/1"}).json()
+    assert r["found"] == ["Παιδιατρική Μακαρείου"] and r["title"] == "Σεβασμός" and not r["saved"] and "Οι γονείς" in r["extract"]
+    r = c.post("/api/inbox/link", json={"url": "https://news.example.com/a/1", "save": True}).json()
+    assert r["saved"]
+    assert c.post("/api/inbox/link", json={"url": "https://news.example.com/a/1", "save": True}).json()["known"] == r["saved"]
+    assert c.put("/api/admin/settings", json={"reset": ["listen_keywords", "listen_topics"]}).status_code == 200
+    assert "Κέντρα Υγείας" in c.get("/api/inbox/words").json()["keywords"]
+
+
+def test_only_public_addresses_are_read():
+    for bad in ("http://example.com/a", "https://localhost/a", "https://10.227.56.22/a", "https://dapsite/a", "https://intranet.local/a", "https://127.0.0.1:443/x"):
+        with pytest.raises(ValueError):
+            inbox.check_url(bad)
+
+
+def test_feed_with_headline_only_is_read_in_full(db, monkeypatch):
+    """A publisher's own feed names the hospital only inside the article: the page is read once and the article is kept."""
+    feed = b"""<rss><channel><item><guid>p1</guid><title>Respect for the parents</title><link>https://news.example.com/p1</link></item>
+    <item><guid>p2</guid><title>Football results</title><link>https://news.example.com/p2</link></item></channel></rss>"""
+    monkeypatch.setattr(inbox, "feed_list", lambda: ["https://news.example.com/feed"])
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: type("R", (), {"content": feed, "raise_for_status": lambda self: None})())
+    read = []
+    monkeypatch.setattr(inbox, "read_page", lambda url: (read.append(url), ("t", "Στο Μακάρειο Νοσοκομείο οι γονείς περίμεναν." if url.endswith("p1") else "Γκολ."))[1])
+    inbox._seen.clear()
+    assert inbox.collect_feeds(db)["added"] == 1 and len(read) == 2
+    assert inbox.collect_feeds(db)["added"] == 0 and len(read) == 2   # each page is read once

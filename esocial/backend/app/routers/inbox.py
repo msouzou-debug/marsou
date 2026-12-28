@@ -6,6 +6,7 @@ Rights Office and internal notes. The assistant only suggests a reply; nothing i
 from datetime import date, datetime, timedelta
 from typing import Optional
 
+import hashlib
 import io
 import re
 
@@ -183,6 +184,86 @@ def add_item(body: ItemIn, user: User = Depends(auth.require("inbox.reply")), db
     audit.log(db, user, "inbox.add", "inbox", it.id, None, {"kind": it.kind, "network": it.network, "url": it.url})
     db.refresh(it)
     return out(it, user)
+
+
+# ---------------- what the listening looks for: kept here so the spokesperson can change it without the Settings screen ----------------
+def _words_ok(user: User) -> bool:
+    return any(auth.grant(user, p) for p in ("spokes.edit", "inbox.assign", "admin.settings"))
+
+
+def _split(value: str) -> list[str]:
+    return list(dict.fromkeys(w.strip() for w in value.split(",") if w.strip()))
+
+
+def _words(user: User) -> dict:
+    return {"keywords": _split(settings.listen_keywords), "topics": _split(settings.listen_topics), "max_keywords": inbox.MAX_SEARCHES, "max_topics": 40,
+            "can_edit": _words_ok(user)}
+
+
+@router.get("/inbox/words")
+def get_words(user: User = Depends(auth.require("stats.view"))):
+    return _words(user)
+
+
+class WordsIn(BaseModel):
+    keywords: list[str] = Field(max_length=inbox.MAX_SEARCHES)
+    topics: list[str] = Field(max_length=40)
+
+
+@router.put("/inbox/words")
+def put_words(body: WordsIn, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    if not _words_ok(user):
+        raise HTTPException(403, "Missing permission")
+    lists = {}
+    for name, words in (("listen_keywords", body.keywords), ("listen_topics", body.topics)):
+        clean: dict[str, str] = {}
+        for w in words:
+            w = re.sub(r"\s+", " ", w).strip()
+            if not 3 <= len(w) <= 80 or "," in w:
+                raise HTTPException(422, {"code": "BAD_WORD", "word": w[:80]})
+            clean.setdefault(inbox.fold(w), w)
+        lists[name] = list(clean.values())
+    if not lists["listen_keywords"]:
+        raise HTTPException(422, {"code": "NO_WORDS"})
+    before = {"listen_keywords": _split(settings.listen_keywords), "listen_topics": _split(settings.listen_topics)}
+    try:
+        runtime.save(db, {k: ", ".join(v) for k, v in lists.items()}, [], user.name)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    audit.log(db, user, "inbox.words", "settings", None, None,
+              {k: {"added": [w for w in v if w not in before[k]], "removed": [w for w in before[k] if w not in v]} for k, v in lists.items()})
+    return _words(user)
+
+
+class LinkIn(BaseModel):
+    url: str = Field(max_length=800, pattern=r"^https://\S+$")
+    save: bool = False
+
+
+@router.post("/inbox/link")
+def check_link(body: LinkIn, user: User = Depends(auth.require("stats.view")), db: Session = Depends(get_db)):
+    """Reads one article and says which listening keywords it holds. With save, files it under the listening."""
+    try:
+        host = inbox.check_url(body.url)
+        title, text = inbox.read_page(body.url)
+    except ValueError as e:
+        raise HTTPException(422, {"code": "BAD_LINK", "why": str(e)})
+    except Exception as e:
+        raise HTTPException(502, {"code": "NOT_READ", "why": type(e).__name__})
+    words = _split(settings.listen_keywords) + ([settings.spokesperson_name.strip()] if settings.spokesperson_name.strip() else [])
+    hit = inbox.found(title + ". " + text, words)
+    key = "rss:" + hashlib.sha256(body.url.split("#")[0].encode()).hexdigest()[:40]
+    known = db.scalar(select(InboxItem.id).where(InboxItem.url == body.url[:800]).limit(1))
+    res = {"title": title, "host": host, "found": hit, "chars": len(text), "extract": inbox.around(text, hit[0]) if hit else text[:320], "known": known, "saved": None,
+           "searches": [inbox.search_query(w) for w in hit][:5]}
+    if body.save and not known:
+        if not auth.grant(user, "inbox.reply").allows(["central"]):
+            raise HTTPException(403, "Missing permission: inbox.reply")
+        it = inbox.add(db, kind="news", source="manual", external_id=key, text=(title or host) + ". " + res["extract"], url=body.url, author=host)
+        if it:
+            audit.log(db, user, "inbox.add", "inbox", it.id, None, {"kind": "news", "url": body.url[:300], "by": "link"})
+            res["saved"] = it.id
+    return res
 
 
 class ItemEdit(BaseModel):

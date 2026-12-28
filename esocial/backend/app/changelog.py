@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.40", "date": "2026-12-28",
+     "el": ["Παρακολούθηση αναφορών: οι λέξεις και τα θέματα είναι πλέον πίνακες. Προσθήκη και διαγραφή από την ίδια την οθόνη, και από τις Ρυθμίσεις.",
+            "Νέος «Έλεγχος άρθρου»: επικολλάτε τη διεύθυνση ενός άρθρου που δεν εμφανίστηκε, βλέπετε ποιες λέξεις περιέχει και το καταχωρίζετε.",
+            "Για ροές ειδήσεων που δίνουν μόνο τον τίτλο, το eSocial διαβάζει και το κείμενο του άρθρου."],
+     "en": ["Listening: keywords and subjects are now tables. Add and delete on the screen itself, and in Settings.",
+            "New “Check an article”: paste the address of an article that did not show up, see which keywords it holds and file it.",
+            "For news feeds that give the headline only, eSocial also reads the article's text."]},
     {"v": "1.39", "date": "2026-12-28",
      "el": ["Παρακολούθηση αναφορών: προστέθηκαν υπηρεσίες και θέματα (Κέντρα Υγείας, Ψυχική Υγεία, ασθενοφόρα, παράπονα, προϋπολογισμός, ΤΑΕΠ, φάρμακα και άλλα).",
             "Θέμα γραμμένο με το όνομα του Οργανισμού, π.χ. «Παράπονα ΟΚΥπΥ», φέρνει άρθρα που αναφέρουν τον ΟΚΥπΥ και μιλούν για το θέμα."],

@@ -408,3 +408,17 @@ table.t tr.grp td{background:none;border-bottom:0;padding:14px 10px 2px;font-siz
   .evsec .evwhosel{width:100%;max-width:none}
   .evfilter{flex-wrap:wrap;height:auto}
 }
+
+/* word lists: listening keywords and subjects */
+.wl{min-width:0}
+.wladd{gap:8px;flex-wrap:nowrap}.wladd input{flex:1;min-width:0}
+.wlq{margin-top:8px}
+.wlbox{margin-top:8px;border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto}
+.wlbox table{width:100%;border-collapse:collapse}
+.wlbox td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.wlbox tr:last-child td{border-bottom:0}
+.wlbox td:last-child:not(:first-child){width:1%;white-space:nowrap;text-align:right}
+.wlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:10px}
+.setf.wide{max-width:none}
+@media (max-width:640px){.wladd{flex-wrap:wrap}.wladd .btn{width:100%}}
+.wlwrap>summary{cursor:pointer;font-weight:bold;color:var(--blue-ink)}

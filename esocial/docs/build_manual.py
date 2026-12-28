@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.39", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.40", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -380,6 +380,7 @@ def greek():
 
     H1("11. Παρακολούθηση αναφορών")
     P("Η «Παρακολούθηση αναφορών» δείχνει τι γράφεται για τον ΟΚΥπΥ εκτός από τις δικές του αναρτήσεις: αναρτήσεις τρίτων που αναφέρουν λογαριασμό του ΟΚΥπΥ και ειδήσεις που περιέχουν τις λέξεις παρακολούθησης. Οι ειδήσεις συλλέγονται κάθε ώρα από τις ροές που έχει ορίσει ο διαχειριστής. Με το «Συλλογή τώρα» γίνεται αμέσως.")
+    P("Στο πάνω μέρος της οθόνης, η επιλογή «Λέξεις και θέματα παρακολούθησης» ανοίγει δύο πίνακες. Στον πρώτο προσθέτετε ή διαγράφετε τις λέξεις με τις οποίες γίνεται η αναζήτηση στις ειδήσεις. Στον δεύτερο, τα θέματα με τα οποία φιλτράρεται η λίστα. Γράψτε μια λέξη και πατήστε «Προσθήκη», ή επικολλήστε πολλές χωρισμένες με κόμμα, και μετά πατήστε «Αποθήκευση». Η αλλαγή ισχύει από την επόμενη συλλογή. Ο «Έλεγχος άρθρου» χρησιμεύει όταν ένα άρθρο δεν εμφανίστηκε: επικολλήστε τη διεύθυνσή του και το eSocial το διαβάζει, σας λέει ποιες λέξεις παρακολούθησης περιέχει και σας επιτρέπει να το καταχωρίσετε στην παρακολούθηση. Αν δεν περιέχει καμία, προσθέστε στον πίνακα τη λέξη με την οποία το άρθρο αναφέρεται στον Οργανισμό.")
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
     SHOT("listen_el.png", "Εικόνα 13. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
     H2("Θέματα")
@@ -695,6 +696,7 @@ def english():
 
     H1("11. Listening")
     P("Listening shows what is written about SHSO outside its own posts: other people's posts that mention an SHSO account, and news items that contain the listening keywords. News is collected every hour from the feeds the administrator has set. “Collect now” does it straight away.")
+    P("At the top of the screen, “Listening keywords and subjects” opens two tables. In the first you add or delete the words the news is searched for; in the second, the subjects the list can be filtered by. Type a word and press “Add”, or paste several separated by commas, then press “Save”. The change applies from the next collection. “Check an article” is for an article that did not show up: paste its address and eSocial reads it, tells you which listening keywords it holds, and lets you file it under listening. If it holds none, add to the table the word the article uses for the Organisation.")
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
     SHOT("listen_en.png", "Figure 13. Listening with news items and mentions on networks")
     H2("Subjects")

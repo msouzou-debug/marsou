@@ -12,7 +12,9 @@ import hashlib
 import html
 import json
 import logging
+import ipaddress
 import re
+import socket
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -81,6 +83,63 @@ def matches(text: str, kws: list[str]) -> bool:
     return any(re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", t) for k in kws)
 
 
+def found(text: str, words: list[str]) -> list[str]:
+    """The words, as written, that the text holds."""
+    t = fold(text)
+    return [w for w in words if len(fold(w)) >= 3 and re.search(r"(?<!\w)" + re.escape(fold(w)) + r"(?!\w)", t)]
+
+
+def around(text: str, word: str, span: int = 160) -> str:
+    """The stretch of the text around the word, so the reader sees why the article was kept."""
+    m = re.search(re.escape(fold(word)), fold(text))
+    if not m or len(fold(text)) != len(text):   # folding changed the length: positions would not line up
+        return text[:span * 2].strip()
+    a, b = max(0, m.start() - span), min(len(text), m.end() + span)
+    return ("… " if a else "") + text[a:b].strip() + (" …" if b < len(text) else "")
+
+
+MAX_PAGE = 3_000_000
+MAX_READS = 60       # article pages read per collection, for feeds that give the headline only
+_seen: dict[str, bool] = {}   # pages already read since the service started, so each article is read once
+
+
+def check_url(url: str) -> str:
+    """Refuses anything but a public https address: the server sits inside the Organisation's network."""
+    m = re.fullmatch(r"https://([A-Za-z0-9.-]+)(:443)?(/\S*)?", url or "")
+    host = m.group(1).lower().rstrip(".") if m else ""
+    if not m or "." not in host or host.endswith((".local", ".internal", ".lan")) or re.fullmatch(r"[\d.]+", host):
+        raise ValueError("only public https addresses")
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        infos = []   # the server may resolve names only through its proxy
+    for i in infos:
+        if not ipaddress.ip_address(i[4][0]).is_global:
+            raise ValueError("only public https addresses")
+    return host
+
+
+def page_text(data: bytes) -> tuple[str, str]:
+    """(title, readable text) of a web page."""
+    doc = data[:MAX_PAGE].decode("utf-8", "replace")
+    t = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)', doc, re.I) or re.search(r"<title[^>]*>(.*?)</title>", doc, re.I | re.S)
+    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|aside|form)\b.*?</\1>", " ", doc)
+    return plain(t.group(1) if t else "", 300), plain(body, 60000)
+
+
+def read_page(url: str) -> tuple[str, str]:
+    proxy = settings.net_proxy or settings.ai_proxy or None
+    for _ in range(4):   # follow a few redirects, checking each address
+        check_url(url)
+        r = httpx.get(url, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=False, headers={"User-Agent": "Mozilla/5.0 (compatible; eSocial)"})
+        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+            url = str(r.url.join(r.headers["location"]))
+            continue
+        r.raise_for_status()
+        return page_text(r.content)
+    raise ValueError("too many redirects")
+
+
 def plain(markup: str, limit: int = 1500) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))).strip()[:limit]
 
@@ -147,7 +206,7 @@ def parse_feed(data: bytes) -> list[dict]:
 
 
 def collect_feeds(db: Session) -> dict:
-    kws, added, errors, asked = keywords(), 0, [], 0
+    kws, added, errors, asked, reads = keywords(), 0, [], 0, 0
     proxy = settings.net_proxy or settings.ai_proxy or None
     for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
@@ -166,9 +225,24 @@ def collect_feeds(db: Session) -> dict:
             body = x["title"] + (". " + x["text"] if x["text"] and x["text"] != x["title"] else "")
             # A search feed has already been filtered by the search itself, on the whole article. Its entries carry only the
             # headline, so checking the keywords again would drop every article that names the Organisation in its text only.
-            if not searched and not matches(body, kws):
-                continue
             key = "rss:" + hashlib.sha256(x["id"].encode()).hexdigest()[:40]
+            if not searched and not matches(body, kws):
+                # A publisher's own feed gives the headline only. Read the article once and look for the keywords in its text.
+                recent = not x["at"] or x["at"] > now() - timedelta(days=3)
+                if not settings.listen_read_pages or key in _seen or reads >= MAX_READS or not recent or not x["url"]:
+                    continue
+                reads += 1
+                _seen[key] = True
+                if len(_seen) > 20000:
+                    _seen.clear()
+                try:
+                    text = read_page(x["url"])[1]
+                except Exception:   # one page that cannot be read is not an error worth showing
+                    continue
+                hit = found(text, kws)
+                if not hit:
+                    continue
+                body = x["title"] + ". " + around(text, hit[0])
             if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):
                 added += 1
     return {"added": added, "errors": errors}
