@@ -63,6 +63,7 @@ Owner decision, 20/09/2026 (docs/briefs/README.md Errata "Screen tiers"): the pi
 | S23 | Αναφορές | Reports | estates_head, finance, executive_readonly, auditor_readonly, admin |
 | S23a | Αναφορά | Report | estates_head, finance, executive_readonly, auditor_readonly, admin |
 | S24e | eFinance | eFinance | admin |
+| S24m | E-mail (Microsoft 365) | E-mail (Microsoft 365) | admin |
 
 ## M4 asset screens — tier decided, not yet in help/map.json
 

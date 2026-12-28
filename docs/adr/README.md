@@ -43,3 +43,4 @@ One file per decision, numbered, never edited after acceptance; superseding deci
 - [ADR-0037 — A project's cash flow is planned by month, and the budget spread stays as the fallback](ADR-0037-project-cash-flow-plan.md)
 - [ADR-0038 — Commitments carry a net amount and a VAT rate; budget control runs on gross](ADR-0038-vat.md)
 - [ADR-0039 — The technical and safety lines get a role of their own](ADR-0039-technical-approver-role.md)
+- [ADR-0040 — The e-mail queue is sent through Microsoft Graph, from one mailbox](ADR-0040-microsoft-graph-mail.md)
