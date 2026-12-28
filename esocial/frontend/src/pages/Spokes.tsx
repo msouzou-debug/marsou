@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDay, fmtDT, toLocalInput, useApp } from "../ctx";
 import { Empty, Field, Modal, More, ask } from "../ui";
+import { BoardNotes } from "./BoardNote";
 import { StatementForm, Statements, today, ToneField, ToneFilter, TonePill, TONE_NOTE } from "./Inbox";
 
 const TONE: [string, string, string, string][] = [["neg", "Αρνητικές", "Negative", "#B3261E"], ["neu", "Ουδέτερες", "Neutral", "#5B6B7A"], ["pos", "Θετικές", "Positive", "#3F6B0F"], ["", "Χωρίς εκτίμηση", "Not rated", "#5B6B7A"]];
@@ -375,11 +376,12 @@ export function Spokes({ arg }: { arg?: string }) {
   const { L, can } = useApp();
   const tabs: [string, string][] = [["brief", L("Ενημέρωση", "Briefing")], ["topic", L("Εικόνα θέματος", "Subject view")], ["st", L("Δηλώσεις", "Statements")], ["qa", L("Ερωτήσεις και απαντήσεις", "Questions and answers")]];
   if (can("spokes.edit")) tabs.push(["enq", L("Ερωτήματα δημοσιογράφων", "Journalists' enquiries")]);
+  tabs.push(["bn", L("Σημείωμα ΔΣ", "Board note")]);
   const tab = tabs.some(t => t[0] === arg) ? arg! : "brief";
   const setTab = (k: string) => { location.hash = "#/spokes" + (k === "brief" ? "" : "/" + k); };
   useEffect(() => { document.querySelector(".ptabs button[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [tab]);
   return <div className="stack">
     <div className="ptabs" role="group" aria-label={L("Προβολή", "View")}>{tabs.map(([k, lab]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{lab}</button>)}</div>
-    {tab === "brief" && <Briefing onTab={setTab} />}{tab === "st" && <Statements />}{tab === "qa" && <Qa />}{tab === "enq" && <Enquiries />}{tab === "topic" && <Topic />}
+    {tab === "brief" && <Briefing onTab={setTab} />}{tab === "st" && <Statements />}{tab === "qa" && <Qa />}{tab === "enq" && <Enquiries />}{tab === "topic" && <Topic />}{tab === "bn" && <BoardNotes />}
   </div>;
 }

@@ -561,6 +561,22 @@ class AppSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
 
+class BoardNote(Base):
+    """The weekly note to the Board on what occupied the Organisation in the media. One per week; the spokesperson edits the draft."""
+    __tablename__ = "board_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    week_start: Mapped[date] = mapped_column(Date)
+    week_end: Mapped[date] = mapped_column(Date, unique=True, index=True)
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")   # draft | final
+    items: Mapped[list] = mapped_column(JSON, default=list)   # [{cat, title, text, url, next, when, src}]
+    made_by: Mapped[str] = mapped_column(String(10), default="rules", server_default="rules")  # ai | rules: who wrote the first draft
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)   # a person has changed the draft: do not write over it
+    mailed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
+
+
 class InboxItem(Base):
     """A public comment under an SHSO post, or a mention of SHSO on a network or a news site (phase 2b and 3).
     Private messages are not brought in. The reply itself is written on the network; here it is tracked."""

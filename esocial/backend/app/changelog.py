@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.43", "date": "2026-12-28",
+     "el": ["Νέα καρτέλα «Σημείωμα ΔΣ» στον Εκπρόσωπο Τύπου: το εβδομαδιαίο σημείωμα για το Διοικητικό Συμβούλιο ετοιμάζεται κάθε Πέμπτη από την Παρακολούθηση αναφορών.",
+            "Το προσχέδιο διορθώνεται στην οθόνη και κατεβαίνει σε Word, σε PDF ή ως πρόχειρο email για το Outlook.",
+            "Όταν οριστεί το email του Εκπροσώπου Τύπου, το προσχέδιο του στέλνεται και με email."],
+     "en": ["New “Board note” tab under Spokesperson: the weekly note to the Board is prepared every Thursday from Listening.",
+            "The draft is corrected on screen and downloaded as Word, PDF or a draft e-mail for Outlook.",
+            "Once the spokesperson's e-mail is set, the draft is also e-mailed to them."]},
     {"v": "1.42", "date": "2026-12-28",
      "el": ["Εγχειρίδιο και σενάρια ελέγχου: τι παρακολουθεί η «Παρακολούθηση αναφορών» (ειδήσεις, σχόλια και επισημάνσεις σε Facebook και Instagram) και τι όχι."],
      "en": ["Manual and test scenarios: what Listening watches (news, comments and tags on Facebook and Instagram) and what it does not."]},

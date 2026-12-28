@@ -96,6 +96,9 @@ class Settings:
         self.alert_negative = _bool("ALERT_NEGATIVE", "0")
         # Key calendar dates (the health days): remind editors and approvers that a post is due, this many days ahead.
         self.keydate_remind = _bool("KEYDATE_REMIND", "1")
+        self.board_note = _bool("BOARD_NOTE", "1")  # draft the weekly note to the Board by itself
+        self.board_note_day = int(os.getenv("BOARD_NOTE_DAY", "3"))  # 0 = Monday ... 3 = Thursday
+        self.board_note_hour = int(os.getenv("BOARD_NOTE_HOUR", "8"))  # Cyprus time; the Press Office sends it by 12:00
         self.keydate_days = os.getenv("KEYDATE_DAYS", "7,2")
         self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated

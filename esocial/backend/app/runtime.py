@@ -46,6 +46,8 @@ FIELDS: dict[str, tuple] = {
     "spokesperson_email": ("spokesperson_email", "str", "inbox"),
     "brief_daily": ("brief_daily", "bool", "inbox"),
     "brief_hour": ("brief_hour", "int", "inbox", 0, 23),
+    "board_note": ("board_note", "bool", "inbox"),
+    "board_note_hour": ("board_note_hour", "int", "inbox", 0, 23),
     "alert_negative": ("alert_negative", "bool", "inbox"),
     "weekly_summary": ("weekly_summary", "bool", "inbox"),
     "weekly_summary_to": ("weekly_summary_to", "str", "inbox"),

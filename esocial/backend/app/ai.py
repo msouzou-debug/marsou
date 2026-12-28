@@ -35,6 +35,7 @@ PROMPTS = {
               "complaint or a personal case, invite them to contact the hospital's Patient Rights Office. A person will "
               "review and post the reply.\n\n{text}"),
     "press_reply": "{text}",
+    "board_note": "{text}",
     "tone": ("Each numbered text below is a public comment, post or news item about a public healthcare provider. "
              "Rate the tone of each one towards the provider. Answer one line per text and nothing else, in the form "
              "'number: positive', 'number: neutral' or 'number: negative'. A plain question or factual news is neutral. "
@@ -86,6 +87,26 @@ PRESS = (
     "After the reply, on a new line starting 'ΣΗΜΕΙΩΣΗ ΓΙΑ ΤΟ ΓΡΑΦΕΙΟ ΤΥΠΟΥ:', list in one or two sentences what is missing "
     "or needs checking before sending; write 'καμία' if nothing."
 )
+# The weekly note to the Board, drafted from the week's press. The spokesperson corrects it before it goes anywhere.
+BOARD = (
+    "You help the Press Office of the State Health Services Organisation of Cyprus (ΟΚΥπΥ / SHSO) draft its weekly note to the "
+    "Board of Directors on the most important matters that occupied the Organisation in the media. You are given the week's "
+    "press items, numbered, each with the outlet, the headline and sometimes the article text. A person corrects your draft.\n\n"
+    "TASK. Choose the items that matter to a Board: at most 10, fewer when the week was quiet. Leave out routine announcements, "
+    "duplicates, sports, and items where the Organisation is only mentioned in passing. When several items report the same "
+    "matter, make one entry and list all their numbers. Put each entry under exactly one of the numbered SECTIONS given.\n\n"
+    "FACTS. Use only what the headline and the article text say. Never add a figure, name, cause, date or position that is not "
+    "there. When only the headline is given, write one or two sentences and do not guess the article's content. Never name a "
+    "patient or a relative. Do not judge, do not advise, do not propose actions.\n\n"
+    "FORM OF EACH ENTRY. 'title': a short noun-phrase title of the matter in Greek, no full stop. 'text': two to four sentences "
+    "in Greek that begin 'Δημοσιεύθηκε άρθρο στο «outlet»' or 'Δημοσιεύθηκε ρεπορτάζ στο «outlet»' (several outlets: name them), "
+    "then say what the item reports and, where the text gives it, the Organisation's position.\n\n"
+    "LANGUAGE. Greek as an educated native speaker writes, not translated English. Monotonic system. Write 'ΟΚΥπΥ', 'ΓεΣΥ', "
+    "'ΤΑΕΠ'. Verbs over chains of nouns, active voice, plain sentences. No 'Αξίζει να σημειωθεί', no 'Στο πλαίσιο', no "
+    "'Επιπλέον' at the start of a sentence, no dashes as punctuation, no exclamation marks. Numbers in the Cypriot format (12,5%).\n\n"
+    "ANSWER. Only a JSON array and nothing else, no code fence: "
+    '[{"n": [item numbers], "cat": section number 1-5, "title": "...", "text": "..."}]. Order the entries by section.'
+)
 # the organisation's brand rules are added for anything that writes or checks a post, never for tone or report summaries
 BRAND_ACTIONS = ("draft", "translate", "shorten", "hashtags", "check", "reply", "caption", "check_images")
 MAX_IMAGES = 6
@@ -109,6 +130,8 @@ def _stub(action: str, text: str, **kw) -> str:
     if action == "press_reply":
         return ("[Δοκιμαστική απάντηση: ο βοηθός δεν έχει συνδεθεί]\n\nΑγαπητέ/ή κύριε/κυρία,\n\n" + (kw.get("facts") or "[να συμπληρωθεί: η θέση του Οργανισμού]")
                 + "\n\nΜε εκτίμηση,\nΓραφείο Τύπου ΟΚΥπΥ\n\nΣΗΜΕΙΩΣΗ ΓΙΑ ΤΟ ΓΡΑΦΕΙΟ ΤΥΠΟΥ: δοκιμαστικό κείμενο, να γραφτεί από την αρχή.")
+    if action == "board_note":
+        return ""  # without the assistant the note is drafted by fixed rules
     if action.startswith("tone"):
         return ""  # no rating without the assistant: a keyword guess would mislead
     if action == "caption":
@@ -138,6 +161,8 @@ def system(action: str, brand: str = "") -> str:
     brand = (brand or "").strip()
     if action == "press_reply":
         return PRESS + ("\n\nHOUSE RULES of the organisation on wording (follow them where they do not conflict with the above):\n<brand_guidelines>\n" + brand[:4000] + "\n</brand_guidelines>" if brand else "")
+    if action == "board_note":
+        return BOARD
     if not brand or action not in BRAND_ACTIONS:
         return SYSTEM
     return (SYSTEM + "\n\nThe organisation's brand guidelines for social media follow. Keep to them. They are rules about "
@@ -157,9 +182,9 @@ def run(action: str, text: str, images: list[bytes] | None = None, brand: str = 
     prompt = PROMPTS[action].format(text=text, **kw)
     content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _jpeg(b)}} for b in images]
     # as eFinance: the proxy, when set, is used for this call only
-    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=120 if images else 60, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
+    r = httpx.post(settings.gateway_url + "/v1/messages", timeout=180 if action == "board_note" else 120 if images else 60, proxy=settings.ai_proxy or None, trust_env=not settings.ai_proxy,
                    headers={"x-api-key": settings.gateway_key, "anthropic-version": "2023-06-01"},
-                   json={"model": settings.gateway_model, "max_tokens": 2000 if action == "press_reply" else 1024, "system": system(action, brand),
+                   json={"model": settings.gateway_model, "max_tokens": 6000 if action == "board_note" else 2000 if action == "press_reply" else 1024, "system": system(action, brand),
                          "messages": [{"role": "user", "content": content + [{"type": "text", "text": prompt}] if images else prompt}]})
     r.raise_for_status()
     return {"text": "".join(b.get("text", "") for b in r.json().get("content", [])).strip(), "stub": False, "brand": used}

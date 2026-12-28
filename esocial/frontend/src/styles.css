@@ -422,3 +422,15 @@ table.t tr.grp td{background:none;border-bottom:0;padding:14px 10px 2px;font-siz
 .setf.wide{max-width:none}
 @media (max-width:640px){.wladd{flex-wrap:wrap}.wladd .btn{width:100%}}
 .wlwrap>summary{cursor:pointer;font-weight:bold;color:var(--blue-ink)}
+
+/* weekly note to the Board */
+.bnsec{border-top:1px solid var(--line);padding-top:10px}
+.bnhead b{color:var(--blue-ink)}
+.bnitem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff}
+.bnnum{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:13px;background:#D9E2F3;font-weight:bold;font-size:13px}
+.bngrid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.bnbar{position:sticky;bottom:0;background:#fff;padding:10px 0 2px;border-top:1px solid var(--line)}
+.bnpick li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+@media (max-width:760px){.bngrid{grid-template-columns:1fr}.bnitem .row select{max-width:100%}}
+.bnsel{min-width:0;max-width:100%}.bnsel select{max-width:100%}
+@media (max-width:760px){.bnsel{display:block;width:100%}.bnsel select{width:100%;display:block}.bn .btn,.bnbar .btn{white-space:normal}.bnitem .row{flex-wrap:wrap}}
