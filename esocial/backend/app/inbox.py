@@ -135,6 +135,7 @@ def collect_feeds(db: Session) -> dict:
     proxy = settings.net_proxy or settings.ai_proxy or None
     for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
+        searched = bool(re.match(r"^https://news\.google\.com/rss/search\?", feed))
         try:
             r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": "eSocial"})
             r.raise_for_status()
@@ -144,7 +145,9 @@ def collect_feeds(db: Session) -> dict:
             continue
         for x in entries:
             body = x["title"] + (". " + x["text"] if x["text"] and x["text"] != x["title"] else "")
-            if not matches(body, kws):
+            # A search feed has already been filtered by the search itself, on the whole article. Its entries carry only the
+            # headline, so checking the keywords again would drop every article that names the Organisation in its text only.
+            if not searched and not matches(body, kws):
                 continue
             key = "rss:" + hashlib.sha256(x["id"].encode()).hexdigest()[:40]
             if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):

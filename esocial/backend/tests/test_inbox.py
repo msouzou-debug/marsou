@@ -226,3 +226,27 @@ def test_listening_date_filter(login, db):
     for r in rows:
         db.delete(r)
     db.commit()
+
+
+def test_search_feed_keeps_articles_that_name_us_only_in_the_text(db, monkeypatch):
+    """A Google News search has matched on the whole article; its entries carry the headline only, so the keywords are not asked again."""
+    from app.models import InboxItem
+    feed = ('<rss><channel><item><title>Σεβασμός προς τους γονείς ZZ</title><link>https://news.example/zz-1</link><guid>zz-1</guid>'
+            '<pubDate>Mon, 28 Dec 2026 06:00:00 GMT</pubDate></item></channel></rss>').encode()
+
+    class R:
+        content = feed
+
+        def raise_for_status(self):
+            pass
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
+    try:
+        monkeypatch.setattr(inbox.settings, "spokesperson_name", "")
+        monkeypatch.setattr(inbox.settings, "listen_feeds", "https://www.example.com/rss")
+        assert inbox.collect_feeds(db)["added"] == 0        # an ordinary feed: the headline has to carry a keyword
+        monkeypatch.setattr(inbox.settings, "listen_feeds", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el")
+        assert inbox.collect_feeds(db)["added"] == 1 and inbox.collect_feeds(db)["added"] == 0   # kept once
+    finally:
+        for i in db.query(InboxItem).filter(InboxItem.url == "https://news.example/zz-1"):
+            db.delete(i)
+        db.commit()

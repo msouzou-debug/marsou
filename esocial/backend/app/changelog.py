@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.37", "date": "2026-12-28",
+     "el": ["Παρακολούθηση αναφορών: δεν χάνονται πια τα άρθρα που αναφέρουν τον Οργανισμό μόνο στο κείμενο και όχι στον τίτλο."],
+     "en": ["Listening: articles that name the Organisation only in their text, not in the headline, are no longer dropped."]},
     {"v": "1.36", "date": "2026-12-22",
      "el": ["Λίστα ενεργειών εκδήλωσης: προθεσμία σε κάθε ενέργεια, οι εκπρόθεσμες με κόκκινο και σε δικό τους φίλτρο.",
             "«Υπενθύμιση στους υπευθύνους»: πρόχειρο για το Outlook με τις εκκρεμείς ενέργειες κάθε ατόμου.",
