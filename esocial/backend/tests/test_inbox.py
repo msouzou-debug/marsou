@@ -277,7 +277,7 @@ def test_subject_keywords_and_defaults():
     for must in ("Κέντρα Υγείας ΟΚΥπΥ", "Διεύθυνση Ψυχικής Υγείας ΟΚΥπΥ", "Παράπονα ασθενών ΟΚΥπΥ", "Ασθενοφόρα ΟΚΥπΥ", "Προϋπολογισμός ΟΚΥπΥ", "Νοσηλευτές ΟΚΥπΥ", "Καθαριότητα ΟΚΥπΥ"):
         assert must in kw
     qs = inbox.searches()
-    assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(qs) <= 22   # far fewer requests than keywords
+    assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(qs) <= 23   # far fewer requests than keywords
     for w in kw:   # and still every default keyword is asked for
         core = [p for p in w.split() if inbox.fold(p) not in inbox.ORG] or [w]
         assert any(all(p in q for p in core) for q in qs), w
@@ -379,3 +379,12 @@ def test_only_news_about_cyprus_is_kept(db, monkeypatch):
     monkeypatch.setattr(settings, "listen_cyprus_only", False)
     assert inbox.collect_feeds(db)["added"] == 1 and inbox.searches() == ['"Κέντρα Υγείας"']
     db.rollback()
+
+
+def test_latin_abbreviations_are_checked_too(monkeypatch):
+    """«SHSO» is also an abbreviation abroad: it is asked with a place in Cyprus and its results go through the Cyprus check."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "listen_keywords", "ΟΚΥπΥ, OKYPY, SHSO, Μακάρειο Νοσοκομείο")
+    monkeypatch.setattr(settings, "spokesperson_name", "")
+    assert inbox.searches() == ['"ΟΚΥπΥ" OR "Μακάρειο Νοσοκομείο"', '("OKYPY" OR "SHSO") ' + inbox.PLACE]
+    assert not inbox.cypriot("SHS báo lãi quý 4 tăng mạnh", "vnexpress.net") and inbox.cypriot("SHSO announces new clinic", "cyprus-mail.com")

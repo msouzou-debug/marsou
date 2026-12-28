@@ -64,7 +64,7 @@ PAUSE = 1.5         # seconds between two news searches
 # Folded stems that place a text in Cyprus: the Organisation, the country, its towns and its hospitals' own names.
 CYPRUS = ("οκυπυ", "okypy", "shso", "οργανισμοσ κρατικων", "κυπρ", "cyprus", "λευκωσ", "λεμεσ", "λαρνακ", "παφο", "αμμοχωστ", "παραλιμν",
           "τροοδ", "κυπερουντ", "χρυσοχ", "μακαρει", "αθαλασσ", "γεσυ", "nicosia", "limassol", "larnaca", "paphos", "famagusta")
-PLACE = "(Κύπρος OR Κύπρου OR ΟΚΥπΥ OR Λευκωσία OR Λεμεσός OR Λάρνακα OR Πάφος)"   # added to the search for a word that could be anywhere
+PLACE = "(Κύπρος OR Κύπρου OR Cyprus OR ΟΚΥπΥ OR Λευκωσία OR Λεμεσός OR Λάρνακα OR Πάφος)"   # added to the search for a word that could be anywhere
 
 
 def specific(word: str) -> bool:
@@ -123,8 +123,10 @@ def searches() -> list[str]:
             multi.append(search_query(w))
         else:
             names.append(w)
-    wide = [n for n in names if not specific(n)]   # could be anywhere: asked together with a place in Cyprus
-    names = [n for n in names if specific(n)]
+    # Could be anywhere: asked together with a place in Cyprus, and each result checked. A name in Latin letters only («SHSO»,
+    # «OKYPY») is one of them: the same letters are an abbreviation in other countries, and the search also offers near spellings.
+    wide = [n for n in names if not specific(n) or n.isascii()]
+    names = [n for n in names if n not in wide]
     out = [" OR ".join(f'"{n}"' for n in names[i:i + GROUP]) for i in range(0, len(names), GROUP)]
     if settings.listen_cyprus_only:
         out += ["(" + " OR ".join(f'"{n}"' for n in wide[i:i + GROUP]) + ") " + PLACE for i in range(0, len(wide), GROUP)]

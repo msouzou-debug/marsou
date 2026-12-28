@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.45", "date": "2026-12-28",
+     "el": ["Οι λέξεις «SHSO» και «OKYPY» δεν φέρνουν πια ειδήσεις άλλων χωρών: τα αποτελέσματά τους περνούν και αυτά από τον έλεγχο για την Κύπρο."],
+     "en": ["The keywords “SHSO” and “OKYPY” no longer bring news from other countries: their results also go through the Cyprus check."]},
     {"v": "1.44", "date": "2026-12-28",
      "el": ["Η Παρακολούθηση αναφορών κρατά μόνο ειδήσεις που αφορούν την Κύπρο: άρθρα κυπριακών μέσων, ή άρθρα που αναφέρουν τον Οργανισμό ή τόπο της Κύπρου.",
             "Οι λέξεις και τα θέματα παρακολούθησης αλλάζουν επιτόπου με το κουμπί «Αλλαγή».",
