@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.42", "date": "2026-12-28",
+     "el": ["Εγχειρίδιο και σενάρια ελέγχου: τι παρακολουθεί η «Παρακολούθηση αναφορών» (ειδήσεις, σχόλια και επισημάνσεις σε Facebook και Instagram) και τι όχι."],
+     "en": ["Manual and test scenarios: what Listening watches (news, comments and tags on Facebook and Instagram) and what it does not."]},
     {"v": "1.41", "date": "2026-12-28",
      "el": ["Παρακολούθηση αναφορών: οι αναζητήσεις ειδήσεων ομαδοποιήθηκαν (19 αντί για 54), ώστε η υπηρεσία αναζήτησης να μην απορρίπτει μερικές.",
             "Στο «Τι δεν διαβάστηκε» φαίνεται πλέον ποια αναζήτηση απέτυχε και με ποιον κωδικό."],
