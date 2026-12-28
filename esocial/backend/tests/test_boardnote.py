@@ -4,6 +4,8 @@ import json
 import zipfile
 from datetime import datetime, timedelta
 
+import re
+
 import pytest
 
 from app import ai, boardnote, inbox
@@ -29,7 +31,7 @@ def _press(db):
 def only_this_weeks_test_press(monkeypatch):
     """Other tests file press items in the same database: these tests look at their own five only."""
     real = boardnote.candidates
-    monkeypatch.setattr(boardnote, "candidates", lambda db, a, b: [r for r in real(db, a, b) if (r.external_id or "").startswith("bn-")])
+    monkeypatch.setattr(boardnote, "candidates", lambda db, a, b, **k: [r for r in real(db, a, b, **k) if (r.external_id or "").startswith("bn-")])
 
 
 def test_draft_by_rules_edit_and_files(login, db):
@@ -42,6 +44,7 @@ def test_draft_by_rules_edit_and_files(login, db):
     cats = {i["title"][:10]: i["cat"] for i in n["items"]}
     assert cats == {"Έργα στο Γ": 1, "Καταγγελίε": 2, "Πίεση στις": 4, "Στάση εργα": 3}
     first = n["items"][0]
+    assert first["outlet"] == "Πολίτης" and re.fullmatch(r"\d\d/\d\d/\d{4} \d\d:\d\d", first["at"])
     assert first["text"].startswith("Δημοσιεύθηκε στο «Πολίτης»") and first["next"] == "Δ/Ε" and first["url"].startswith("https://")
     assert c.post("/api/board-notes", json={}).status_code == 409
     assert login(VIEWER).post("/api/board-notes", json={"replace": True}).status_code == 403
@@ -55,7 +58,7 @@ def test_draft_by_rules_edit_and_files(login, db):
     assert w.status_code == 200 and "filename*=UTF-8''" in w.headers["content-disposition"]
     z = zipfile.ZipFile(io.BytesIO(w.content))
     doc = z.read("word/document.xml").decode()
-    for must in boardnote.HEAD + boardnote.CATS + ["Έλεγχοι ΓεΣΥ στα αρχεία των νοσοκομείων", "Ιανουάριος 2027", 'w:orient="landscape"', end.strftime("%d/%m/%Y")]:
+    for must in boardnote.HEAD + boardnote.CATS + ["Έλεγχοι ΓεΣΥ στα αρχεία των νοσοκομείων", "Ιανουάριος 2027", "Πηγή: Πολίτης, " + first["at"], 'w:orient="landscape"', end.strftime("%d/%m/%Y")]:
         assert must.replace("&", "&amp;") in doc, must
     assert "word/media/logo.png" in z.namelist() and doc.count("<w:hyperlink ") == 4
     import xml.dom.minidom
@@ -82,7 +85,18 @@ def test_assistant_draft_is_checked(db, monkeypatch):
     items = boardnote.by_assistant(rows, today() - timedelta(days=7), today())
     assert [i["title"] for i in items] == [boardnote.outlet(rows[0])[0], boardnote.outlet(rows[1])[0]] and items[0]["text"].startswith("Δημοσιεύθηκε άρθρο") and items[1]["cat"] == 2 and items[0]["src"] == [rows[0].id]
     monkeypatch.setattr(ai, "run", lambda action, text, **k: {"text": "δεν μπορώ"})
-    assert boardnote.by_assistant(rows, today() - timedelta(days=7), today()) is None   # then the fixed rules write the draft
+    assert boardnote.by_assistant(rows, today() - timedelta(days=7), today()) is None and boardnote.why == ["unreadable"]   # then the fixed rules write the draft
+
+    import httpx
+
+    class Refused:
+        status_code = 401
+        def json(self): return {"error": {"type": "authentication_error", "message": "invalid x-api-key"}}
+
+    def refuse(action, text, **k):
+        raise httpx.HTTPStatusError("x", request=None, response=Refused())
+    monkeypatch.setattr(ai, "run", refuse)
+    assert boardnote.by_assistant(rows, today() - timedelta(days=7), today()) is None and boardnote.why == ["http 401: invalid x-api-key"]
 
 
 def test_thursday_draft_goes_to_the_spokesperson_once(db, monkeypatch):
@@ -135,3 +149,15 @@ def test_subject_is_the_whole_headline():
     class It:
         text, author, source = t + " - Philenews. " + t + "  Philenews", "news.google.com", "rss"
     assert boardnote.outlet(It) == (t, "Philenews")
+
+
+def test_closed_item_stays_out_of_the_draft(db):
+    """Closed on the listening screen = does not matter: not drafted, but still offered for adding by hand."""
+    _press(db)
+    from app.models import InboxItem
+    it = db.query(InboxItem).filter(InboxItem.external_id == "bn-4").one()
+    it.status = "closed"
+    db.flush()
+    week = (today() - timedelta(days=7), today())
+    assert it.id not in [r.id for r in boardnote.candidates(db, *week)] and it.id in [r.id for r in boardnote.candidates(db, *week, closed=True)]
+    db.rollback()

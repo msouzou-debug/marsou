@@ -331,6 +331,8 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   names the Organisation only in its text, from an outlet outside `LISTEN_OUTLETS` and not on .cy, is no longer kept.
 - **v1.47 (28/12/2026).** `mailer.draft_bytes()` writes the subject of the Outlook drafts (.eml: Board note, event invitation, reminder)
   so that no encoded piece starts or ends with a space; Outlook had joined «αναφορικά με» into one word.
+- **v1.48 (28/12/2026).** Board note: the subject is the whole headline (`boardnote.headline`), the assistant writes the summary only; each
+  row carries `outlet` and `at` (publication time, Cyprus) and prints «Πηγή: …»; items closed in Listening are left out of the draft.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -449,8 +451,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.47.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.47.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.47.xlsx` | 233 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.47.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.48.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.48.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.48.xlsx` | 233 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.48.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

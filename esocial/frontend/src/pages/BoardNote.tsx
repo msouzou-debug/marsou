@@ -9,13 +9,13 @@ const NA = "Δ/Ε";
 /** The weekly note to the Board: a draft from the week's press, corrected here and taken out as Word or PDF. */
 export function BoardNotes() {
   const { L, err, toast } = useApp();
-  const [d, setD] = useState<any>(null); const [id, setId] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [end, setEnd] = useState("");
+  const [d, setD] = useState<any>(null); const [id, setId] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [end, setEnd] = useState(""); const [why, setWhy] = useState("");
   const load = (open?: number) => api.get("/board-notes").then((r: any) => { setD(r); setEnd(e => e || r.today); setId(i => open ?? i ?? (r.notes[0]?.id ?? null)); }).catch(err);
   useEffect(() => { load(); }, []);
   if (!d) return <p role="status">…</p>;
   const make = async (replace = false) => {
     setBusy(true);
-    try { const n: any = await api.post("/board-notes", { end, replace }); toast(L(`Το προσχέδιο είναι έτοιμο: ${n.count} θέματα.`, `The draft is ready: ${n.count} subjects.`)); await load(n.id); }
+    try { const n: any = await api.post("/board-notes", { end, replace }); setWhy(n.why || ""); toast(L(`Το προσχέδιο είναι έτοιμο: ${n.count} θέματα.`, `The draft is ready: ${n.count} subjects.`)); await load(n.id); }
     catch (e: any) {
       const x = e?.detail;
       if (x?.code === "EXISTS") { if (await ask(x.edited ? L("Υπάρχει ήδη σημείωμα για αυτή την εβδομάδα, με δικές σας διορθώσεις. Να γραφτεί από την αρχή; Οι διορθώσεις θα χαθούν.", "A note for this week exists, with your corrections. Write it again from scratch? The corrections will be lost.")
@@ -37,6 +37,13 @@ export function BoardNotes() {
       {d.notes.length > 0 && <div className="row"><label className="small bnsel">{L("Σημείωμα", "Note")} <select value={id ?? ""} onChange={e => setId(+e.target.value)}>
         {d.notes.map((n: any) => <option key={n.id} value={n.id}>{fmtDay(n.week_start)} – {fmtDay(n.week_end)} · {n.count} {L("θέματα", "subjects")} · {n.status === "final" ? L("οριστικό", "final") : L("προσχέδιο", "draft")}</option>)}</select></label></div>}
     </div>
+    {why && <div className="box err" role="alert"><b>{L("Το προσχέδιο δεν το έγραψε ο βοηθός.", "The assistant did not write this draft.")}</b>{" "}
+      {why === "timeout" ? L("Ο βοηθός δεν απάντησε μέσα σε 3 λεπτά. Δοκιμάστε ξανά.", "The assistant did not answer within 3 minutes. Try again.")
+        : why === "none" ? L("Η Παρακολούθηση αναφορών δεν έχει άρθρα για αυτή την εβδομάδα.", "Listening holds no articles for this week.")
+        : why === "unreadable" || why === "empty" ? L("Η απάντησή του δεν είχε τη μορφή που χρειάζεται. Δοκιμάστε ξανά.", "Its answer was not in the form needed. Try again.")
+        : why.startsWith("http") ? L(`Η υπηρεσία του βοηθού αρνήθηκε την κλήση (${why}). Ελέγξτε το κλειδί και το μοντέλο στις Ρυθμίσεις.`, `The assistant's service refused the call (${why}). Check the key and the model in Settings.`)
+        : L(`Ο διακομιστής δεν έφτασε στον βοηθό (${why}). Ελέγξτε τον proxy στις Ρυθμίσεις.`, `The server did not reach the assistant (${why}). Check the proxy in Settings.`)}{" "}
+      {L("Το προσχέδιο πιο κάτω έχει μόνο τους τίτλους.", "The draft below holds the headlines only.")}</div>}
     {!d.notes.length ? <Empty>{L("Δεν έχει ετοιμαστεί ακόμη σημείωμα.", "No note has been prepared yet.")}</Empty> : id && <Editor key={id} id={id} canEdit={d.can_edit} onChange={() => load()} onGone={() => { setId(null); load(); }} />}
   </div>;
 }
@@ -49,7 +56,7 @@ function Editor({ id, canEdit, onChange, onGone }: { id: number; canEdit: boolea
   if (!n) return <p role="status">…</p>;
   const next = () => Math.max(0, ...items.map(i => i.k)) + 1;
   const set = (k: number, f: string, v: any) => { setItems(items.map(i => i.k === k ? { ...i, [f]: v } : i)); setDirty(true); };
-  const add = (cat: number, from?: any) => { setItems([...items, { cat, title: "", text: "", url: "", next: NA, when: NA, src: [], ...from, k: next() }]); setDirty(true); };
+  const add = (cat: number, from?: any) => { setItems([...items, { cat, title: "", text: "", url: "", outlet: "", at: "", next: NA, when: NA, src: [], ...from, k: next() }]); setDirty(true); };
   const drop = (k: number) => { setItems(items.filter(i => i.k !== k)); setDirty(true); };
   const move = (k: number, by: number) => {
     const same = items.filter(i => i.cat === items.find(x => x.k === k).cat); const at = same.findIndex(i => i.k === k), to = at + by;
@@ -79,6 +86,10 @@ function Editor({ id, canEdit, onChange, onGone }: { id: number; canEdit: boolea
             <button className="btn sm d" onClick={() => drop(i.k)}>{L("Αφαίρεση", "Remove")}</button></>}</div>
         <Field label={L("Υφιστάμενη κατάσταση", "Current status")}><textarea className="w" rows={4} value={i.text} disabled={!canEdit} onChange={e => set(i.k, "text", e.target.value)} maxLength={3000} /></Field>
         <div className="bngrid">
+          <Field label={L("Μέσο ενημέρωσης", "News outlet")}><input className="w" value={i.outlet || ""} disabled={!canEdit} onChange={e => set(i.k, "outlet", e.target.value)} maxLength={200} /></Field>
+          <Field label={L("Ημερομηνία και ώρα δημοσίευσης", "Date and time published")}><input className="w" value={i.at || ""} disabled={!canEdit} onChange={e => set(i.k, "at", e.target.value)} maxLength={40} placeholder={L("ΗΗ/ΜΜ/ΕΕΕΕ ΩΩ:ΛΛ", "DD/MM/YYYY HH:MM")} /></Field>
+        </div>
+        <div className="bngrid">
           <Field label={L("Σύνδεσμος δημοσιεύματος", "Link to the article")}><div className="row" style={{ flexWrap: "nowrap" }}><input className="w" type="url" value={i.url} disabled={!canEdit} onChange={e => set(i.k, "url", e.target.value)} maxLength={800} placeholder="https://" />
             {i.url && <a className="btn sm" href={i.url} target="_blank" rel="noreferrer">{L("Άνοιγμα", "Open")}</a>}</div></Field>
           <Field label={L("Επόμενες ενέργειες", "Next actions")}><input className="w" value={i.next} disabled={!canEdit} onChange={e => set(i.k, "next", e.target.value)} maxLength={600} /></Field>
@@ -100,7 +111,7 @@ function Picker({ id, used, onClose, onPick }: { id: number; used: Set<number>; 
   const left = (rows || []).filter(r => !used.has(r.id) && !done.includes(r.id));
   return <Modal title={L("Δημοσιεύματα της εβδομάδας", "The week's press items")} onClose={onClose} wide>
     {!rows ? <p role="status">…</p> : !left.length ? <Empty>{L("Όλα τα δημοσιεύματα της εβδομάδας είναι ήδη στο σημείωμα.", "All of the week's items are already in the note.")}</Empty>
-      : <ul className="plain bnpick">{left.map(r => <li key={r.id}><div style={{ flex: 1, minWidth: 0 }}><b>{r.title}</b><div className="small muted">{r.outlet}{r.at && " · " + fmtDay(r.at)}{r.tone === "neg" && " · " + L("αρνητικό", "negative")}</div></div>
+      : <ul className="plain bnpick">{left.map(r => <li key={r.id}><div style={{ flex: 1, minWidth: 0 }}><b>{r.title}</b><div className="small muted">{r.outlet}{r.at && " · " + fmtDT(r.at)}{r.tone === "neg" && " · " + L("αρνητικό", "negative")}{r.closed && " · " + L("κλειστό στην Παρακολούθηση", "closed in Listening")}</div></div>
         <button className="btn sm" onClick={() => { onPick(r); setDone([...done, r.id]); }}>+ {L("Προσθήκη", "Add")}</button></li>)}</ul>}
     <div className="row"><span className="sp" /><button className="btn p" onClick={onClose}>{L("Τέλος", "Done")}</button></div>
   </Modal>;

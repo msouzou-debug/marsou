@@ -57,9 +57,9 @@ def make(body: MakeIn, user: User = Depends(edit), db: Session = Depends(get_db)
     if there and not body.replace:
         raise HTTPException(409, {"code": "EXISTS", "id": there.id, "edited": there.edited})
     n = boardnote.generate(db, end, user.name, replace=True)
-    audit.log(db, user, "boardnote.draft", "board_note", n.id, None, {"week_end": end.isoformat(), "items": len(n.items), "by": n.made_by, "replaced": bool(there)})
+    audit.log(db, user, "boardnote.draft", "board_note", n.id, None, {"week_end": end.isoformat(), "items": len(n.items), "by": n.made_by, "why": (boardnote.why or [""])[0][:200], "replaced": bool(there)})
     db.commit()
-    return _out(n, True)
+    return {**_out(n, True), "why": boardnote.why[0] if boardnote.why else ""}
 
 
 @router.get("/board-notes/{nid}")
@@ -72,6 +72,8 @@ class ItemIn(BaseModel):
     title: str = Field(max_length=300)
     text: str = Field("", max_length=3000)
     url: str = Field("", max_length=800, pattern=r"^(https?://\S+)?$")
+    outlet: str = Field("", max_length=200)
+    at: str = Field("", max_length=40)
     next: str = Field("", max_length=600)
     when: str = Field("", max_length=300)
     src: list[int] = Field(default_factory=list, max_length=10)
@@ -136,9 +138,9 @@ def more(nid: int, user: User = Depends(view), db: Session = Depends(get_db)):
     n = _get(db, nid)
     used = {s for i in n.items or [] for s in i.get("src", [])}
     out = []
-    for it in boardnote.candidates(db, n.week_start, n.week_end):
+    for it in boardnote.candidates(db, n.week_start, n.week_end, closed=True):
         if it.id not in used:
             head, where = boardnote.outlet(it)
-            out.append({"id": it.id, "title": head, "outlet": where, "url": it.url, "tone": it.tone, "at": iso(it.received_at),
+            out.append({"id": it.id, "title": head, "outlet": where, "url": it.url, "tone": it.tone, "at": iso(it.received_at), "closed": it.status == "closed",
                         "draft": boardnote.by_rules([it])[0]})
     return out

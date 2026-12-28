@@ -76,8 +76,9 @@ def headline(text: str) -> str:
     return t[:300].rstrip(" .")
 
 
-def candidates(db: Session, start: date, end: date) -> list[InboxItem]:
-    """News and mentions of the week, criticism first, one per headline."""
+def candidates(db: Session, start: date, end: date, closed: bool = False) -> list[InboxItem]:
+    """News and mentions of the week, criticism first, one per headline. An item closed on the listening screen is left out
+    of the draft: closing it there is how the Press Office says it does not matter. It can still be added by hand."""
     a = datetime.combine(start, datetime.min.time(), TZ)
     b = datetime.combine(end + timedelta(days=1), datetime.min.time(), TZ)
     rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("news", "mention")), InboxItem.received_at >= a, InboxItem.received_at < b)
@@ -85,14 +86,24 @@ def candidates(db: Session, start: date, end: date) -> list[InboxItem]:
     seen, out = set(), []
     for it in sorted(rows, key=lambda r: {"neg": 0, "pos": 1}.get(r.tone, 2)):
         key = inbox.fold(outlet(it)[0])[:70]
-        if key and key not in seen:
+        if key and key not in seen and (closed or it.status != "closed"):
             seen.add(key)
             out.append(it)
     return out[:MAX_CANDIDATES]
 
 
-def _item(cat: int, head: str, text: str, url: str, src: list[int]) -> dict:
-    return {"cat": cat if 1 <= cat <= 5 else 2, "title": head.strip()[:300], "text": text.strip()[:3000], "url": (url or "")[:800], "next": NA, "when": NA, "src": src[:10]}
+def _item(cat: int, head: str, text: str, its: list[InboxItem]) -> dict:
+    """One row of the note. `its` are the press items behind it: the first gives the link and the time, all give the outlets."""
+    names = list(dict.fromkeys(o for o in (outlet(i)[1] for i in its) if o))
+    at = its[0].received_at.astimezone(TZ).strftime("%d/%m/%Y %H:%M") if its and its[0].received_at else ""
+    return {"cat": cat if 1 <= cat <= 5 else 2, "title": head.strip()[:300], "text": text.strip()[:3000], "url": (its[0].url or "")[:800] if its else "",
+            "outlet": ", ".join(names)[:200], "at": at, "next": NA, "when": NA, "src": [i.id for i in its][:10]}
+
+
+def source_line(i: dict) -> str:
+    """«Πηγή: Philenews, 27/12/2026 14:35» under the summary: where and when the article was published."""
+    parts = [p for p in ((i.get("outlet") or "").strip(), (i.get("at") or "").strip()) if p]
+    return "Πηγή: " + ", ".join(parts) if parts else ""
 
 
 def by_rules(rows: list[InboxItem]) -> list[dict]:
@@ -101,13 +112,17 @@ def by_rules(rows: list[InboxItem]) -> list[dict]:
         head, where = outlet(it)
         folded = inbox.fold(head)
         cat = next((c for c, words in RULES if any(w in folded for w in words.split())), 2)
-        out.append(_item(cat, head, f"Δημοσιεύθηκε{' στο «' + where + '»' if where else ''}: {head}.", it.url, [it.id]))
+        out.append(_item(cat, head, f"Δημοσιεύθηκε{' στο «' + where + '»' if where else ''}: {head}.", [it]))
     return out
 
 
 def by_assistant(rows: list[InboxItem], start: date, end: date) -> list[dict] | None:
-    """None when the assistant is not connected or its answer cannot be used."""
-    if not settings.gateway_url or not rows:
+    """None when the assistant is not connected or its answer cannot be used. `why` then says which, for the screen."""
+    why.clear()
+    if not settings.gateway_url:
+        return None
+    if not rows:
+        why.append("none")
         return None
     lines, pages = [], 0
     for n, it in enumerate(rows, 1):
@@ -123,21 +138,42 @@ def by_assistant(rows: list[InboxItem], start: date, end: date) -> list[dict] | 
         lines.append(f"[{n}] ΜΕΣΟ: {where or '-'}{' | ΤΟΝΟΣ: ' + tone if tone else ''}\nΤΙΤΛΟΣ: {head}" + (f"\nΚΕΙΜΕΝΟ: {body}" if body else ""))
     prompt = (f"ΕΒΔΟΜΑΔΑ: {dmy(start)} – {dmy(end)}\n\nΕΝΟΤΗΤΕΣ:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(CATS, 1))
               + "\n\nΔΗΜΟΣΙΕΥΜΑΤΑ ΤΗΣ ΕΒΔΟΜΑΔΑΣ:\n\n" + "\n\n".join(lines))
+    import httpx
     try:
         answer = ai.run("board_note", prompt)["text"]
-        data = json.loads(answer[answer.index("["):answer.rindex("]") + 1])
+    except httpx.HTTPStatusError as e:   # the service answered with a refusal: keep its code and its own short reason, never the key
+        try:
+            said = str(e.response.json().get("error", {}).get("message", ""))[:200]
+        except Exception:
+            said = ""
+        why.append(f"http {e.response.status_code}" + (": " + said if said else ""))
+        return None
+    except httpx.TimeoutException:
+        why.append("timeout")
+        return None
     except Exception as e:
-        log.warning("board note: the assistant's answer was not used (%s)", type(e).__name__)
+        why.append("network " + type(e).__name__)
+        return None
+    try:
+        data = json.loads(answer[answer.index("["):answer.rindex("]") + 1])
+    except Exception:
+        log.warning("board note: the assistant's answer could not be read: %s", answer[:300])
+        why.append("unreadable")
         return None
     out = []
     for d in data if isinstance(data, list) else []:
         try:
             ns = [int(x) for x in (d["n"] if isinstance(d["n"], list) else [d["n"]]) if 1 <= int(x) <= len(rows)]
             if ns and str(d["text"]).strip():   # the subject is the article's own title, never the assistant's wording
-                out.append(_item(int(d["cat"]), outlet(rows[ns[0] - 1])[0], str(d["text"]), rows[ns[0] - 1].url, [rows[x - 1].id for x in ns]))
+                out.append(_item(int(d["cat"]), outlet(rows[ns[0] - 1])[0], str(d["text"]), [rows[x - 1] for x in ns]))
         except (KeyError, TypeError, ValueError):
             continue
+    if not out:
+        why.append("empty")
     return out[:MAX_ITEMS] or None
+
+
+why: list[str] = []   # why the last draft was not written by the assistant; empty when it was, or when it is not connected
 
 
 def week(end: date) -> tuple[date, date]:
@@ -237,7 +273,8 @@ def docx(n: BoardNote) -> bytes:
         mine = [i for i in n.items if i.get("cat") == c]
         for i in mine:
             num += 1
-            state = _par(_run(i.get("text", "")), "both") + (_par(link(i["url"])) if i.get("url") else "")
+            state = (_par(_run(i.get("text", "")), "both") + (_par(_run(source_line(i), size=18, extra="<w:i/>")) if source_line(i) else "")
+                     + (_par(link(i["url"])) if i.get("url") else ""))
             rows.append("<w:tr>" + _cell(COLS[0], _par(_run(str(num)), "center")) + _cell(COLS[1], _par(_run(i.get("title", ""), True)))
                         + _cell(COLS[2], state) + _cell(COLS[3], _par(_run(i.get("next") or NA))) + _cell(COLS[4], _par(_run(i.get("when") or NA))) + "</w:tr>")
         if not mine:
@@ -311,6 +348,8 @@ def pdf(n: BoardNote) -> bytes:
             num += 1
             url = i.get("url") or ""
             state = [Paragraph(esc(i.get("text", "")), body)]
+            if source_line(i):
+                state.append(Paragraph("<i>" + esc(source_line(i)) + "</i>", P("src" + str(num), size=8, lead=11)))
             if url:
                 state.append(Paragraph(f'<link href="{html.escape(url, quote=True)}" color="#0563C1"><u>{esc(url)}</u></link>', P("u" + str(num), size=8, lead=10, wordWrap="CJK")))
             data.append([Paragraph(str(num), mid), Paragraph(esc(i.get("title", "")), strong), state, Paragraph(esc(i.get("next") or NA), body), Paragraph(esc(i.get("when") or NA), body)])
