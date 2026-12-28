@@ -32,6 +32,8 @@ def _get(db: Session, nid: int) -> BoardNote:
     n = db.get(BoardNote, nid)
     if not n:
         raise HTTPException(404, "Note not found")
+    boardnote.fill(db, n)   # outlet and publication time come from the press item, also on notes drafted before v1.48
+    db.commit()
     return n
 
 
@@ -89,6 +91,7 @@ def save(nid: int, body: NoteIn, user: User = Depends(edit), db: Session = Depen
     n = _get(db, nid)
     before = {"items": len(n.items or []), "status": n.status}
     n.items = [i.model_dump() for i in body.items if i.title.strip() or i.text.strip()]
+    boardnote.fill(db, n)
     n.status, n.edited, n.updated_by, n.updated_at = body.status, True, user.name, now()
     audit.log(db, user, "boardnote.edit", "board_note", n.id, before, {"items": len(n.items), "status": n.status})
     db.commit()

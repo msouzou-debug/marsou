@@ -1,12 +1,12 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
-    {"v": "1.48", "date": "2026-12-28",
+    {"v": "1.49", "date": "2026-12-28",
      "el": ["Στα πρόχειρα email για το Outlook (σημείωμα ΔΣ, πρόσκληση και υπενθύμιση εκδήλωσης) το θέμα δεν ενώνει πια δύο λέξεις σε μία.",
-            "Σημείωμα ΔΣ: κάθε άρθρο δείχνει το μέσο και την ημερομηνία και ώρα δημοσίευσης. Άρθρα που κλείσατε στην Παρακολούθηση αναφορών δεν μπαίνουν στο προσχέδιο.",
+            "Σημείωμα ΔΣ: το μέσο και η ημερομηνία και ώρα δημοσίευσης συμπληρώνονται μόνα τους, και στα σημειώματα που είχαν ήδη ετοιμαστεί. Άρθρα που κλείσατε στην Παρακολούθηση αναφορών δεν μπαίνουν στο προσχέδιο.",
             "Σημείωμα ΔΣ: το «Θέμα» είναι ολόκληρος ο τίτλος του άρθρου και δεν κόβεται πια στη μέση. Ο βοηθός γράφει μόνο τη σύντομη περίληψη."],
      "en": ["In the Outlook draft e-mails (Board note, event invitation and reminder) the subject no longer joins two words into one.",
-            "Board note: each article shows its outlet and the date and time it was published. Articles you closed in Listening stay out of the draft.",
+            "Board note: the outlet and the date and time of publication are filled in by themselves, also on notes already drafted. Articles you closed in Listening stay out of the draft.",
             "Board note: the subject is the article's whole headline and is no longer cut short. The assistant writes only the short summary."]},
     {"v": "1.46", "date": "2026-12-28",
      "el": ["Κάθε άρθρο της Παρακολούθησης αναφορών ελέγχεται πλέον για την Κύπρο, όποια λέξη κι αν το έφερε: κρατιέται αν είναι από κυπριακό μέσο ή αν ο τίτλος αναφέρει τον Οργανισμό ή τόπο της Κύπρου."],

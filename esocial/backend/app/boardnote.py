@@ -100,6 +100,28 @@ def _item(cat: int, head: str, text: str, its: list[InboxItem]) -> dict:
             "outlet": ", ".join(names)[:200], "at": at, "next": NA, "when": NA, "src": [i.id for i in its][:10]}
 
 
+def fill(db: Session, n: BoardNote) -> BoardNote:
+    """Puts the outlet and the publication time on rows that lack them: from the press item behind the row, else the outlet
+    from the link's address. Nobody types them. Rows of notes drafted before these fields existed are completed the same way."""
+    items, changed = [dict(i) for i in n.items or []], False
+    for i in items:
+        if i.get("outlet") and i.get("at"):
+            continue
+        its = [x for x in (db.get(InboxItem, s) for s in i.get("src") or []) if x]
+        if not its and i.get("url"):
+            its = db.scalars(select(InboxItem).where(InboxItem.url == i["url"][:800]).limit(1)).all()
+        got = _item(i.get("cat", 2), "", "", its) if its else {"outlet": "", "at": ""}
+        host = re.sub(r"^https?://(www\.)?([^/]+).*$", r"\2", i.get("url") or "")
+        new = {"outlet": i.get("outlet") or got["outlet"] or ("" if "news.google." in host or "/" in host else host), "at": i.get("at") or got["at"]}
+        if new["outlet"] != (i.get("outlet") or "") or new["at"] != (i.get("at") or ""):
+            i.update(new)
+            changed = True
+    if changed:
+        n.items = items
+        db.flush()
+    return n
+
+
 def source_line(i: dict) -> str:
     """«Πηγή: Philenews, 27/12/2026 14:35» under the summary: where and when the article was published."""
     parts = [p for p in ((i.get("outlet") or "").strip(), (i.get("at") or "").strip()) if p]

@@ -50,7 +50,7 @@ export function BoardNotes() {
 
 function Editor({ id, canEdit, onChange, onGone }: { id: number; canEdit: boolean; onChange: () => void; onGone: () => void }) {
   const { L, err, toast } = useApp();
-  const [n, setN] = useState<any>(null); const [items, setItems] = useState<any[]>([]); const [dirty, setDirty] = useState(false); const [pick, setPick] = useState(false);
+  const [n, setN] = useState<any>(null); const [items, setItems] = useState<any[]>([]); const [dirty, setDirty] = useState(false); const [pick, setPick] = useState(false); const [ed, setEd] = useState<Record<number, boolean>>({});
   const take = (r: any) => { setN(r); setItems(r.items.map((i: any, k: number) => ({ ...i, k: k + 1 }))); setDirty(false); };
   useEffect(() => { api.get(`/board-notes/${id}`).then(take).catch(err); }, [id]);
   if (!n) return <p role="status">…</p>;
@@ -85,10 +85,13 @@ function Editor({ id, canEdit, onChange, onGone }: { id: number; canEdit: boolea
             <button className="btn sm" disabled={at === 0} onClick={() => move(i.k, -1)} aria-label={L("Πιο πάνω", "Move up")}>↑</button><button className="btn sm" disabled={at === mine.length - 1} onClick={() => move(i.k, 1)} aria-label={L("Πιο κάτω", "Move down")}>↓</button>
             <button className="btn sm d" onClick={() => drop(i.k)}>{L("Αφαίρεση", "Remove")}</button></>}</div>
         <Field label={L("Υφιστάμενη κατάσταση", "Current status")}><textarea className="w" rows={4} value={i.text} disabled={!canEdit} onChange={e => set(i.k, "text", e.target.value)} maxLength={3000} /></Field>
-        <div className="bngrid">
-          <Field label={L("Μέσο ενημέρωσης", "News outlet")}><input className="w" value={i.outlet || ""} disabled={!canEdit} onChange={e => set(i.k, "outlet", e.target.value)} maxLength={200} /></Field>
-          <Field label={L("Ημερομηνία και ώρα δημοσίευσης", "Date and time published")}><input className="w" value={i.at || ""} disabled={!canEdit} onChange={e => set(i.k, "at", e.target.value)} maxLength={40} placeholder={L("ΗΗ/ΜΜ/ΕΕΕΕ ΩΩ:ΛΛ", "DD/MM/YYYY HH:MM")} /></Field>
-        </div>
+
+        {(i.outlet || i.at) && !ed[i.k] ? <p className="small muted bnsrc">{L("Πηγή", "Source")}: <b>{[i.outlet, i.at].filter(Boolean).join(", ")}</b>
+          {canEdit && <> <button className="btn sm" onClick={() => setEd({ ...ed, [i.k]: true })}>{L("Διόρθωση", "Correct")}</button></>}</p>
+          : canEdit && (ed[i.k] || !i.src?.length) ? <div className="bngrid">
+            <Field label={L("Μέσο ενημέρωσης", "News outlet")}><input className="w" value={i.outlet || ""} onChange={e => set(i.k, "outlet", e.target.value)} maxLength={200} /></Field>
+            <Field label={L("Ημερομηνία και ώρα δημοσίευσης", "Date and time published")}><input className="w" value={i.at || ""} onChange={e => set(i.k, "at", e.target.value)} maxLength={40} placeholder={L("ΗΗ/ΜΜ/ΕΕΕΕ ΩΩ:ΛΛ", "DD/MM/YYYY HH:MM")} /></Field>
+          </div> : null}
         <div className="bngrid">
           <Field label={L("Σύνδεσμος δημοσιεύματος", "Link to the article")}><div className="row" style={{ flexWrap: "nowrap" }}><input className="w" type="url" value={i.url} disabled={!canEdit} onChange={e => set(i.k, "url", e.target.value)} maxLength={800} placeholder="https://" />
             {i.url && <a className="btn sm" href={i.url} target="_blank" rel="noreferrer">{L("Άνοιγμα", "Open")}</a>}</div></Field>

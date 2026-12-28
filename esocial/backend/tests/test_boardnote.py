@@ -161,3 +161,22 @@ def test_closed_item_stays_out_of_the_draft(db):
     week = (today() - timedelta(days=7), today())
     assert it.id not in [r.id for r in boardnote.candidates(db, *week)] and it.id in [r.id for r in boardnote.candidates(db, *week, closed=True)]
     db.rollback()
+
+
+def test_source_is_filled_in_for_older_notes(login, db):
+    """A note drafted before the outlet and time were kept gets them from its press items when it is opened; nobody types them."""
+    _press(db)
+    c = login(ADMIN)
+    n = c.post("/api/board-notes", json={"replace": True}).json()
+    old = [{k: v for k, v in i.items() if k not in ("outlet", "at")} for i in n["items"]]
+    note = db.get(BoardNote, n["id"])
+    note.items = old
+    db.commit()
+    got = c.get(f"/api/board-notes/{n['id']}").json()["items"]
+    assert all(i["outlet"] and re.fullmatch(r"\d\d/\d\d/\d{4} \d\d:\d\d", i["at"]) for i in got)
+    doc = zipfile.ZipFile(io.BytesIO(c.get(f"/api/board-notes/{n['id']}/file.docx").content)).read("word/document.xml").decode()
+    assert doc.count("Πηγή: ") == len(got)
+    blank = got + [{"cat": 5, "title": "Δικό μου θέμα", "text": "Κείμενο.", "url": "https://www.philenews.com/a/1", "next": "", "when": ""}]
+    saved = c.put(f"/api/board-notes/{n['id']}", json={"items": blank, "status": "draft"}).json()["items"]
+    assert saved[-1]["outlet"] == "philenews.com"
+    c.delete(f"/api/board-notes/{n['id']}")
