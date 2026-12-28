@@ -281,7 +281,6 @@ def collect_feeds(db: Session) -> dict:
             time.sleep(PAUSE)   # many searches in a row: go gently on the search service
         asked += searched
         query = unquote(feed.split("q=")[1].split("&")[0]) if searched else ""
-        sure = searched and PLACE not in query and specific(query)
         label = host + (" [" + unquote(feed.split("q=")[1].split("&")[0])[:70] + "]" if searched else "")
         try:
             r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": AGENT})
@@ -318,9 +317,9 @@ def collect_feeds(db: Session) -> dict:
                 if not hit:
                     continue
                 body = x["title"] + ". " + around(text, hit[0])
-            # A search that names the Organisation or a place in Cyprus has already been answered on the whole article. The others
-            # (a general word, a publisher's own feed) are checked here: Cypriot outlet, or the Organisation or a place in the text.
-            if settings.listen_cyprus_only and not sure and not cypriot(body, x.get("source") or ("" if searched else host)):
+            # Every entry is checked, also those of a search that asked for the Organisation by name: the search service answers
+            # loosely and returned a Vietnamese site's article on health stations for «"ΟΚΥπΥ" Κέντρα Υγείας» (28/12/2026).
+            if settings.listen_cyprus_only and not cypriot(body, x.get("source") or ("" if searched else host)):
                 abroad += 1   # published outside Cyprus and names neither the Organisation nor a place in Cyprus
                 continue
             if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):

@@ -234,7 +234,7 @@ def test_listening_date_filter(login, db):
 def test_search_feed_keeps_articles_that_name_us_only_in_the_text(db, monkeypatch):
     """A Google News search has matched on the whole article; its entries carry the headline only, so the keywords are not asked again."""
     from app.models import InboxItem
-    feed = ('<rss><channel><item><title>Σεβασμός προς τους γονείς ZZ</title><link>https://news.example/zz-1</link><guid>zz-1</guid>'
+    feed = ('<rss><channel><item><title>Σεβασμός προς τους γονείς ZZ</title><link>https://news.example/zz-1</link><guid>zz-1</guid><source url="https://www.philenews.com">Philenews</source>'
             '<pubDate>Mon, 28 Dec 2026 06:00:00 GMT</pubDate></item></channel></rss>').encode()
 
     class R:
@@ -388,3 +388,19 @@ def test_latin_abbreviations_are_checked_too(monkeypatch):
     monkeypatch.setattr(settings, "spokesperson_name", "")
     assert inbox.searches() == ['"ΟΚΥπΥ" OR "Μακάρειο Νοσοκομείο"', '("OKYPY" OR "SHSO") ' + inbox.PLACE]
     assert not inbox.cypriot("SHS báo lãi quý 4 tăng mạnh", "vnexpress.net") and inbox.cypriot("SHSO announces new clinic", "cyprus-mail.com")
+
+
+def test_a_search_that_names_us_is_still_checked(db, monkeypatch):
+    """The search service answered «"ΟΚΥπΥ" Κέντρα Υγείας» with a Vietnamese site's article in Greek. No search is taken at its word."""
+    from app.config import settings
+    feed = ('<rss><channel><item><guid>vn1</guid><title>Αν οι τοπικοί ηγέτες δεν ενδιαφέρονται για την υγεία, πώς θα αναπτυχθούν τα κέντρα υγείας; - Vietnam.vn</title>'
+            '<link>https://news.google.com/vn1</link><source url="https://www.vietnam.vn">Vietnam.vn</source></item></channel></rss>').encode()
+
+    class R:
+        status_code, content = 200, feed
+        def raise_for_status(self): pass
+    monkeypatch.setattr(settings, "listen_keywords", "Κέντρα Υγείας ΟΚΥπΥ")
+    monkeypatch.setattr(settings, "spokesperson_name", "")
+    monkeypatch.setattr(settings, "listen_feeds", "")
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
+    assert inbox.searches() == ['"ΟΚΥπΥ" Κέντρα Υγείας'] and inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 1}
