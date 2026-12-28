@@ -122,6 +122,12 @@ def fill(db: Session, n: BoardNote) -> BoardNote:
     return n
 
 
+def link_text(url: str) -> str:
+    """What the link reads as. A publisher's address is shown as it is. A news-search link is some 300 characters of code:
+    it filled three lines of every row and pushed the PDF to three articles a page, so it is shown as a short label."""
+    return url if len(url) <= 110 else "Άνοιγμα του δημοσιεύματος"
+
+
 def source_line(i: dict) -> str:
     """«Πηγή: Philenews, 27/12/2026 14:35» under the summary: where and when the article was published."""
     parts = [p for p in ((i.get("outlet") or "").strip(), (i.get("at") or "").strip()) if p]
@@ -286,7 +292,7 @@ def docx(n: BoardNote) -> bytes:
     def link(url: str) -> str:
         links.append(url)
         return (f'<w:hyperlink r:id="rLink{len(links)}" w:history="1">'
-                + _run(url, extra='<w:color w:val="0563C1"/><w:u w:val="single"/>') + "</w:hyperlink>")
+                + _run(link_text(url), extra='<w:color w:val="0563C1"/><w:u w:val="single"/>') + "</w:hyperlink>")
 
     rows = ['<w:tr><w:trPr><w:tblHeader/></w:trPr>' + "".join(_cell(w, _par(_run(h, True), "center"), True) for w, h in zip(COLS, HEAD)) + "</w:tr>"]
     num = 0
@@ -373,7 +379,7 @@ def pdf(n: BoardNote) -> bytes:
             if source_line(i):
                 state.append(Paragraph("<i>" + esc(source_line(i)) + "</i>", P("src" + str(num), size=8, lead=11)))
             if url:
-                state.append(Paragraph(f'<link href="{html.escape(url, quote=True)}" color="#0563C1"><u>{esc(url)}</u></link>', P("u" + str(num), size=8, lead=10, wordWrap="CJK")))
+                state.append(Paragraph(f'<link href="{html.escape(url, quote=True)}" color="#0563C1"><u>{esc(link_text(url))}</u></link>', P("u" + str(num), size=8, lead=10, wordWrap="CJK")))
             data.append([Paragraph(str(num), mid), Paragraph(esc(i.get("title", "")), strong), state, Paragraph(esc(i.get("next") or NA), body), Paragraph(esc(i.get("when") or NA), body)])
         if not mine:
             data.append(["", "", "", "", ""])
@@ -387,6 +393,26 @@ def pdf(n: BoardNote) -> bytes:
         story.append(im)
     story += [Spacer(1, 4), Paragraph(esc(title(n)), head), Spacer(1, 8), table]
     buf = io.BytesIO()
+    from reportlab.pdfgen import canvas as rl_canvas
+
+    class Numbered(rl_canvas.Canvas):
+        """«Σελίδα 1 από 3» at the foot of every page, so nobody takes the first page for the whole note."""
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self._pages = []
+
+        def showPage(self):
+            self._pages.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            for state in self._pages:
+                self.__dict__.update(state)
+                self.setFont(reg, 8)
+                self.drawRightString(landscape(A4)[0] - 12 * mm, 6 * mm, f"Σελίδα {self._pageNumber} από {len(self._pages)}")
+                super().showPage()
+            super().save()
+
     SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=10 * mm, bottomMargin=12 * mm,
-                      title=title(n), author="ΟΚΥπΥ", lang="el").build(story)
+                      title=title(n), author="ΟΚΥπΥ", lang="el").build(story, canvasmaker=Numbered)
     return buf.getvalue()

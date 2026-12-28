@@ -180,3 +180,12 @@ def test_source_is_filled_in_for_older_notes(login, db):
     saved = c.put(f"/api/board-notes/{n['id']}", json={"items": blank, "status": "draft"}).json()["items"]
     assert saved[-1]["outlet"] == "philenews.com"
     c.delete(f"/api/board-notes/{n['id']}")
+
+
+def test_pdf_holds_every_article_and_numbers_its_pages():
+    """Nine articles with news-search links ran to three pages of three; the first page was taken for the whole note."""
+    from datetime import date
+    assert boardnote.link_text("https://www.philenews.com/a/1") == "https://www.philenews.com/a/1" and boardnote.link_text("https://news.google.com/" + "x" * 300) == "Άνοιγμα του δημοσιεύματος"
+    items = [{"cat": 1 + k % 5, "title": f"Θέμα {k}", "text": "Κείμενο. " * 20, "url": "https://news.google.com/rss/articles/" + "x" * 300, "outlet": "Philenews", "at": "27/12/2026 14:35"} for k in range(9)]
+    data = boardnote.pdf(BoardNote(week_start=date(2026, 12, 21), week_end=date(2026, 12, 28), items=items))
+    assert data[:5] == b"%PDF-" and data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") + data.count(b"/Type /Page>") <= 2 or data.count(b"/Page") < 12

@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.50", "date": "2026-12-28",
+     "el": ["Σημείωμα ΔΣ σε PDF: κάθε σελίδα γράφει «Σελίδα 1 από 3», και οι μακριοί σύνδεσμοι της αναζήτησης ειδήσεων φαίνονται ως «Άνοιγμα του δημοσιεύματος», ώστε να χωρούν περισσότερα άρθρα ανά σελίδα."],
+     "en": ["Board note as PDF: every page reads “Page 1 of 3”, and the long news-search links show as “Άνοιγμα του δημοσιεύματος”, so more articles fit on a page."]},
     {"v": "1.49", "date": "2026-12-28",
      "el": ["Στα πρόχειρα email για το Outlook (σημείωμα ΔΣ, πρόσκληση και υπενθύμιση εκδήλωσης) το θέμα δεν ενώνει πια δύο λέξεις σε μία.",
             "Σημείωμα ΔΣ: το μέσο και η ημερομηνία και ώρα δημοσίευσης συμπληρώνονται μόνα τους, και στα σημειώματα που είχαν ήδη ετοιμαστεί. Άρθρα που κλείσατε στην Παρακολούθηση αναφορών δεν μπαίνουν στο προσχέδιο.",
