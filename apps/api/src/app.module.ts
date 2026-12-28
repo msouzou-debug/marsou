@@ -25,6 +25,7 @@ import { ExportsModule } from "./exports/exports.module";
 import { HealthModule } from "./health/health.module";
 import { IcraModule } from "./icra/icra.module";
 import { LinksModule } from "./links/links.module";
+import { MailModule } from "./mail/mail.module";
 import { MaintenanceModule } from "./maintenance/maintenance.module";
 import { OrgUnitsModule } from "./org-units/org-units.module";
 import { NeedsGuard } from "./permissions/needs.guard";
@@ -83,6 +84,7 @@ import { SystemFeedsModule } from "./system-feeds/system-feeds.module";
     SiteInstructionsModule,
     DefectsModule,
     DocumentsModule,
+    MailModule,
     IcraModule,
     SystemFeedsModule,
     PermitsModule,

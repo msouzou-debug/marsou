@@ -113,6 +113,31 @@ const EnvSchema = z
     // on the ΟΚΥπΥ server (RUNBOOK §11).
     DOCUMENT_STORE_DIR: z.string().min(1).default("./var/documents"),
 
+    // ADR-0040 — Microsoft Graph, for the e-mails eCapital queues in
+    // `email_outbox`. All optional and all read as plain strings here:
+    // mail/mail-settings.ts decides what each one means, and an unset, blank
+    // or CHANGE-ME value is «not configured», never a boot failure, the same
+    // hold EFINANCE_TOKEN and ECAPITAL_INGEST_TOKEN keep.
+    //   MSGRAPH_TENANT_ID, MSGRAPH_CLIENT_ID  the two GUIDs of the app
+    //     registration IT makes in Entra ID. Not secret.
+    //   MSGRAPH_CLIENT_SECRET  **never in the repo**. Marios types it into
+    //     /etc/ecapital/api.env on the server himself (RUNBOOK §12). Read
+    //     only by GraphMailClient, never logged, never in a response.
+    //   MSGRAPH_SENDER  the mailbox the mail is sent from (a shared mailbox).
+    //   MSGRAPH_SECRET_EXPIRES  YYYY-MM-DD, only to warn on the settings page.
+    //   MSGRAPH_SEND_ENABLED  "1" or "true" drains the queue. Off by default,
+    //     so placing the values and pressing «Δοκιμή» sends one test e-mail
+    //     and not the backlog the queue has held since go-live.
+    //   MSGRAPH_PROXY_URL  an outbound HTTPS proxy for the two Microsoft
+    //     hosts only, when the server cannot reach them directly.
+    MSGRAPH_TENANT_ID: z.string().optional(),
+    MSGRAPH_CLIENT_ID: z.string().optional(),
+    MSGRAPH_CLIENT_SECRET: z.string().optional(),
+    MSGRAPH_SENDER: z.string().optional(),
+    MSGRAPH_SECRET_EXPIRES: z.string().optional(),
+    MSGRAPH_SEND_ENABLED: z.string().optional(),
+    MSGRAPH_PROXY_URL: z.string().optional(),
+
     // Production hardening (ADR-0018 §5). Behind cloudflared the API is
     // reached only over the loopback, so it should not listen anywhere else.
     BIND_HOST: z.string().optional(),

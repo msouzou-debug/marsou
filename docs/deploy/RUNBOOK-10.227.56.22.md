@@ -869,3 +869,138 @@ systemctl show ecapital-api -p Environment | tr ' ' '\n' | grep -i no_proxy
 type and a `curl` example with placeholders, the same way the eFinance
 contract was handed over. Send that directory to eArchive when asking them
 to test the route — it carries no token and no real document.
+
+---
+
+## 12. E-mail through Microsoft 365 (ADR-0040)
+
+eCapital queues its system e-mails (the cost warnings, the permit overruns
+and clashes, eArchive's refusals) in the database and, with this section
+done, sends them through Microsoft Graph from one shared mailbox. Until then
+they wait in the queue; none is lost.
+
+### 12.1 What IT gives, and what goes where
+
+IT registers one application in Entra ID with the `Mail.Send` **application**
+permission (admin consent granted), creates a client secret for it, and
+limits it to one shared mailbox with an Exchange Online Application Access
+Policy. The request to IT lists this in full. From IT come five values; four
+go into `/etc/ecapital/api.env`, under the block the template ships
+(`deploy/env/api.env.example`, «e-mail through Microsoft 365»):
+
+| Line | Value | Secret? |
+|---|---|---|
+| `MSGRAPH_TENANT_ID` | The directory (tenant) ID, a GUID. | No |
+| `MSGRAPH_CLIENT_ID` | The application (client) ID, a GUID. | No |
+| `MSGRAPH_CLIENT_SECRET` | The client secret's **value** (not its secret ID). | **Yes** |
+| `MSGRAPH_SENDER` | The shared mailbox's address. | No |
+| `MSGRAPH_SECRET_EXPIRES` | The secret's expiry, `YYYY-MM-DD`. Optional; the settings page warns from 30 days before. | No |
+| `MSGRAPH_SEND_ENABLED` | `0` for now. See §12.4. | No |
+| `MSGRAPH_PROXY_URL` | Empty, unless §12.2 says otherwise. | No |
+
+**Marios types the values into the file on the server himself**, with
+`sudoedit /etc/ecapital/api.env`. The secret is never sent by e-mail, never
+pasted into a chat or a ticket, never committed and never written into a
+deployment note — including this one. If IT can only hand it over in a
+message, ask them to send it to Marios alone and to delete it afterwards. A
+server installed before this release has no `MSGRAPH_*` lines yet: paste the
+block from the template at the end of the file and fill it in there.
+
+Then restart and check the API saw it, without showing any value:
+
+```bash
+sudo systemctl restart ecapital-api
+journalctl -u ecapital-api --since -2min | grep -i "graph mail"
+```
+
+A line «configured; MSGRAPH_SEND_ENABLED is off, so the queue is held» is
+the expected state. «not configured» means one of the four values is still
+empty or `CHANGE-ME`; «settings to check: …» names a value that is there but
+malformed (a tenant ID that is not a GUID, a sender that is not an address).
+None of these stops the API from starting.
+
+### 12.2 The two outbound hosts
+
+The API must reach `login.microsoftonline.com` and `graph.microsoft.com` on
+443. The systemd unit does not read `/etc/environment`, so it has no
+`http_proxy`: if this server reaches the internet only through Squid, put
+the proxy in `MSGRAPH_PROXY_URL` (for example `http://<squid host>:3128`)
+and the API uses it for those two hosts only — the loopback calls to
+eFinance and eArchive never go near it.
+
+Direct, with no proxy:
+
+```bash
+curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration
+curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' https://graph.microsoft.com/v1.0/
+```
+
+Through the proxy set in `MSGRAPH_PROXY_URL` (read from the file, not typed):
+
+```bash
+P=$(sudo grep -m1 '^MSGRAPH_PROXY_URL=' /etc/ecapital/api.env | cut -d= -f2-)
+curl -x "$P" -sS -o /dev/null -w '%{http_code}\n' https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration
+curl -x "$P" -sS -o /dev/null -w '%{http_code}\n' https://graph.microsoft.com/v1.0/
+unset P
+```
+
+`200` from the first and `401` (or `400`) from the second mean the host
+answers; Graph refuses a request with no token, which is what a working path
+looks like. `000` or a timeout means the path is closed: ask IT to open 443
+to both hosts from 10.227.56.22, or for the proxy to use.
+
+### 12.3 Testing with «Δοκιμή»
+
+Sign in as an administrator and open **Διαχείριση › E-mail**. The page shows
+the tenant ID, the application ID and the sender as the server has them,
+«Μυστικό κλειδί: ορίστηκε», the expiry, and «Αποστολή της ουράς: Ανενεργή».
+Press **Δοκιμή**: one e-mail goes to your own address, and only yours. It
+works with sending of the queue off; that is what it is for.
+
+- «Το Microsoft 365 δέχτηκε το μήνυμα» and the e-mail in your inbox, from
+  the shared mailbox: the connection works.
+- `TOKEN_invalid_client`: the secret is wrong, or its ID was pasted instead
+  of its value, or it has expired. `TOKEN_unauthorized_client` or
+  `TOKEN_invalid_request` with AADSTS700016: the application ID or the tenant
+  is wrong.
+- `ErrorAccessDenied` (403): the Application Access Policy does not include
+  the sender mailbox, or admin consent was not granted.
+  `ErrorInvalidUser` or `MailboxNotEnabledForRESTAPI` (404): the sender is
+  not a mailbox Graph can send from.
+- `TOKEN_NETWORK` or `TOKEN_TIMEOUT`: §12.2.
+
+Every message is shown redacted: no secret and no token ever reaches the
+page or the journal.
+
+### 12.4 Switching the queue on
+
+Only after a test e-mail has arrived. First look at **Ουρά μηνυμάτων ›
+Σε αναμονή** on the same page: that is every system e-mail queued since
+go-live, and all of it goes out, oldest first, ten a minute, once the switch
+is on. If that count holds messages that should not be sent now, decide
+before switching on, not after.
+
+```bash
+sudoedit /etc/ecapital/api.env      # MSGRAPH_SEND_ENABLED=1
+sudo systemctl restart ecapital-api
+journalctl -u ecapital-api -f | grep -i "mail outbox"
+```
+
+The page then reads «Αποστολή της ουράς: Ενεργή», and «Στάλθηκαν» grows. An
+e-mail Microsoft refuses for good (a recipient that does not exist) appears
+under «Τελευταίες αποτυχίες» with Graph's code and is not tried again; press
+**Επανάληψη** once the cause is dealt with. Anything else (Microsoft not
+answering, throttling, an expired secret) waits and is tried again on its
+own — 1, 5, 15, 60 minutes, then hourly, or as long as Microsoft's
+`Retry-After` says — and is never dropped.
+
+To stop sending at any time, set `MSGRAPH_SEND_ENABLED=0` and restart: the
+queue holds again and keeps filling.
+
+### 12.5 When the secret expires
+
+IT issues a new secret before the date in `MSGRAPH_SECRET_EXPIRES`; the
+settings page warns from 30 days before. Marios replaces
+`MSGRAPH_CLIENT_SECRET` and `MSGRAPH_SECRET_EXPIRES` with `sudoedit`,
+restarts `ecapital-api`, and presses «Δοκιμή». Messages queued while the old
+secret was refused were waiting, not failed, and go out by themselves.

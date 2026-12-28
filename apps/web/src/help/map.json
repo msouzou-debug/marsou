@@ -292,6 +292,14 @@
       "admin"
     ]
   },
+  "S24m": {
+    "route": "/admin/mail",
+    "section": "S24-email",
+    "tier": "optional",
+    "persona": [
+      "admin"
+    ]
+  },
   "S04": {
     "route": "/projects/[id]/cost",
     "section": "S04-cost",

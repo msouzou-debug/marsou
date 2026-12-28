@@ -75,6 +75,7 @@ import {
   type ProjectListQuery,
   type ScorecardQuery,
   type WorkOrderListQuery,
+  MailSettings,
 } from "@ecapital/shared";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -1142,6 +1143,15 @@ export function useReport<K extends ReportKey>(key: K, query: ReportQuery) {
   return useQuery({
     queryKey: ["report", key, query],
     queryFn: () => proxyFetch(reportApiPath(key, query), REPORT_SCHEMA[key] as unknown as z.ZodType<ReportData[K]>),
+    retry: false,
+  });
+}
+
+// S24m, ADR-0040: the Microsoft 365 connection as the server has it, and the queue.
+export function useMailSettings() {
+  return useQuery({
+    queryKey: ["admin-mail"],
+    queryFn: () => proxyFetch("/admin/mail", MailSettings),
     retry: false,
   });
 }

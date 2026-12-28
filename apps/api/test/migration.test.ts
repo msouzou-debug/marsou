@@ -64,7 +64,8 @@ describe("migrations", () => {
     expect(result.applied).toContain("0034_site_instruction_mail");
     expect(result.applied).toContain("0035_permit_handback");
     expect(result.applied).toContain("0036_approver_eligibility");
-    expect(result.lastMigrationId).toBe("0036_approver_eligibility");
+    expect(result.applied).toContain("0037_email_outbox_delivery");
+    expect(result.lastMigrationId).toBe("0037_email_outbox_delivery");
 
     const client = new Client({ connectionString: targetUrl });
     await client.connect();
@@ -1466,6 +1467,58 @@ describe("migrations", () => {
       expect(before.fn[0].src).toContain("current_actor_id() is not null");
       expect(before.fn[0].src).toContain("u.is_active");
       expect(before.fn[0].src).toContain("can_read_unit");
+      await client.query(file!.sql);
+      expect(await state()).toEqual(before);
+    } finally {
+      await client.end();
+    }
+  });
+
+  it("0037 gives the e-mail queue its delivery columns and service functions, moves no policy, and is idempotent", async () => {
+    const client = new Client({ connectionString: targetUrl });
+    await client.connect();
+    try {
+      const file = readMigrations().find((m) => m.id === "0037_email_outbox_delivery");
+      expect(file).toBeDefined();
+      const state = async () => {
+        const { rows: columns } = await client.query<{ column_name: string; is_nullable: string; column_default: string | null }>(
+          `select column_name, is_nullable, column_default from information_schema.columns
+            where table_schema = 'ecapital' and table_name = 'email_outbox'
+              and column_name in ('attempts', 'next_attempt_at', 'last_error_code', 'failed_at', 'error')
+            order by column_name`,
+        );
+        const { rows: fns } = await client.query<{ name: string; definer: boolean }>(
+          `select p.proname as name, p.prosecdef as definer from pg_proc p
+             join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'ecapital' and p.proname like 'email\\_%'
+            order by p.proname`,
+        );
+        const { rows: policies } = await client.query<{ policyname: string; cmd: string; qual: string }>(
+          `select policyname, cmd, qual from pg_policies
+            where schemaname = 'ecapital' and tablename = 'email_outbox' order by policyname`,
+        );
+        return { columns, fns, policies };
+      };
+      const before = await state();
+      expect(before.columns.map((c) => c.column_name)).toEqual([
+        "attempts",
+        "error",
+        "failed_at",
+        "last_error_code",
+        "next_attempt_at",
+      ]);
+      expect(before.fns.map((f) => f.name)).toEqual([
+        "email_claim_due",
+        "email_mark_failed",
+        "email_mark_retry",
+        "email_mark_sent",
+        "email_outbox_requeue",
+        "email_release",
+      ]);
+      expect(before.fns.every((f) => f.definer)).toBe(true);
+      // Still only 0011's read policy: the administrator's and the auditor's, and no write policy at all.
+      expect(before.policies).toHaveLength(1);
+      expect(before.policies[0]).toMatchObject({ policyname: "email_outbox_read", cmd: "SELECT" });
       await client.query(file!.sql);
       expect(await state()).toEqual(before);
     } finally {
