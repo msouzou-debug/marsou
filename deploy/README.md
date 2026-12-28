@@ -239,14 +239,17 @@ Optional. Local accounts always work, also when the directory is down. With `EHI
 
 ## Email settings
 
-The `mail_backend` row in the `setting` table chooses the backend: `outbox_only` (default, nothing leaves the app), `smtp` or `graph`. Secrets come from the environment file only.
+The `mail_backend` row in the `setting` table chooses the backend: `outbox_only` (default, nothing leaves the app), `smtp` or `graph`. For `smtp`, secrets come from the environment file only. For `graph`, an administrator can type the four values on Settings, Email (tenant id, client id, sender mailbox in `setting` rows; the client secret in its own file). A value saved there wins; a value left empty there falls back to the `EHIRE_GRAPH_*` variable below, so a server set up by file keeps working. The page also tests, and switches `graph` on and off. `flask mail-settings` (read-only) says where each value comes from and never prints the secret.
+
+The client secret file is `mail-graph-secret` in the folder of the SQLite database (`/var/lib/ehire`), mode 0600, owner `ehire`; `EHIRE_MAIL_SECRET_FILE` puts it elsewhere. eHire does not read it if group or others can read it. The nightly backup copies the database (`backup-db`) and archives the `storage` folder only, so the file is not in a backup; keep it out of any copy of `/var/lib/ehire` that leaves the server. After a restore on a new server the secret is typed again on the page.
 
 | Variable | Used by | Meaning |
 |---|---|---|
 | `EHIRE_BASE_URL` | all | Address in the email button, for example `https://ehire.example.invalid` |
 | `EHIRE_SMTP_HOST`, `EHIRE_SMTP_PORT` (587), `EHIRE_SMTP_USER`, `EHIRE_SMTP_PASSWORD`, `EHIRE_SMTP_STARTTLS` (1) | smtp | Mail server |
 | `EHIRE_MAIL_FROM` | smtp | Sender address |
-| `EHIRE_GRAPH_TENANT`, `EHIRE_GRAPH_CLIENT_ID`, `EHIRE_GRAPH_CLIENT_SECRET`, `EHIRE_GRAPH_SENDER` | graph | App registration with the `Mail.Send` application permission, and the mailbox that sends |
+| `EHIRE_MAIL_SECRET_FILE` | graph | Path of the file that holds the client secret typed on Settings, Email (default `mail-graph-secret` beside the database) |
+| `EHIRE_GRAPH_TENANT`, `EHIRE_GRAPH_CLIENT_ID`, `EHIRE_GRAPH_CLIENT_SECRET`, `EHIRE_GRAPH_SENDER` | graph | Fallback for a value not saved on the page. App registration with the `Mail.Send` application permission, and the mailbox that sends |
 
 ## What the app sends to browsers
 

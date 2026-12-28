@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ t('settings.email') }} · {{ t('app.name') }}{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">{{ t('settings.email') }}</h1>
+{% include "settings/_nav.html" %}
+{% set src_label = {'page': t('settings.email.source.page'), 'env': t('settings.email.source.env'), 'missing': t('settings.email.source.missing')} %}
+{% set sending_on = status.backend == 'graph' %}
+
+{% if confirm %}
+<section class="ehire-panel mb-3" aria-labelledby="em-confirm-title" data-email-confirm>
+  <h2 id="em-confirm-title">{{ t('settings.email.confirm.title') }}</h2>
+  <p class="mb-1">{{ t('settings.email.confirm.send', n=confirm.send) }}</p>
+  <p class="mb-3">{{ t('settings.email.confirm.expired', n=confirm.expired) }}</p>
+  <form method="post" action="{{ url_for('settings.email_backend') }}" class="d-flex flex-wrap gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="on">
+    <input type="hidden" name="confirm" value="1">
+    <button class="btn btn-primary" type="submit">{{ t('settings.email.confirm.go') }}</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('settings.email') }}">{{ t('settings.email.confirm.cancel') }}</a>
+  </form>
+</section>
+{% endif %}
+
+<section class="ehire-panel mb-3" aria-labelledby="em-status-title" data-email-status>
+  <h2 id="em-status-title">{{ t('settings.email.status') }}
+    <span class="badge rounded-pill {{ 'text-bg-success' if sending_on else 'text-bg-secondary' }} ms-1">{{ t('settings.email.sending_on') if sending_on else t('settings.email.sending_off') }}</span></h2>
+  <p class="mb-2">
+    {% if sending_on %}{{ t('settings.email.state_graph') }}
+    {% elif status.backend == 'smtp' %}{{ t('settings.email.state_smtp') }}
+    {% else %}{{ t('settings.email.state_off') }}{% endif %}
+  </p>
+  <dl class="row mb-2 small">
+    {% for name, label in (('tenant', 'settings.email.tenant'), ('client_id', 'settings.email.client_id'), ('sender', 'settings.email.sender'), ('secret', 'settings.email.client_secret')) %}
+    <dt class="col-sm-4 fw-normal text-secondary">{{ t(label) }}</dt>
+    <dd class="col-sm-8 mb-1" data-email-source="{{ name }}">{{ src_label[status.sources[name]] }}</dd>
+    {% endfor %}
+    <dt class="col-sm-4 fw-normal text-secondary">{{ t('settings.email.secret_set_at') }}</dt>
+    <dd class="col-sm-8 mb-1">{{ status.secret_set_at | ehire_datetime if status.secret_set_at else t('settings.email.never') }}</dd>
+    <dt class="col-sm-4 fw-normal text-secondary">{{ t('settings.email.expires') }}</dt>
+    <dd class="col-sm-8 mb-1">{% if status.expires %}<span class="ehire-num">{{ status.expires | ehire_date }}</span>{% else %}{{ t('settings.email.not_set') }}{% endif %}</dd>
+    <dt class="col-sm-4 fw-normal text-secondary">{{ t('settings.email.last_test') }}</dt>
+    <dd class="col-sm-8 mb-1" data-email-test="{{ status.test_state }}">
+      {% if status.test_state == 'none' %}{{ t('settings.email.test_none') }}
+      {% else %}
+        {% if status.test_state == 'passed' %}<span class="text-success">{{ t('settings.email.test_passed') }}</span>
+        {% elif status.test_state == 'failed' %}<span class="text-danger">{{ t('settings.email.test_failed') }}</span>
+        {% else %}<span class="text-warning-emphasis">{{ t('settings.email.test_stale') }}</span>{% endif %}
+        {% if status.test_at %}<span class="ehire-num">· {{ status.test_at | ehire_datetime }}</span>{% endif %}
+        {% if status.test_state == 'failed' and status.test_error %}<div class="text-danger">{{ status.test_error }}</div>{% endif %}
+      {% endif %}
+    </dd>
+    <dt class="col-sm-4 fw-normal text-secondary">{{ t('settings.email.pending') }}</dt>
+    <dd class="col-sm-8 mb-1" data-email-pending="{{ status.waiting }}">{{ status.waiting }}</dd>
+  </dl>
+  {% if status.expiry_warn %}
+  <div class="alert alert-warning py-2 mb-2" role="status" data-email-expiry-warning>{{ t('settings.email.expiry_past') if status.days_left < 0 else t('settings.email.expiry_soon', n=status.days_left) }}</div>
+  {% endif %}
+  {% if status.file_state == 'unsafe' %}
+  <div class="alert alert-danger py-2 mb-2" role="alert" data-email-file-unsafe>{{ t('settings.email.file_unsafe', path=status.secret_path) }}</div>
+  {% elif status.file_state == 'unreadable' %}
+  <div class="alert alert-danger py-2 mb-2" role="alert">{{ t('settings.email.file_unreadable', path=status.secret_path) }}</div>
+  {% endif %}
+  {% if sending_on and status.test_state != 'passed' %}
+  <div class="alert alert-warning py-2 mb-2" role="status" data-email-retest>{{ t('settings.email.retest') }}</div>
+  {% endif %}
+  <p class="small text-secondary mb-0">{{ t('settings.email.secret_file_note', path=status.secret_path) }}</p>
+</section>
+
+<section class="ehire-panel mb-3" aria-labelledby="em-values-title">
+  <h2 id="em-values-title">{{ t('settings.email.values') }}</h2>
+  <form method="post" action="{{ url_for('settings.email_save') }}" style="max-width:36rem" novalidate autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for name in ('tenant', 'client_id', 'sender') %}
+    <div class="mb-3">
+      <label class="form-label" for="em-{{ name }}">{{ t('settings.email.' ~ name) }}</label>
+      <input class="form-control{{ ' is-invalid' if errors.get(name) }}" id="em-{{ name }}" name="{{ name }}" value="{{ values.get(name, '') }}" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="em-{{ name }}-hint{{ ' em-' ~ name ~ '-err' if errors.get(name) }}">
+      <div class="form-text" id="em-{{ name }}-hint">{{ t('settings.email.' ~ name ~ '_hint') }}</div>
+      {% if errors.get(name) %}<div class="invalid-feedback d-block" id="em-{{ name }}-err">{{ t(errors[name]) }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="mb-3">
+      <label class="form-label" for="em-client_secret">{{ t('settings.email.client_secret') }}</label>
+      <input class="form-control{{ ' is-invalid' if errors.get('client_secret') }}" id="em-client_secret" name="client_secret" type="password" value="" autocomplete="new-password" maxlength="600" spellcheck="false" aria-describedby="em-secret-hint{{ ' em-secret-err' if errors.get('client_secret') }}">
+      <div class="form-text" id="em-secret-hint">{{ t('settings.email.client_secret_hint') }}</div>
+      {% if errors.get('client_secret') %}<div class="invalid-feedback d-block" id="em-secret-err">{{ t(errors['client_secret']) }}</div>{% endif %}
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="em-expires">{{ t('settings.email.expires') }}</label>
+      <input class="form-control{{ ' is-invalid' if errors.get('expires') }}" id="em-expires" name="expires" value="{{ values.get('expires', '') }}" placeholder="{{ t('form.date_hint') }}" inputmode="numeric" autocomplete="off" aria-describedby="em-expires-hint{{ ' em-expires-err' if errors.get('expires') }}">
+      <div class="form-text" id="em-expires-hint">{{ t('settings.email.expires_hint') }}</div>
+      {% if errors.get('expires') %}<div class="invalid-feedback d-block" id="em-expires-err">{{ t(errors['expires']) }}</div>{% endif %}
+    </div>
+    <div class="form-check ehire-check mb-3">
+      <input class="form-check-input" type="checkbox" id="em-remove" name="remove_secret" value="1">
+      <label class="form-check-label" for="em-remove">{{ t('settings.email.remove_secret') }}</label>
+    </div>
+    <button class="btn btn-primary" type="submit">{{ t('settings.save') }}</button>
+  </form>
+</section>
+
+<section class="ehire-panel mb-3" aria-labelledby="em-test-title">
+  <h2 id="em-test-title">{{ t('settings.email.test') }}</h2>
+  <p class="mb-2">{{ t('settings.email.test_hint') }}</p>
+  <form method="post" action="{{ url_for('settings.email_test') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-primary" type="submit"><i class="bi bi-send" aria-hidden="true"></i> {{ t('settings.email.test_send') }}</button>
+  </form>
+</section>
+
+<section class="ehire-panel mb-3" aria-labelledby="em-switch-title">
+  <h2 id="em-switch-title">{{ t('settings.email.switch') }}</h2>
+  {% if sending_on %}
+  <p class="mb-2">{{ t('settings.email.switch_is_on') }}</p>
+  <form method="post" action="{{ url_for('settings.email_backend') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="off">
+    <button class="btn btn-outline-danger" type="submit">{{ t('settings.email.turn_off') }}</button>
+  </form>
+  {% else %}
+  <p class="mb-2">{{ t('settings.email.switch_is_off') }}{% if status.backend == 'smtp' %} {{ t('settings.email.state_smtp') }}{% endif %}</p>
+  {% if status.test_state != 'passed' %}<p class="small text-secondary mb-2">{{ t('settings.email.switch_needs_test') }}</p>{% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{{ url_for('settings.email_backend') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="on">
+      <button class="btn btn-primary" type="submit"{% if status.test_state != 'passed' %} disabled{% endif %}>{{ t('settings.email.turn_on') }}</button>
+    </form>
+    {% if status.backend == 'smtp' %}
+    <form method="post" action="{{ url_for('settings.email_backend') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="off">
+      <button class="btn btn-outline-secondary" type="submit">{{ t('settings.email.turn_off') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="ehire-panel mb-3" aria-labelledby="em-it-title">
+  <h2 id="em-it-title">{{ t('settings.email.it_title') }}</h2>
+  <ul class="mb-0">
+    <li>{{ t('settings.email.it_1') }}</li>
+    <li>{{ t('settings.email.it_2') }}</li>
+    <li>{{ t('settings.email.it_3') }}</li>
+    <li>{{ t('settings.email.it_4') }}</li>
+  </ul>
+</section>
+{% endblock %}

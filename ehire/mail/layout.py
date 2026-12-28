@@ -188,3 +188,32 @@ def render_email(event, req, recipient, lang, base_url, env, ctx=None):
     html = env.get_template("mail/layout.html").render(**page)
     text = env.get_template("mail/layout.txt").render(**page)
     return subject, html, text
+
+
+def render_test_email(recipient, lang, base_url, env, sender=""):
+    """The test message of Settings > Email, in the same frame as every email (the "info" status label).
+    No request is involved. The one button opens the email settings page. Returns (subject, html, text)."""
+    ctx = Context(lang or getattr(recipient, "language", None))
+    kind = "info"
+    intro = ctx.t("mail.test.intro")
+    page = {
+        "lang": ctx.lang,
+        "subject": ctx.t("mail.test.subject"),
+        "label": ctx.t(STATUS[kind]["key"]),
+        "colours": STATUS[kind],
+        "kind": kind,
+        "area": ctx.t("mail.area"),
+        "logo_alt": ctx.t("mail.logo_alt"),
+        "logo_cid": LOGO_CID,
+        "font": FONT, "text_colour": TEXT, "rule": RULE, "blue": BLUE, "deep": DEEP, "width": WIDTH,
+        "intro": intro,
+        "preheader": intro,
+        "facts": [(ctx.t("mail.test.sender"), sender)] if sender else [],
+        "comment_label": "",
+        "comment": None,
+        "button": ctx.t("mail.test.button"),
+        "url": "%s/settings/email" % (base_url or "").rstrip("/"),
+        "footer": ctx.t("mail.footer"),
+    }
+    return (page["subject"], env.get_template("mail/layout.html").render(**page),
+            env.get_template("mail/layout.txt").render(**page))

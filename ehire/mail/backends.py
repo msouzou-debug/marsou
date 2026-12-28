@@ -1,7 +1,9 @@
 """Mail backends behind one interface: `send(to, subject, html, text) -> None`, raising on failure.
 
-`outbox_only` (default) sends nothing: mail stays in the outbox for admins to read. `smtp` and `graph` read their
-configuration from the environment when a message is sent, so no secret is stored in the database or the repo.
+`outbox_only` (default) sends nothing: mail stays in the outbox for admins to read. `smtp` reads its
+configuration from the environment when a message is sent. `graph` reads the values saved on the Settings page
+(tenant, client id and sender in settings rows, the secret in its own 0600 file) and falls back to EHIRE_GRAPH_*;
+no secret is stored in the database or the repo.
 """
 import base64
 import json
@@ -92,7 +94,8 @@ class SmtpBackend(MailBackend):
 class GraphBackend(MailBackend):
     """Microsoft Graph, client-credentials flow, `sendMail` for one sender mailbox.
 
-    EHIRE_GRAPH_TENANT, EHIRE_GRAPH_CLIENT_ID, EHIRE_GRAPH_CLIENT_SECRET, EHIRE_GRAPH_SENDER (the mailbox address).
+    EHIRE_GRAPH_TENANT, EHIRE_GRAPH_CLIENT_ID, EHIRE_GRAPH_CLIENT_SECRET, EHIRE_GRAPH_SENDER (the mailbox address)
+    are the fallback; values saved on Settings > Email win (see graph_config.py).
     The whole MIME message is posted base64-encoded with Content-Type text/plain (the form eFinance uses), which
     keeps the plain-text alternative and the inline logo.
     Not tested against a real tenant: tests use a fake opener.
@@ -102,17 +105,27 @@ class GraphBackend(MailBackend):
     SEND = "https://graph.microsoft.com/v1.0/users/%s/sendMail"
     SCOPE = "https://graph.microsoft.com/.default"
 
-    def __init__(self, environ=None, opener=None, clock=time.time, timeout=30):
+    def __init__(self, environ=None, opener=None, clock=time.time, timeout=30, values=None):
+        """`values` (tenant, client_id, client_secret, sender) wins over `environ`; without it only `environ` is read."""
         env = os.environ if environ is None else environ
-        self.tenant = env.get("EHIRE_GRAPH_TENANT", "")
-        self.client_id = env.get("EHIRE_GRAPH_CLIENT_ID", "")
-        self.client_secret = env.get("EHIRE_GRAPH_CLIENT_SECRET", "")
-        self.sender = env.get("EHIRE_GRAPH_SENDER", "")
+        values = values or {}
+        self.tenant = values.get("tenant") or env.get("EHIRE_GRAPH_TENANT", "")
+        self.client_id = values.get("client_id") or env.get("EHIRE_GRAPH_CLIENT_ID", "")
+        self.client_secret = values.get("client_secret") or env.get("EHIRE_GRAPH_CLIENT_SECRET", "")
+        self.sender = values.get("sender") or env.get("EHIRE_GRAPH_SENDER", "")
         self.opener = opener or urllib.request.build_opener().open
         self.clock = clock
         self.timeout = timeout
         self._token = None
         self._expires = 0
+
+    @classmethod
+    def from_settings(cls, opener=None, timeout=30):
+        """A backend with the values as they are now: saved on the Settings page first, then the environment.
+        A new instance holds no token, so a saved change is used by the next send (nothing is cached across calls)."""
+        from . import graph_config
+
+        return cls(opener=opener, timeout=timeout, values=graph_config.values())
 
     def _call(self, req):
         try:
@@ -157,7 +170,7 @@ class GraphBackend(MailBackend):
 
     def send(self, to, subject, html, text):
         if not (self.tenant and self.client_id and self.client_secret and self.sender):
-            raise MailError("Graph is not configured (EHIRE_GRAPH_TENANT, CLIENT_ID, CLIENT_SECRET, SENDER)")
+            raise MailError("Graph is not configured (tenant, client id, client secret or sender is missing)")
         token = self.access_token()
         with self._call(self.send_request(to, subject, html, text, token)) as resp:
             status = getattr(resp, "status", 202)
@@ -182,5 +195,5 @@ def get_backend(app=None):
     if name == "smtp":
         return SmtpBackend()
     if name == "graph":
-        return GraphBackend()
+        return GraphBackend.from_settings(opener=app.config.get("MAIL_GRAPH_OPENER"))
     return OutboxOnlyBackend()

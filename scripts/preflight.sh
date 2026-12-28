@@ -238,6 +238,22 @@ else
   warn "EHIRE_ARCHIVE_TOKEN is empty: deposits wait in the queue. Set it before 'archive-transport http' (deploy/README.md)"
 fi
 
+# --- Email: the Graph client secret file ------------------------------------------------------------------------------
+# The secret typed on Settings > Email is kept in its own file (EHIRE_MAIL_SECRET_FILE, default mail-graph-secret beside
+# the database). eHire refuses to read it when group or others can read it. Only a file that exists is checked.
+mail_secret="${EHIRE_MAIL_SECRET_FILE:-}"
+if [ -z "$mail_secret" ]; then
+  ok "EHIRE_MAIL_SECRET_FILE is empty (default: mail-graph-secret beside the database)"
+elif [ ! -e "$mail_secret" ]; then
+  ok "EHIRE_MAIL_SECRET_FILE=$mail_secret does not exist yet (made when a secret is saved on Settings > Email)"
+else
+  mail_secret_mode="$(stat -c '%a' "$mail_secret" 2>/dev/null || true)"
+  case "$mail_secret_mode" in
+    ''|*[0-7][1-7]|*[1-7][0-7]) fail "$mail_secret is readable by group or others (mode '${mail_secret_mode:-unknown}'): eHire will not use it. Run chmod 600 on it" ;;
+    *) ok "$mail_secret has mode $mail_secret_mode" ;;
+  esac
+fi
+
 # --- eFinance link (contract 07) -------------------------------------------------------------------------------------
 # The `efinance_link` setting lives in the database. With `http` and no address or token, the budget panel says the
 # figures are unavailable and the nightly sync fails: a warning, never a failure (requests are never blocked by it).

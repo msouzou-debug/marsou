@@ -409,3 +409,88 @@ The 14 `mail.<event>.label` keys were removed on 14/11/2026.
 | `archive.error.deposit_too_big` | The request's files add up to more than {n} MB and do not fit in one deposit. |
 | `archive.error.no_token` | The token for eArchive is not set in the server's settings file. |
 | `archive.error.site_unknown` | eArchive does not know the site code "{code}" yet. The deposit will go once it is added there. |
+
+## Added 28/12/2026: Settings > Email (Microsoft Graph values)
+
+| Key | English |
+|---|---|
+| `settings.email` | Email |
+| `settings.email.status` | Status |
+| `settings.email.sending_on` | Sending is on |
+| `settings.email.sending_off` | Sending is off |
+| `settings.email.state_graph` | Emails are sent through Microsoft Graph. |
+| `settings.email.state_smtp` | Sending now uses SMTP (set on the server). You can change it to Microsoft Graph or turn it off. |
+| `settings.email.state_off` | Emails are not sent. They stay in the email log. |
+| `settings.email.source.page` | Saved on this page |
+| `settings.email.source.env` | From the server file |
+| `settings.email.source.missing` | Missing |
+| `settings.email.tenant` | Tenant ID |
+| `settings.email.tenant_hint` | A GUID or a domain name. If empty, the server file is used. |
+| `settings.email.client_id` | Application (client) ID |
+| `settings.email.client_id_hint` | The GUID of the app registration. If empty, the server file is used. |
+| `settings.email.sender` | Sender mailbox |
+| `settings.email.sender_hint` | The email address that sends the messages. If empty, the server file is used. |
+| `settings.email.client_secret` | Client secret |
+| `settings.email.client_secret_hint` | Never shown. Leave it empty to keep the stored one. |
+| `settings.email.expires` | Client secret expiry date |
+| `settings.email.expires_hint` | Optional. The page warns 30 days before it expires. |
+| `settings.email.remove_secret` | Remove the stored client secret |
+| `settings.email.secret_set_at` | Client secret set on |
+| `settings.email.never` | Not saved on this page |
+| `settings.email.not_set` | Not set |
+| `settings.email.last_test` | Last test |
+| `settings.email.test_none` | No test yet. |
+| `settings.email.test_passed` | Passed |
+| `settings.email.test_failed` | Failed |
+| `settings.email.test_stale` | The values changed after the last test. A new test is needed. |
+| `settings.email.pending` | Emails waiting to be sent |
+| `settings.email.expiry_past` | The client secret has expired. |
+| `settings.email.expiry_soon` | The client secret expires soon. Days left: {n} |
+| `settings.email.file_unsafe` | The client secret file ({path}) is not safe: other users of the system can read it, or it is not a plain file. It is not used. Save the client secret again on this page, or ask the server administrator to set its permissions to 600. |
+| `settings.email.file_unreadable` | The client secret file ({path}) cannot be read. |
+| `settings.email.retest` | The values changed while sending is on. Run a new test. |
+| `settings.email.secret_file_note` | The client secret is kept only in the file {path}, never in the database. |
+| `settings.email.values` | Values |
+| `settings.email.test` | Test |
+| `settings.email.test_hint` | Sends a test email, with the saved values, to your own email address. |
+| `settings.email.test_send` | Send a test email |
+| `settings.email.test.ok` | The test email was sent. |
+| `settings.email.test.failed` | The test email was not sent. See the status above. |
+| `settings.email.test.no_address` | Your account has no email address. Add one on your user page. |
+| `settings.email.test.incomplete` | At least one value is missing. Fill in and save all of them. |
+| `settings.email.switch` | Sending email |
+| `settings.email.switch_is_on` | Sending is on. Every 5 minutes the waiting emails are sent. |
+| `settings.email.switch_is_off` | Sending is off. |
+| `settings.email.switch_needs_test` | To turn it on, a test with the saved values must have passed. |
+| `settings.email.turn_on` | Turn sending on |
+| `settings.email.turn_off` | Turn sending off |
+| `settings.email.confirm.title` | Confirm turning sending on |
+| `settings.email.confirm.send` | Emails that will go out at the next run: {n} |
+| `settings.email.confirm.expired` | Emails that will be marked expired because they waited too long: {n} |
+| `settings.email.confirm.go` | Turn sending on |
+| `settings.email.confirm.cancel` | Cancel |
+| `settings.email.switch.on_done` | Sending is on. At the next run, emails sent: {send}. Marked expired: {expired}. |
+| `settings.email.switch.off_done` | Sending is off. |
+| `settings.email.switch.need_test` | Sending was not turned on. A test with the saved values must pass first. |
+| `settings.email.error.tenant` | Enter a GUID or a domain name. |
+| `settings.email.error.client_id` | Enter a GUID. |
+| `settings.email.error.sender` | Enter a valid email address. |
+| `settings.email.error.secret` | The client secret must be 1 to 512 characters, with no line breaks. |
+| `settings.email.error.secret_and_remove` | You cannot enter a new client secret and ask to remove it at the same time. |
+| `settings.email.error.expires` | Enter a date as dd/mm/yyyy. |
+| `settings.email.error.secret_file` | The client secret was not saved because the file cannot be written. Nothing was changed. |
+| `settings.email.it_title` | What is needed on the Microsoft side |
+| `settings.email.it_1` | An app registration in Microsoft Entra. |
+| `settings.email.it_2` | The application permission Mail.Send, with admin consent. |
+| `settings.email.it_3` | A client secret and the sender mailbox. |
+| `settings.email.it_4` | The server must reach login.microsoftonline.com and graph.microsoft.com on port 443. |
+| `mail.test.subject` | Test email from eHire |
+| `mail.test.intro` | This is a test message. If you can read it, sending email from eHire works. |
+| `mail.test.sender` | Sender |
+| `mail.test.button` | Open the email settings |
+| `audit.event.mail_settings_saved` | Email values saved |
+| `audit.event.mail_secret_set` | Email client secret set |
+| `audit.event.mail_secret_removed` | Email client secret removed |
+| `audit.event.mail_test_sent` | Test email |
+| `audit.event.mail_sending_on` | Email sending turned on |
+| `audit.event.mail_sending_off` | Email sending turned off |

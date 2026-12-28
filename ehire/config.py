@@ -1,5 +1,6 @@
 """Configuration. Values come from environment variables so nothing secret is committed."""
 import os
+import tempfile
 
 
 def _flag(name, default=False):
@@ -71,6 +72,9 @@ class Config:
     # Email. The link in every message is built from EHIRE_BASE_URL. SMTP and Graph settings are read from the
     # environment when a message is sent (see ehire/mail/backends.py); nothing secret is stored here or in the database.
     EHIRE_BASE_URL = os.environ.get("EHIRE_BASE_URL", "http://127.0.0.1:5008")
+    # The Graph client secret typed on Settings > Email lives in this file, never in the database. Empty: a file named
+    # mail-graph-secret beside the SQLite database (the instance folder for any other database). Mode 0600.
+    EHIRE_MAIL_SECRET_FILE = os.environ.get("EHIRE_MAIL_SECRET_FILE", "")
     MAIL_AUTO_FLUSH = True  # best-effort send right after a successful web request; `flask send-mail` is the safety net
     MAIL_MAX_AGE_HOURS = 48  # with a real backend, older queued mail is marked failed instead of sent late
     # OAY activity figures from eFinance (docs/contracts/05-efinance-activity-link.md). Empty URL or token means
@@ -84,6 +88,7 @@ class Config:
 
 class TestConfig(Config):
     TESTING = True
+    EHIRE_MAIL_SECRET_FILE = os.path.join(tempfile.mkdtemp(prefix="ehire-test-"), "mail-graph-secret")  # never the repo
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     CSRF_ENABLED = False
     MAIL_AUTO_FLUSH = False

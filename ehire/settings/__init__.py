@@ -12,7 +12,7 @@ from ..models import ARCHIVE_SITE_CODES, CATEGORIES, ArchiveDeposit, CostCentre,
 
 bp = Blueprint("settings", __name__, url_prefix="/settings")
 
-PAGES = ("roles", "users", "holidays", "timings", "outbox", "archive")  # pages built in Phase 4, shown on the index
+PAGES = ("roles", "users", "holidays", "timings", "outbox", "email", "archive")  # pages built in Phase 4, shown on the index
 
 # kind -> model, fields. A field is (name, widget, editable_after_creation, required).
 LISTS = {
@@ -238,4 +238,4 @@ def toggle(kind, row_id):
     return _back(kind)
 
 
-from . import archive, holidays, import_page, outbox, roles, timings, users  # noqa: E402,F401  Phase 4 pages register on `bp`
+from . import archive, holidays, import_page, mail_page, outbox, roles, timings, users  # noqa: E402,F401  Phase 4 pages register on `bp`

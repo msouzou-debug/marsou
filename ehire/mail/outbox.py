@@ -20,6 +20,20 @@ def pending_query():
         and_(MailOutbox.state == "failed", MailOutbox.attempts < MAX_ATTEMPTS))).order_by(MailOutbox.id)
 
 
+def pending_counts(now=None):
+    """(waiting, too_old): how many mails wait to be sent, and how many of those flush() would mark as expired
+    (queued for more than MAIL_MAX_AGE_HOURS). Same rule as flush()."""
+    now = now or utcnow()
+    oldest = now - timedelta(hours=int(current_app.config.get("MAIL_MAX_AGE_HOURS", 48)))
+    waiting = old = 0
+    for state, created in pending_query().with_entities(MailOutbox.state, MailOutbox.created_at).all():
+        waiting += 1
+        created = created if created.tzinfo else created.replace(tzinfo=now.tzinfo)
+        if state == "queued" and created < oldest:
+            old += 1
+    return waiting, old
+
+
 def flush(limit=100, now=None):
     """Try each waiting row once. Returns {'sent': n, 'failed': n, 'expired': n}. Commits row by row."""
     counts = {"sent": 0, "failed": 0, "expired": 0}

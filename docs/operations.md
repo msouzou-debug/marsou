@@ -43,7 +43,7 @@ Check a timer ran: look at the last lines of its log. Each run prints one line o
 2. Not there: the action did not queue one. Check the audit log for `mail_queued` on that request. No row means the rule did not call for an email.
 3. There, state `queued`: nothing sent it. Check `mail.log` and that cron is running `send-mail`. Run `scripts/ehire-cli.sh send-mail` by hand and read the counts.
 4. There, state `failed`: the row shows the last error. Check the server address, port and password in `ehire.env`.
-5. Everything stays `queued` and cron is fine: the `mail_backend` setting is still `outbox_only`, which sends nothing on purpose. Marios turns on `smtp` or `graph` once the mail details exist.
+5. Everything stays `queued` and cron is fine: the `mail_backend` setting is still `outbox_only`, which sends nothing on purpose. An administrator turns on `graph` on Settings, Email once the values are saved and the test passed (`flask mail-settings` shows where each value comes from).
 6. Sent, but the person sees nothing: look in their spam folder, then ask the mail team to trace the message.
 
 ## When eArchive deposits wait or are blocked
