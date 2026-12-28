@@ -98,14 +98,16 @@ BOARD = (
     "FACTS. Use only what the headline and the article text say. Never add a figure, name, cause, date or position that is not "
     "there. When only the headline is given, write one or two sentences and do not guess the article's content. Never name a "
     "patient or a relative. Do not judge, do not advise, do not propose actions.\n\n"
-    "FORM OF EACH ENTRY. 'title': a short noun-phrase title of the matter in Greek, no full stop. 'text': two to four sentences "
-    "in Greek that begin 'Δημοσιεύθηκε άρθρο στο «outlet»' or 'Δημοσιεύθηκε ρεπορτάζ στο «outlet»' (several outlets: name them), "
-    "then say what the item reports and, where the text gives it, the Organisation's position.\n\n"
+    "FORM OF EACH ENTRY. The subject of an entry is the article's own headline and is filled in for you: do not write a title. "
+    "Write only 'text': a short summary of the article, two or three sentences in Greek. It begins 'Δημοσιεύθηκε άρθρο στο «outlet»' "
+    "or 'Δημοσιεύθηκε ρεπορτάζ στο «outlet»' (several outlets: name them), then says what the article reports and, where the "
+    "text gives it, the Organisation's position. Do not repeat the headline word for word. When several items are merged, list "
+    "first the number of the item whose headline describes the matter best.\n\n"
     "LANGUAGE. Greek as an educated native speaker writes, not translated English. Monotonic system. Write 'ΟΚΥπΥ', 'ΓεΣΥ', "
     "'ΤΑΕΠ'. Verbs over chains of nouns, active voice, plain sentences. No 'Αξίζει να σημειωθεί', no 'Στο πλαίσιο', no "
     "'Επιπλέον' at the start of a sentence, no dashes as punctuation, no exclamation marks. Numbers in the Cypriot format (12,5%).\n\n"
     "ANSWER. Only a JSON array and nothing else, no code fence: "
-    '[{"n": [item numbers], "cat": section number 1-5, "title": "...", "text": "..."}]. Order the entries by section.'
+    '[{"n": [item numbers], "cat": section number 1-5, "text": "..."}]. Order the entries by section.'
 )
 # the organisation's brand rules are added for anything that writes or checks a post, never for tone or report summaries
 BRAND_ACTIONS = ("draft", "translate", "shorten", "hashtags", "check", "reply", "caption", "check_images")

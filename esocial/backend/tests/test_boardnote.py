@@ -80,7 +80,7 @@ def test_assistant_draft_is_checked(db, monkeypatch):
     monkeypatch.setattr(settings, "gateway_url", "https://gateway.example")
     monkeypatch.setattr(ai, "run", lambda action, text, **k: {"text": "Ορίστε:\n" + json.dumps(answer, ensure_ascii=False)})
     items = boardnote.by_assistant(rows, today() - timedelta(days=7), today())
-    assert [i["title"] for i in items] == ["Καθυστερήσεις στις βιοψίες", "Εκτός ενοτήτων"] and items[1]["cat"] == 2 and items[0]["src"] == [rows[0].id]
+    assert [i["title"] for i in items] == [boardnote.outlet(rows[0])[0], boardnote.outlet(rows[1])[0]] and items[0]["text"].startswith("Δημοσιεύθηκε άρθρο") and items[1]["cat"] == 2 and items[0]["src"] == [rows[0].id]
     monkeypatch.setattr(ai, "run", lambda action, text, **k: {"text": "δεν μπορώ"})
     assert boardnote.by_assistant(rows, today() - timedelta(days=7), today()) is None   # then the fixed rules write the draft
 
@@ -122,3 +122,16 @@ def test_draft_subject_keeps_its_spaces():
     assert "".join(pieces) == s and all(p == p.strip() for p in pieces) and all(len(l) <= 76 for l in raw.split(b"\n\n")[0].split(b"\n"))
     back = email.message_from_bytes(raw, policy=email.policy.default)
     assert back["Subject"] == s and back["X-Unsent"] == "1" and "κείμενο" in back.get_content()
+
+
+def test_subject_is_the_whole_headline():
+    """«Ασφυκτική πίεση στο Γεν. Νοσοκομείο …» was cut at the abbreviation's full stop."""
+    h = boardnote.headline
+    t = "Ασφυκτική πίεση στο Γεν. Νοσοκομείο Λευκωσίας: γεμάτοι οι θάλαμοι"
+    assert h(t + " - Philenews. " + t + "  Philenews") == t + " - Philenews"
+    assert h(t + " - Philenews") == t + " - Philenews" and h(t + ". … οι ασθενείς περίμεναν ώρες στο ΤΑΕΠ …") == t
+    assert h("Στάση εργασίας ανακοίνωσαν οι νοσηλευτές του ΟΚΥπΥ. Η συντεχνία ζητά προσλήψεις.") == "Στάση εργασίας ανακοίνωσαν οι νοσηλευτές του ΟΚΥπΥ"
+
+    class It:
+        text, author, source = t + " - Philenews. " + t + "  Philenews", "news.google.com", "rss"
+    assert boardnote.outlet(It) == (t, "Philenews")

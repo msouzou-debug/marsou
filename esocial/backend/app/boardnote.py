@@ -54,12 +54,26 @@ def file_name(n: BoardNote, ext: str) -> str:
 
 def outlet(it: InboxItem) -> tuple[str, str]:
     """(headline, where it was published). A news-search headline ends in « - the outlet»."""
-    head = it.text.split(". ", 1)[0] if it.source != "manual" else it.text
+    head = headline(it.text)
     host = re.sub(r"^www\.", "", it.author or "")
-    m = re.match(r"^(.*\S)\s+[-–|]\s+([^-–|]{2,40})$", head.strip())
-    if m and (host.startswith("news.google") or not host):
-        return m.group(1).strip(), m.group(2).strip()
-    return head.strip(), host
+    m = re.match(r"^(.*\S)\s+[-–|]\s+([^-–|]{2,40})$", head)
+    if m and len(m.group(1)) >= 15:
+        return m.group(1).strip(), m.group(2).strip() if host.startswith("news.google") or not host else host
+    return head, host
+
+
+def headline(text: str) -> str:
+    """The article's title out of a stored item, whole. An item holds the title, a full stop and then the feed's summary or a
+    stretch of the article. The title itself may hold a full stop («Γεν. Νοσοκομείο»), so the first full stop is not the cut."""
+    t = re.sub(r"\s+", " ", text or "").strip()
+    for m in re.finditer(r"\. ", t):
+        i, rest = m.start(), t[m.end():]
+        if i >= 12 and (rest.startswith(t[:12]) or rest.startswith("…")):   # the summary repeats the title, or the article's stretch begins
+            return t[:i].strip()
+    for m in re.finditer(r"(\S+)\. (?=[A-ZΑ-ΩΆ-Ώ«“\"])", t):
+        if m.start(1) >= 25 and len(m.group(1)) >= 5 and not m.group(1)[-1].isdigit():   # a sentence ends here, not an abbreviation
+            return t[:m.end(1)].strip()
+    return t[:300].rstrip(" .")
 
 
 def candidates(db: Session, start: date, end: date) -> list[InboxItem]:
@@ -119,8 +133,8 @@ def by_assistant(rows: list[InboxItem], start: date, end: date) -> list[dict] | 
     for d in data if isinstance(data, list) else []:
         try:
             ns = [int(x) for x in (d["n"] if isinstance(d["n"], list) else [d["n"]]) if 1 <= int(x) <= len(rows)]
-            if ns and str(d["title"]).strip() and str(d["text"]).strip():
-                out.append(_item(int(d["cat"]), str(d["title"]), str(d["text"]), rows[ns[0] - 1].url, [rows[x - 1].id for x in ns]))
+            if ns and str(d["text"]).strip():   # the subject is the article's own title, never the assistant's wording
+                out.append(_item(int(d["cat"]), outlet(rows[ns[0] - 1])[0], str(d["text"]), rows[ns[0] - 1].url, [rows[x - 1].id for x in ns]))
         except (KeyError, TypeError, ValueError):
             continue
     return out[:MAX_ITEMS] or None
