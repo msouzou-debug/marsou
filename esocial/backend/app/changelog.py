@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.41", "date": "2026-12-28",
+     "el": ["Παρακολούθηση αναφορών: οι αναζητήσεις ειδήσεων ομαδοποιήθηκαν (19 αντί για 54), ώστε η υπηρεσία αναζήτησης να μην απορρίπτει μερικές.",
+            "Στο «Τι δεν διαβάστηκε» φαίνεται πλέον ποια αναζήτηση απέτυχε και με ποιον κωδικό."],
+     "en": ["Listening: the news searches are grouped (19 instead of 54), so the search service does not refuse some of them.",
+            "“What could not be read” now shows which search failed and with which code."]},
     {"v": "1.40", "date": "2026-12-28",
      "el": ["Παρακολούθηση αναφορών: οι λέξεις και τα θέματα είναι πλέον πίνακες. Προσθήκη και διαγραφή από την ίδια την οθόνη, και από τις Ρυθμίσεις.",
             "Νέος «Έλεγχος άρθρου»: επικολλάτε τη διεύθυνση ενός άρθρου που δεν εμφανίστηκε, βλέπετε ποιες λέξεις περιέχει και το καταχωρίζετε.",

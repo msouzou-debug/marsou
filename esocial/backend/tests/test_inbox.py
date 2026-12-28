@@ -238,7 +238,7 @@ def test_search_feed_keeps_articles_that_name_us_only_in_the_text(db, monkeypatc
             '<pubDate>Mon, 28 Dec 2026 06:00:00 GMT</pubDate></item></channel></rss>').encode()
 
     class R:
-        content = feed
+        content, status_code = feed, 200
 
         def raise_for_status(self):
             pass
@@ -263,10 +263,10 @@ def test_every_keyword_is_searched_in_the_news(monkeypatch):
     monkeypatch.setattr(inbox.settings, "listen_keywords", "ΟΚΥπΥ, Μακάρειο Νοσοκομείο, ab, ΟΚΥπΥ")
     monkeypatch.setattr(inbox.settings, "spokesperson_name", "")
     feeds = inbox.feed_list()
-    assert feeds[0] == "https://www.example.com/rss" and len(feeds) == 3 and all(f.startswith("https://news.google.com/rss/search?q=%22") for f in feeds[1:])
-    assert "%CE%9C%CE%B1%CE%BA%CE%AC%CF%81%CE%B5%CE%B9%CE%BF%20%CE%9D" in feeds[2]
+    assert feeds[0] == "https://www.example.com/rss" and len(feeds) == 2 and feeds[1].startswith("https://news.google.com/rss/search?q=%22")
+    assert inbox.searches() == ['"ΟΚΥπΥ" OR "Μακάρειο Νοσοκομείο"']   # names share one search
     monkeypatch.setattr(inbox.settings, "listen_keywords", ", ".join(f"λέξη{n}" for n in range(120)))
-    assert len(inbox.feed_list()) == 1 + inbox.MAX_SEARCHES
+    assert len(inbox.feed_list()) == 1 + -(-inbox.MAX_SEARCHES // inbox.GROUP)
 
 
 def test_subject_keywords_and_defaults():
@@ -276,7 +276,12 @@ def test_subject_keywords_and_defaults():
     kw = [k.strip() for k in settings.listen_keywords.split(",")]
     for must in ("Κέντρα Υγείας", "Διεύθυνση Ψυχικής Υγείας", "Παράπονα ασθενών", "Ασθενοφόρα ΟΚΥπΥ", "Προϋπολογισμός ΟΚΥπΥ", "Νοσηλευτές ΟΚΥπΥ", "Καθαριότητα ΟΚΥπΥ"):
         assert must in kw
-    assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(inbox.feed_list()) >= len(kw)   # every default keyword gets its search
+    qs = inbox.searches()
+    assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(qs) <= 22   # far fewer requests than keywords
+    for w in kw:   # and still every default keyword is asked for
+        core = [p for p in w.split() if inbox.fold(p) not in inbox.ORG] or [w]
+        assert any(all(p in q for p in core) for q in qs), w
+    assert '"ΟΚΥπΥ" (Ασθενοφόρα OR Διεύθυνση OR Παράπονα' in " | ".join(qs) and '"ΟΚΥπΥ" Διοικητικό Συμβούλιο' in qs
     assert "Παράπονα" in inbox.topics() and len(inbox.topics()) <= 40
 
 
@@ -320,3 +325,24 @@ def test_feed_with_headline_only_is_read_in_full(db, monkeypatch):
     inbox._seen.clear()
     assert inbox.collect_feeds(db)["added"] == 1 and len(read) == 2
     assert inbox.collect_feeds(db)["added"] == 0 and len(read) == 2   # each page is read once
+
+
+def test_refused_search_is_asked_again_and_named(db, monkeypatch):
+    """The search service refuses a request made too fast: it is asked once more, and a failure says which search and why."""
+    calls = []
+
+    class R:
+        content = b"<rss><channel></channel></rss>"
+
+        def __init__(self, code):
+            self.status_code = code
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError("x", request=None, response=self)
+    monkeypatch.setattr(inbox.time, "sleep", lambda s: None)
+    monkeypatch.setattr(inbox, "feed_list", lambda: ["https://news.google.com/rss/search?q=%22SHSO%22&hl=el"])
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: (calls.append(1), R(429 if len(calls) == 1 else 200))[1])
+    assert inbox.collect_feeds(db) == {"added": 0, "errors": []} and len(calls) == 2
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R(429))
+    assert inbox.collect_feeds(db)["errors"] == ['news.google.com ["SHSO"]: HTTP 429']

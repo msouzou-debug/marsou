@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import httpx
 from sqlalchemy import delete, select
@@ -54,9 +54,11 @@ def topics() -> list[str]:
     return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:40]
 
 
-MAX_SEARCHES = 80   # news searches per collection, one per keyword
+MAX_SEARCHES = 80   # keywords searched in the news
+GROUP = 6           # keywords asked in one search, joined with OR: fewer requests, so the search service does not refuse them
 ORG = ("οκυπυ", "okypy", "shso")
-PAUSE = 0.5         # seconds between two news searches
+AGENT = "Mozilla/5.0 (compatible; eSocial; news reader)"
+PAUSE = 1.5         # seconds between two news searches
 
 
 def search_query(word: str) -> str:
@@ -72,10 +74,34 @@ def feed_list() -> list[str]:
     """The configured feeds, plus a Google News search for every keyword and for the spokesperson's name.
     So a word added to the keywords is also searched for: nobody has to build a feed address by hand."""
     out = settings.listen_feeds.split()
-    words = [w.strip() for w in settings.listen_keywords.split(",")] + [settings.spokesperson_name.strip()]
-    for w in list(dict.fromkeys(w for w in words if len(w) >= 3))[:MAX_SEARCHES]:
-        out.append("https://news.google.com/rss/search?q=" + quote(search_query(w)) + "&hl=el&gl=CY&ceid=CY:el")
+    for q in searches():
+        out.append("https://news.google.com/rss/search?q=" + quote(q) + "&hl=el&gl=CY&ceid=CY:el")
     return list(dict.fromkeys(out))
+
+
+def searches() -> list[str]:
+    """The news searches for the keywords. Asking each word on its own made over fifty requests in a row and the search service
+    refused some. Names go several to a search, joined with OR. One-word subjects of the Organisation share a search too."""
+    words = list(dict.fromkeys(w.strip() for w in settings.listen_keywords.split(",") if len(w.strip()) >= 3))[:MAX_SEARCHES]
+    names, single, multi = [], {}, []
+    for w in words:
+        org = [p for p in w.split() if fold(p) in ORG]
+        rest = [p for p in w.split() if fold(p) not in ORG]
+        if org and len(rest) == 1:
+            single.setdefault(org[0], []).append(rest[0])
+        elif org and rest:
+            multi.append(search_query(w))
+        else:
+            names.append(w)
+    out = [" OR ".join(f'"{n}"' for n in names[i:i + GROUP]) for i in range(0, len(names), GROUP)]
+    for org, subs in single.items():
+        for i in range(0, len(subs), GROUP + 2):
+            part = subs[i:i + GROUP + 2]
+            out.append(f'"{org}" ' + (part[0] if len(part) == 1 else "(" + " OR ".join(part) + ")"))
+    out += multi
+    if len(settings.spokesperson_name.strip()) >= 3:
+        out.append('"' + settings.spokesperson_name.strip() + '"')
+    return out
 
 
 def matches(text: str, kws: list[str]) -> bool:
@@ -214,12 +240,19 @@ def collect_feeds(db: Session) -> dict:
         if searched and asked:
             time.sleep(PAUSE)   # many searches in a row: go gently on the search service
         asked += searched
+        label = host + (" [" + unquote(feed.split("q=")[1].split("&")[0])[:70] + "]" if searched else "")
         try:
-            r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": "eSocial"})
+            r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": AGENT})
+            if searched and r.status_code in (429, 500, 502, 503):   # asked too fast: wait and ask once more
+                time.sleep(PAUSE * 4)
+                r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": AGENT})
             r.raise_for_status()
             entries = parse_feed(r.content)
+        except httpx.HTTPStatusError as e:
+            errors.append(f"{label}: HTTP {e.response.status_code}")
+            continue
         except Exception as e:  # one feed that is down must not stop the others
-            errors.append(f"{host}: {type(e).__name__}")
+            errors.append(f"{label}: {type(e).__name__}")
             continue
         for x in entries:
             body = x["title"] + (". " + x["text"] if x["text"] and x["text"] != x["title"] else "")
