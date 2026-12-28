@@ -81,7 +81,13 @@ class Settings:
         hosp = ["Μακάρειο Νοσοκομείο", "Μακαρείου Νοσοκομείου", "Νοσοκομείο Τροόδους", "Νοσοκομείου Τροόδους", "Νοσοκομείο Αθαλάσσας", "Νοσοκομείου Αθαλάσσας",
                 "Νοσοκομείο Πόλεως Χρυσοχούς", "Νοσοκομείου Πόλεως Χρυσοχούς", "Νοσοκομείο Πόλης Χρυσοχούς"]
         hosp += [f"{a} {t}" for t in ("Λευκωσίας", "Λεμεσού", "Λάρνακας", "Πάφου", "Αμμοχώστου") for a in ("Γενικό Νοσοκομείο", "Γενικού Νοσοκομείου")]
-        self.listen_keywords = os.getenv("LISTEN_KEYWORDS", ", ".join(["ΟΚΥπΥ", "OKYPY", "SHSO", "Οργανισμός Κρατικών Υπηρεσιών Υγείας"] + hosp))
+        # Services with a name of their own, then subjects the Organisation is watched for. A subject is written with the
+        # Organisation's name ("Παράπονα ΟΚΥπΥ") and is searched as: names the Organisation and is about that subject.
+        own = ["Κέντρα Υγείας", "Διεύθυνση Ψυχικής Υγείας", "Δομές Ψυχικής Υγείας", "Παράπονα ασθενών"]
+        subj = ["Πρωτοβάθμια Φροντίδα Υγείας", "Προσωπικοί Ιατροί", "Διακομιδές Ασθενών", "Ασθενοφόρα", "Κεντρική Διοίκηση", "Διοικητικό Συμβούλιο", "Πρόεδρος ΔΣ",
+                "Γενικός Εκτελεστικός Διευθυντής", "Διεύθυνση", "Παράπονα", "Προϋπολογισμός", "Οικονομική Αυτονόμηση", "Έλλειμμα", "Ποιότητα Υπηρεσιών", "Ημερίδα",
+                "Εγκαίνια", "Αναπτυξιακά Έργα", "ΤΑΕΠ", "Λοιμώξεις", "Φαρμακεία", "Φάρμακα", "Μη δικαιούχοι", "Αποζημίωση από ΟΑΥ", "Φαγητό", "Νοσηλευτές", "Καθαριότητα"]
+        self.listen_keywords = os.getenv("LISTEN_KEYWORDS", ", ".join(["ΟΚΥπΥ", "OKYPY", "SHSO", "Οργανισμός Κρατικών Υπηρεσιών Υγείας"] + hosp + own + [s + " ΟΚΥπΥ" for s in subj]))
         # The spokesperson: daily media brief, alert on a negative item, own name watched in the news.
         self.spokesperson_name = os.getenv("SPOKESPERSON_NAME", "")
         self.spokesperson_email = os.getenv("SPOKESPERSON_EMAIL", "")
@@ -93,7 +99,9 @@ class Settings:
         self.keydate_days = os.getenv("KEYDATE_DAYS", "7,2")
         self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
-        self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις")  # filters on the listening screen
+        self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις, Προσωπικοί Ιατροί, Κέντρα Υγείας, Ψυχικής Υγείας, Ασθενοφόρα, Διακομιδές, "
+                                       "Διοικητικό Συμβούλιο, Εκτελεστικός Διευθυντής, Παράπονα, Προϋπολογισμός, Αυτονόμηση, Έλλειμμα, Ποιότητα, Ημερίδα, Εγκαίνια, Αναπτυξιακά, "
+                                       "Λοιμώξεις, Φαρμακεία, Φάρμακα, Δικαιούχοι, ΟΑΥ, Φαγητό, Νοσηλευτές, Καθαριότητα")  # filters on the listening screen
         self.listen_feeds = os.getenv("LISTEN_FEEDS", "https://news.google.com/rss/search?q=%22%CE%9F%CE%9A%CE%A5%CF%80%CE%A5%22&hl=el&gl=CY&ceid=CY:el")
         # eArchive: records are pushed to its ingest API on the same server. Empty address = nothing is sent.
         self.earchive_url = os.getenv("EARCHIVE_INGEST_URL", "")

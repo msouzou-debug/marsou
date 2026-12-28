@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.39", "date": "2026-12-28",
+     "el": ["Παρακολούθηση αναφορών: προστέθηκαν υπηρεσίες και θέματα (Κέντρα Υγείας, Ψυχική Υγεία, ασθενοφόρα, παράπονα, προϋπολογισμός, ΤΑΕΠ, φάρμακα και άλλα).",
+            "Θέμα γραμμένο με το όνομα του Οργανισμού, π.χ. «Παράπονα ΟΚΥπΥ», φέρνει άρθρα που αναφέρουν τον ΟΚΥπΥ και μιλούν για το θέμα."],
+     "en": ["Listening: services and subjects added (health centres, mental health, ambulances, complaints, budget, A&E, medicines and more).",
+            "A subject written with the Organisation's name, e.g. “Παράπονα ΟΚΥπΥ”, brings articles that name ΟΚΥπΥ and are about that subject."]},
     {"v": "1.38", "date": "2026-12-28",
      "el": ["Παρακολούθηση αναφορών: γίνεται αναζήτηση στις ειδήσεις για κάθε λέξη παρακολούθησης, όχι μόνο για «ΟΚΥπΥ».",
             "Στις αρχικές λέξεις προστέθηκαν τα νοσοκομεία, ώστε να βρίσκονται άρθρα που αναφέρουν μόνο το νοσοκομείο."],

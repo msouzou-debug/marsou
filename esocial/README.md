@@ -302,6 +302,9 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
 - **v1.38 (28/12/2026).** Listening: `inbox.feed_list` adds a Google News search for every keyword (up to `MAX_SEARCHES` = 40), so
   a keyword needs no feed address. The default `LISTEN_KEYWORDS` now names the hospitals. A value saved in Settings or in the env
   file overrides the default: there the hospitals have to be added by hand.
+- **v1.39 (28/12/2026).** Listening: services and subjects added to the default keywords (53 in all) and subjects (28).
+  `inbox.search_query`: a keyword written with the Organisation's name ("Παράπονα ΟΚΥπΥ") is searched as `"ΟΚΥπΥ" Παράπονα`,
+  a plain name as an exact phrase. `MAX_SEARCHES` = 80, half a second between searches, 40 subjects.
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -420,8 +423,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.38.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.38.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.38.xlsx` | 222 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.38.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.39.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.39.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.39.xlsx` | 223 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.39.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

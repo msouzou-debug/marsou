@@ -263,5 +263,16 @@ def test_every_keyword_is_searched_in_the_news(monkeypatch):
     feeds = inbox.feed_list()
     assert feeds[0] == "https://www.example.com/rss" and len(feeds) == 3 and all(f.startswith("https://news.google.com/rss/search?q=%22") for f in feeds[1:])
     assert "%CE%9C%CE%B1%CE%BA%CE%AC%CF%81%CE%B5%CE%B9%CE%BF%20%CE%9D" in feeds[2]
-    monkeypatch.setattr(inbox.settings, "listen_keywords", ", ".join(f"λέξη{n}" for n in range(60)))
+    monkeypatch.setattr(inbox.settings, "listen_keywords", ", ".join(f"λέξη{n}" for n in range(120)))
     assert len(inbox.feed_list()) == 1 + inbox.MAX_SEARCHES
+
+
+def test_subject_keywords_and_defaults():
+    """A subject written with the Organisation's name is searched as name + subject; a plain name as an exact phrase."""
+    assert inbox.search_query("Μακάρειο Νοσοκομείο") == '"Μακάρειο Νοσοκομείο"' and inbox.search_query("ΟΚΥπΥ") == '"ΟΚΥπΥ"'
+    assert inbox.search_query("Παράπονα ΟΚΥπΥ") == '"ΟΚΥπΥ" Παράπονα' and inbox.search_query("Αποζημίωση από ΟΑΥ ΟΚΥπΥ") == '"ΟΚΥπΥ" Αποζημίωση από ΟΑΥ'
+    kw = [k.strip() for k in settings.listen_keywords.split(",")]
+    for must in ("Κέντρα Υγείας", "Διεύθυνση Ψυχικής Υγείας", "Παράπονα ασθενών", "Ασθενοφόρα ΟΚΥπΥ", "Προϋπολογισμός ΟΚΥπΥ", "Νοσηλευτές ΟΚΥπΥ", "Καθαριότητα ΟΚΥπΥ"):
+        assert must in kw
+    assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(inbox.feed_list()) >= len(kw)   # every default keyword gets its search
+    assert "Παράπονα" in inbox.topics() and len(inbox.topics()) <= 40

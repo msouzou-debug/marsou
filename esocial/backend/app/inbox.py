@@ -13,6 +13,7 @@ import html
 import json
 import logging
 import re
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -48,10 +49,21 @@ def keywords() -> list[str]:
 
 def topics() -> list[str]:
     """Words the listening screen can filter by. They do not bring items in; they sort what the keywords brought."""
-    return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:20]
+    return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:40]
 
 
-MAX_SEARCHES = 40   # news searches per collection, one per keyword
+MAX_SEARCHES = 80   # news searches per collection, one per keyword
+ORG = ("οκυπυ", "okypy", "shso")
+PAUSE = 0.5         # seconds between two news searches
+
+
+def search_query(word: str) -> str:
+    """How a keyword is asked of the news search. A name is asked as an exact phrase. A subject written with the Organisation's
+    name ("Παράπονα ΟΚΥπΥ") is asked as: the Organisation's name exactly, and the subject loosely, so that «παραπόνων» is found too."""
+    parts = word.split()
+    org = [p for p in parts if fold(p) in ORG]
+    rest = [p for p in parts if fold(p) not in ORG]
+    return f'"{org[0]}" ' + " ".join(rest) if org and rest else '"' + word + '"'
 
 
 def feed_list() -> list[str]:
@@ -60,7 +72,7 @@ def feed_list() -> list[str]:
     out = settings.listen_feeds.split()
     words = [w.strip() for w in settings.listen_keywords.split(",")] + [settings.spokesperson_name.strip()]
     for w in list(dict.fromkeys(w for w in words if len(w) >= 3))[:MAX_SEARCHES]:
-        out.append("https://news.google.com/rss/search?q=" + quote('"' + w + '"') + "&hl=el&gl=CY&ceid=CY:el")
+        out.append("https://news.google.com/rss/search?q=" + quote(search_query(w)) + "&hl=el&gl=CY&ceid=CY:el")
     return list(dict.fromkeys(out))
 
 
@@ -135,11 +147,14 @@ def parse_feed(data: bytes) -> list[dict]:
 
 
 def collect_feeds(db: Session) -> dict:
-    kws, added, errors = keywords(), 0, []
+    kws, added, errors, asked = keywords(), 0, [], 0
     proxy = settings.net_proxy or settings.ai_proxy or None
     for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
         searched = bool(re.match(r"^https://news\.google\.com/rss/search\?", feed))
+        if searched and asked:
+            time.sleep(PAUSE)   # many searches in a row: go gently on the search service
+        asked += searched
         try:
             r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": "eSocial"})
             r.raise_for_status()
