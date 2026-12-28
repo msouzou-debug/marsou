@@ -30,6 +30,9 @@ for LANG_CODE in el en; do
   mkdir -p "$DB/storage" "$OUT/$LANG_CODE"
   export EHIRE_DATABASE_URI="sqlite:///$DB/manuals.sqlite3" EHIRE_STORAGE_DIR="$DB/storage" EHIRE_SECRET_KEY=x \
          EHIRE_BIND="127.0.0.1:$PORT"
+  # The Email page prints the path of the client secret file. Show the server's path, not the scratch folder.
+  # No secret is typed for the pictures, so nothing is written there.
+  export EHIRE_MAIL_SECRET_FILE=/var/lib/ehire/mail-graph-secret
   for cmd in init-db seed-demo seed-cases load-holidays; do .venv/bin/flask --app wsgi:app "$cmd" >/dev/null; done
   .venv/bin/python scripts/manuals/make-pending-user.py
   # A stand-in eFinance (tests/efinance/fake_efinance.py, invented figures) for the two budget-panel pictures. The

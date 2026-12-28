@@ -322,6 +322,19 @@ function samplePdf() {
     await shot(p, 'a13-import-preview', { sel: 'main', maxH: 560 });
     await p.goto(BASE + '/audit');
     await shot(p, 'a14-audit', { top: 760 });
+    // Settings > Email with invented values saved. No client secret is typed and no test is run, so nothing is
+    // sent and no call leaves this machine. The confirm step is not shot: it needs a passing test.
+    await p.goto(BASE + '/settings/email');
+    await settle(p);
+    await p.fill('#em-tenant', '11111111-2222-3333-4444-555555555555');
+    await p.fill('#em-client_id', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+    await p.fill('#em-sender', 'ehire@example.invalid');
+    await p.fill('#em-expires', '30/06/2027');
+    await p.click('form[action$="/email/save"] button[type=submit]');
+    await settle(p);
+    await shot(p, 'a23-email');
+    await shot(p, 'a24-email-status', { sel: 'main h1', to: 'section[data-email-status]' });
+    await shot(p, 'a25-email-values', { sel: 'section[aria-labelledby=em-values-title]', to: 'section[aria-labelledby=em-it-title]' });
     // Last, because it changes who holds what: switch off a Κάτοχος who has a waiting task. The page says how many
     // tasks moved and to whom, and the roles page lists the role in its top panel.
     await person('nic.hr');

@@ -446,20 +446,20 @@ The 14 `mail.<event>.label` keys were removed on 14/11/2026.
 | `settings.email.pending` | Emails waiting to be sent |
 | `settings.email.expiry_past` | The client secret has expired. |
 | `settings.email.expiry_soon` | The client secret expires soon. Days left: {n} |
-| `settings.email.file_unsafe` | The client secret file ({path}) is not safe: other users of the system can read it, or it is not a plain file. It is not used. Save the client secret again on this page, or ask the server administrator to set its permissions to 600. |
+| `settings.email.file_unsafe` | The client secret file ({path}) is not safe. Other users of the system can read it, or it is not a plain file. It is not used. To fix it, save the client secret again on this page, or ask the server administrator to set its permissions to 600. |
 | `settings.email.file_unreadable` | The client secret file ({path}) cannot be read. |
 | `settings.email.retest` | The values changed while sending is on. Run a new test. |
 | `settings.email.secret_file_note` | The client secret is kept only in the file {path}, never in the database. |
 | `settings.email.values` | Values |
 | `settings.email.test` | Test |
-| `settings.email.test_hint` | Sends a test email, with the saved values, to your own email address. |
+| `settings.email.test_hint` | Sends a test email to your own address, using the saved values. |
 | `settings.email.test_send` | Send a test email |
 | `settings.email.test.ok` | The test email was sent. |
 | `settings.email.test.failed` | The test email was not sent. See the status above. |
 | `settings.email.test.no_address` | Your account has no email address. Add one on your user page. |
 | `settings.email.test.incomplete` | At least one value is missing. Fill in and save all of them. |
 | `settings.email.switch` | Sending email |
-| `settings.email.switch_is_on` | Sending is on. Every 5 minutes the waiting emails are sent. |
+| `settings.email.switch_is_on` | Sending is on. Waiting emails are sent every 5 minutes. |
 | `settings.email.switch_is_off` | Sending is off. |
 | `settings.email.switch_needs_test` | To turn it on, a test with the saved values must have passed. |
 | `settings.email.turn_on` | Turn sending on |
@@ -469,7 +469,7 @@ The 14 `mail.<event>.label` keys were removed on 14/11/2026.
 | `settings.email.confirm.expired` | Emails that will be marked expired because they waited too long: {n} |
 | `settings.email.confirm.go` | Turn sending on |
 | `settings.email.confirm.cancel` | Cancel |
-| `settings.email.switch.on_done` | Sending is on. At the next run, emails sent: {send}. Marked expired: {expired}. |
+| `settings.email.switch.on_done` | Sending is on. At the next run, emails to be sent: {send}. To be marked expired: {expired}. |
 | `settings.email.switch.off_done` | Sending is off. |
 | `settings.email.switch.need_test` | Sending was not turned on. A test with the saved values must pass first. |
 | `settings.email.error.tenant` | Enter a GUID or a domain name. |
