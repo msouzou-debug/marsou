@@ -1402,7 +1402,12 @@ export const emailOutbox = ecapital.table(
     entityId: text("entity_id"),
     createdAt,
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    // 0037 (ADR-0040): the last send error's sentence, redacted.
     error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    lastErrorCode: text("last_error_code"),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
   },
   (t) => [index("email_outbox_unsent_idx").on(t.createdAt)],
 );

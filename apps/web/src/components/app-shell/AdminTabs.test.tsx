@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("AdminTabs — the Διαχείριση tab strip", () => {
-  it("has four tabs, «Ρόλοι και δικαιώματα» second, after «Χρήστες»", () => {
+  it("has five tabs, «Ρόλοι και δικαιώματα» second, after «Χρήστες»", () => {
     pathname = "/admin/users";
     renderWithIntl(<AdminTabs />);
     const nav = screen.getByRole("navigation", { name: "Ενότητες διαχείρισης" });
@@ -19,6 +19,7 @@ describe("AdminTabs — the Διαχείριση tab strip", () => {
       ["Ρόλοι και δικαιώματα", "/admin/roles"],
       ["Ανάδοχοι", "/admin/contractors"],
       ["eFinance", "/admin/efinance"],
+      ["E-mail", "/admin/mail"],
     ]);
   });
 

@@ -7,7 +7,8 @@
  * |------|--------|------------------------------------------|
  * | —    | —      | The current tab comes from `usePathname()`. |
  *
- * ADR-0029 adds «eFinance» — the administrator's two sync buttons. S24r
+ * ADR-0029 adds «eFinance» — the administrator's two sync buttons. ADR-0040
+ * adds «E-mail» after it — the Microsoft 365 connection and the mail queue. S24r
  * (owner ask, 06/10/2026) adds «Ρόλοι και δικαιώματα» as the second tab,
  * after «Χρήστες»: the page that says what each role sees and does.
  *
@@ -26,7 +27,7 @@ import { useTranslations } from "next-intl";
 
 interface AdminTab {
   href: string;
-  labelKey: "users" | "roles" | "contractors" | "efinance";
+  labelKey: "users" | "roles" | "contractors" | "efinance" | "mail";
 }
 
 const TABS: AdminTab[] = [
@@ -34,6 +35,7 @@ const TABS: AdminTab[] = [
   { href: "/admin/roles", labelKey: "roles" },
   { href: "/admin/contractors", labelKey: "contractors" },
   { href: "/admin/efinance", labelKey: "efinance" },
+  { href: "/admin/mail", labelKey: "mail" },
 ];
 
 export function AdminTabs() {
