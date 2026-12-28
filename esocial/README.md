@@ -319,6 +319,11 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   (8) out of the week's listening items and e-mails it to `SPOKESPERSON_EMAIL` with the Word file. The assistant (`ai.BOARD`)
   picks, sorts and summarises; without it `boardnote.RULES` sorts the headlines. Word is written by hand (no python-docx),
   PDF with reportlab. Search links from Google News are not opened for the article text: those summaries rest on the headline.
+- **v1.44 (28/12/2026).** Listening keeps only news about Cyprus (`LISTEN_CYPRUS_ONLY`, default on): `inbox.cypriot()` keeps an entry when
+  the search named the Organisation or a place in Cyprus, when the outlet is in `LISTEN_OUTLETS` or ends in .cy (read from the `<source url>`
+  of a Google News entry), or when the headline holds a stem in `inbox.CYPRUS`. General keywords are searched together with `inbox.PLACE`.
+  The four default service keywords now carry «ΟΚΥπΥ»; saved lists are not rewritten, the screen marks general words instead. Word tables
+  edit in place. Subjects ignore «ΟΚΥπΥ» when matching (`inbox.needle`).
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -437,8 +442,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.43.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.43.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.43.xlsx` | 230 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.43.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.44.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.44.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.44.xlsx` | 233 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.44.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

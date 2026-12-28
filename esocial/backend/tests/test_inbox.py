@@ -116,7 +116,7 @@ def test_keywords_and_feed(db, monkeypatch):
     monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: calls.append(url) or R())
     monkeypatch.setattr(settings, "listen_feeds", "https://news.example.cy/rss https://down.example.cy/rss")
     first = inbox.collect(db, meta=False)
-    assert first["feeds"] == {"added": 2, "errors": []} and len(calls) == 2  # the weather item does not match; the second feed repeats the first
+    assert first["feeds"] == {"added": 2, "errors": [], "abroad": 0} and len(calls) == 2  # the weather item does not match; the second feed repeats the first
     assert inbox.collect(db, meta=False)["feeds"]["added"] == 0  # nothing is stored twice
     monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: (_ for _ in ()).throw(httpx.ConnectError("down")))
     assert inbox.collect(db, meta=False)["feeds"]["errors"] == ["news.example.cy: ConnectError", "down.example.cy: ConnectError"]
@@ -274,7 +274,7 @@ def test_subject_keywords_and_defaults():
     assert inbox.search_query("Μακάρειο Νοσοκομείο") == '"Μακάρειο Νοσοκομείο"' and inbox.search_query("ΟΚΥπΥ") == '"ΟΚΥπΥ"'
     assert inbox.search_query("Παράπονα ΟΚΥπΥ") == '"ΟΚΥπΥ" Παράπονα' and inbox.search_query("Αποζημίωση από ΟΑΥ ΟΚΥπΥ") == '"ΟΚΥπΥ" Αποζημίωση από ΟΑΥ'
     kw = [k.strip() for k in settings.listen_keywords.split(",")]
-    for must in ("Κέντρα Υγείας", "Διεύθυνση Ψυχικής Υγείας", "Παράπονα ασθενών", "Ασθενοφόρα ΟΚΥπΥ", "Προϋπολογισμός ΟΚΥπΥ", "Νοσηλευτές ΟΚΥπΥ", "Καθαριότητα ΟΚΥπΥ"):
+    for must in ("Κέντρα Υγείας ΟΚΥπΥ", "Διεύθυνση Ψυχικής Υγείας ΟΚΥπΥ", "Παράπονα ασθενών ΟΚΥπΥ", "Ασθενοφόρα ΟΚΥπΥ", "Προϋπολογισμός ΟΚΥπΥ", "Νοσηλευτές ΟΚΥπΥ", "Καθαριότητα ΟΚΥπΥ"):
         assert must in kw
     qs = inbox.searches()
     assert len(kw) == len(set(kw)) <= inbox.MAX_SEARCHES and len(qs) <= 22   # far fewer requests than keywords
@@ -305,7 +305,7 @@ def test_word_lists_and_link_check(login, db, monkeypatch):
     assert r["saved"]
     assert c.post("/api/inbox/link", json={"url": "https://news.example.com/a/1", "save": True}).json()["known"] == r["saved"]
     assert c.put("/api/admin/settings", json={"reset": ["listen_keywords", "listen_topics"]}).status_code == 200
-    assert "Κέντρα Υγείας" in c.get("/api/inbox/words").json()["keywords"]
+    assert "Κέντρα Υγείας ΟΚΥπΥ" in c.get("/api/inbox/words").json()["keywords"]
 
 
 def test_only_public_addresses_are_read():
@@ -343,6 +343,39 @@ def test_refused_search_is_asked_again_and_named(db, monkeypatch):
     monkeypatch.setattr(inbox.time, "sleep", lambda s: None)
     monkeypatch.setattr(inbox, "feed_list", lambda: ["https://news.google.com/rss/search?q=%22SHSO%22&hl=el"])
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: (calls.append(1), R(429 if len(calls) == 1 else 200))[1])
-    assert inbox.collect_feeds(db) == {"added": 0, "errors": []} and len(calls) == 2
+    assert inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 0} and len(calls) == 2
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R(429))
     assert inbox.collect_feeds(db)["errors"] == ['news.google.com ["SHSO"]: HTTP 429']
+
+
+def test_only_news_about_cyprus_is_kept(db, monkeypatch):
+    """A Greek outlet's article on «Κέντρα Υγείας» is dropped; a Cypriot outlet's is kept, and so is any that names a place in Cyprus."""
+    from app.config import settings
+    assert inbox.cypriot("Νέες ώρες στα Κέντρα Υγείας", "www.philenews.com") and inbox.cypriot("x", "news.rik.cy")
+    assert not inbox.cypriot("Νέες ώρες στα Κέντρα Υγείας της Αττικής", "www.iefimerida.gr")
+    assert inbox.cypriot("Ελλείψεις στο Γενικό Νοσοκομείο Λάρνακας", "www.iefimerida.gr") and inbox.cypriot("Τι απαντά ο ΟΚΥπΥ", "")
+    assert not inbox.specific("Κέντρα Υγείας") and inbox.specific("Κέντρα Υγείας ΟΚΥπΥ") and inbox.specific("Μακάρειο Νοσοκομείο")
+    assert all(inbox.specific(w.strip()) for w in type(settings)().listen_keywords.split(","))   # every default keyword is tied to Cyprus
+    assert inbox.needle("Διοικητικό Συμβούλιο ΟΚΥπΥ") == inbox.fold("Διοικητικό Συμβούλιο") and inbox.needle("ΟΚΥπΥ") == "οκυπυ"
+    monkeypatch.setattr(settings, "listen_keywords", "ΟΚΥπΥ, Κέντρα Υγείας")
+    monkeypatch.setattr(settings, "spokesperson_name", "")
+    qs = inbox.searches()
+    monkeypatch.setattr(settings, "listen_keywords", "Κέντρα Υγείας")
+    assert qs == ['"ΟΚΥπΥ"', '("Κέντρα Υγείας") ' + inbox.PLACE]
+    feed = ('<rss><channel>'
+            '<item><guid>cy1</guid><title>Νέες ώρες στα Κέντρα Υγείας - Philenews</title><link>https://news.google.com/a1</link><source url="https://www.philenews.com">Philenews</source></item>'
+            '<item><guid>gr1</guid><title>Νέες ώρες στα Κέντρα Υγείας της Αττικής - iefimerida</title><link>https://news.google.com/a2</link><source url="https://www.iefimerida.gr">iefimerida</source></item>'
+            '<item><guid>gr2</guid><title>Κύπρος: τι αλλάζει στα Κέντρα Υγείας - Greek outlet</title><link>https://news.google.com/a3</link><source url="https://www.example.gr">x</source></item>'
+            '</channel></rss>').encode()
+
+    class R:
+        status_code, content = 200, feed
+        def raise_for_status(self): pass
+    monkeypatch.setattr(settings, "listen_feeds", "")
+    monkeypatch.setattr(inbox, "PAUSE", 0)
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
+    res = inbox.collect_feeds(db)
+    assert res["added"] == 2 and res["abroad"] == 1   # the Greek outlet's article on Attica is not kept
+    monkeypatch.setattr(settings, "listen_cyprus_only", False)
+    assert inbox.collect_feeds(db)["added"] == 1 and inbox.searches() == ['"Κέντρα Υγείας"']
+    db.rollback()

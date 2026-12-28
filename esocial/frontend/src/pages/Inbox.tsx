@@ -274,7 +274,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const tabs: [string, string, number][] = [["open", L("Ανοιχτά", "Open"), open], ["new", L("Νέα", "New"), c.new], ["referred", L("Παραπομπές", "Referred"), c.referred],
     ["answered", L("Απαντημένα", "Answered"), c.answered], ["closed", L("Κλειστά", "Closed"), c.closed], ["all", L("Όλα", "All"), all]];
   const sp = data.spokesperson, hh = sp ? String(sp.hour).padStart(2, "0") + ":00" : "";
-  const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
+  const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.abroad ? L(`, ${x.abroad} εκτός Κύπρου δεν κρατήθηκαν`, `, ${x.abroad} from outside Cyprus not kept`) : "") + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
   return <div className="stack">
     {link && <LinkCheck canSave={data.can_add} onClose={() => setLink(false)} onSaved={load} />}
     <div className="card stack">
@@ -324,11 +324,12 @@ function Words({ onSaved }: { onSaved: () => void }) {
   return <details className="wlwrap">
     <summary>{L(`Λέξεις και θέματα παρακολούθησης (${d.keywords.length} λέξεις, ${d.topics.length} θέματα)`, `Listening keywords and subjects (${d.keywords.length} keywords, ${d.topics.length} subjects)`)}{dirty && <span className="pill review" style={{ marginLeft: 8 }}>{L("Δεν έχει αποθηκευτεί", "Not saved")}</span>}</summary>
     <div className="wlgrid">
-      <WordList label={L("Λέξεις παρακολούθησης", "Listening keywords")} words={kw} onChange={setKw} max={d.max_keywords} readOnly={!d.can_edit}
+      <WordList label={L("Λέξεις παρακολούθησης", "Listening keywords")} words={kw} onChange={setKw} max={d.max_keywords} readOnly={!d.can_edit} places={d.places} fix="ΟΚΥπΥ"
         help={L("Για κάθε λέξη γίνεται αναζήτηση στις ειδήσεις. Τα ονόματα αναζητούνται ακριβώς όπως τα γράφετε. Θέμα μαζί με «ΟΚΥπΥ», π.χ. «Παράπονα ΟΚΥπΥ», φέρνει άρθρα που αναφέρουν τον Οργανισμό και μιλούν για το θέμα.",
-          "Each word is searched for in the news. Names are searched exactly as written. A subject with “ΟΚΥπΥ”, e.g. “Παράπονα ΟΚΥπΥ”, brings articles that name the Organisation and are about that subject.")} />
+          "Each word is searched for in the news. Names are searched exactly as written. A subject with “ΟΚΥπΥ”, e.g. “Παράπονα ΟΚΥπΥ”, brings articles that name the Organisation and are about that subject.")
+          + " " + (d.cyprus_only ? L("Κρατιούνται μόνο άρθρα κυπριακών μέσων, ή άρθρα που αναφέρουν τον Οργανισμό ή τόπο της Κύπρου.", "Only articles from Cypriot outlets, or that name the Organisation or a place in Cyprus, are kept.") : "")} />
       <WordList label={L("Θέματα για φίλτρο", "Subjects to filter by")} words={tp} onChange={setTp} max={d.max_topics} readOnly={!d.can_edit}
-        help={L("Δεν φέρνουν νέα άρθρα. Ταξινομούν όσα έφεραν οι λέξεις: εμφανίζονται ως φίλτρο στη λίστα.", "They bring no new articles. They sort what the keywords brought: they appear as a filter on the list.")} />
+        help={L("Δεν φέρνουν νέα άρθρα. Ταξινομούν όσα έφεραν οι λέξεις: εμφανίζονται ως φίλτρο στη λίστα.", "They bring no new articles. They sort what the keywords brought: they appear as a filter on the list.") + " " + L("Εδώ το «ΟΚΥπΥ» δεν χρειάζεται: όλα τα άρθρα της λίστας αφορούν ήδη τον Οργανισμό. Αν το γράψετε, αγνοείται.", "“ΟΚΥπΥ” is not needed here: every article on the list is already about the Organisation. If written, it is ignored.")} />
     </div>
     {d.can_edit && <div className="row" style={{ marginTop: 10 }}><span className="sp" />{dirty && <button className="btn" onClick={() => { setKw(d.keywords); setTp(d.topics); }}>{L("Αναίρεση αλλαγών", "Undo changes")}</button>}
       <button className="btn p" disabled={!dirty || busy || !kw.length} onClick={save}>{L("Αποθήκευση", "Save")}</button></div>}

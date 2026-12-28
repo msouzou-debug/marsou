@@ -42,6 +42,8 @@ FIELDS: dict[str, tuple] = {
     "listen_keywords": ("listen_keywords", "str", "inbox"),
     "listen_feeds": ("listen_feeds", "str", "inbox"),
     "listen_topics": ("listen_topics", "str", "inbox"),
+    "listen_cyprus_only": ("listen_cyprus_only", "bool", "inbox"),
+    "listen_outlets": ("listen_outlets", "str", "inbox"),
     "spokesperson_name": ("spokesperson_name", "str", "inbox"),
     "spokesperson_email": ("spokesperson_email", "str", "inbox"),
     "brief_daily": ("brief_daily", "bool", "inbox"),
@@ -103,7 +105,7 @@ def check(key: str, value) -> str:
             raise ValueError(f"{key}: {f[3]} to {f[4]}")
         return str(n)
     text = str(value).strip()
-    limit = 6000 if key in ("listen_keywords", "listen_topics") else 2000
+    limit = 6000 if key in ("listen_keywords", "listen_topics", "listen_outlets") else 2000
     if len(text) > limit or any(c in text for c in "\r\n\x00"):
         raise ValueError(f"{key}: one line, up to {limit} characters")
     if kind.startswith("choice:") and text not in kind[7:].split(","):

@@ -83,7 +83,7 @@ class Settings:
         hosp += [f"{a} {t}" for t in ("Λευκωσίας", "Λεμεσού", "Λάρνακας", "Πάφου", "Αμμοχώστου") for a in ("Γενικό Νοσοκομείο", "Γενικού Νοσοκομείου")]
         # Services with a name of their own, then subjects the Organisation is watched for. A subject is written with the
         # Organisation's name ("Παράπονα ΟΚΥπΥ") and is searched as: names the Organisation and is about that subject.
-        own = ["Κέντρα Υγείας", "Διεύθυνση Ψυχικής Υγείας", "Δομές Ψυχικής Υγείας", "Παράπονα ασθενών"]
+        own = ["Κέντρα Υγείας ΟΚΥπΥ", "Διεύθυνση Ψυχικής Υγείας ΟΚΥπΥ", "Δομές Ψυχικής Υγείας ΟΚΥπΥ", "Παράπονα ασθενών ΟΚΥπΥ"]
         subj = ["Πρωτοβάθμια Φροντίδα Υγείας", "Προσωπικοί Ιατροί", "Διακομιδές Ασθενών", "Ασθενοφόρα", "Κεντρική Διοίκηση", "Διοικητικό Συμβούλιο", "Πρόεδρος ΔΣ",
                 "Γενικός Εκτελεστικός Διευθυντής", "Διεύθυνση", "Παράπονα", "Προϋπολογισμός", "Οικονομική Αυτονόμηση", "Έλλειμμα", "Ποιότητα Υπηρεσιών", "Ημερίδα",
                 "Εγκαίνια", "Αναπτυξιακά Έργα", "ΤΑΕΠ", "Λοιμώξεις", "Φαρμακεία", "Φάρμακα", "Μη δικαιούχοι", "Αποζημίωση από ΟΑΥ", "Φαγητό", "Νοσηλευτές", "Καθαριότητα"]
@@ -102,6 +102,12 @@ class Settings:
         self.keydate_days = os.getenv("KEYDATE_DAYS", "7,2")
         self.weekly_summary = _bool("WEEKLY_SUMMARY", "0")
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
+        # Only news about Cyprus: an article is kept when its outlet is Cypriot, or its text names the Organisation or a place in Cyprus.
+        self.listen_cyprus_only = _bool("LISTEN_CYPRUS_ONLY", "1")
+        self.listen_outlets = os.getenv("LISTEN_OUTLETS", "philenews.com, sigmalive.com, politis.com.cy, reporter.com.cy, cyprustimes.com, alphanews.live, omegalive.com.cy, "
+                                        "kathimerini.com.cy, cyprus-mail.com, tothemaonline.com, 24h.com.cy, offsite.com.cy, stockwatch.com.cy, brief.com.cy, dialogos.com.cy, "
+                                        "haravgi.com.cy, cna.org.cy, rik.cy, ant1live.com, newsbomb.com.cy, in-cyprus.com, financialmirror.com, pafospress.com, famagusta.news, "
+                                        "larnakaonline.com.cy, limassoltoday.com.cy, nomisma.com.cy, typos.com.cy, tvonenews.com.cy, cyprusnews.live")
         self.listen_read_pages = os.getenv("LISTEN_READ_PAGES", "true").lower() != "false"   # read the article when a feed gives the headline only
         self.listen_topics = os.getenv("LISTEN_TOPICS", "ΓεΣΥ, ΤΑΕΠ, απεργία, λίστες αναμονής, προσλήψεις, Προσωπικοί Ιατροί, Κέντρα Υγείας, Ψυχικής Υγείας, Ασθενοφόρα, Διακομιδές, "
                                        "Διοικητικό Συμβούλιο, Εκτελεστικός Διευθυντής, Παράπονα, Προϋπολογισμός, Αυτονόμηση, Έλλειμμα, Ποιότητα, Ημερίδα, Εγκαίνια, Αναπτυξιακά, "

@@ -434,3 +434,4 @@ table.t tr.grp td{background:none;border-bottom:0;padding:14px 10px 2px;font-siz
 @media (max-width:760px){.bngrid{grid-template-columns:1fr}.bnitem .row select{max-width:100%}}
 .bnsel{min-width:0;max-width:100%}.bnsel select{max-width:100%}
 @media (max-width:760px){.bnsel{display:block;width:100%}.bnsel select{width:100%;display:block}.bn .btn,.bnbar .btn{white-space:normal}.bnitem .row{flex-wrap:wrap}}
+.wlwarn{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:#FFF6E0;color:#6B4E00}.wlpill{margin-left:8px;font-size:11px}

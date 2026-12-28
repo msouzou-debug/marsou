@@ -61,6 +61,36 @@ AGENT = "Mozilla/5.0 (compatible; eSocial; news reader)"
 PAUSE = 1.5         # seconds between two news searches
 
 
+# Folded stems that place a text in Cyprus: the Organisation, the country, its towns and its hospitals' own names.
+CYPRUS = ("οκυπυ", "okypy", "shso", "οργανισμοσ κρατικων", "κυπρ", "cyprus", "λευκωσ", "λεμεσ", "λαρνακ", "παφο", "αμμοχωστ", "παραλιμν",
+          "τροοδ", "κυπερουντ", "χρυσοχ", "μακαρει", "αθαλασσ", "γεσυ", "nicosia", "limassol", "larnaca", "paphos", "famagusta")
+PLACE = "(Κύπρος OR Κύπρου OR ΟΚΥπΥ OR Λευκωσία OR Λεμεσός OR Λάρνακα OR Πάφος)"   # added to the search for a word that could be anywhere
+
+
+def specific(word: str) -> bool:
+    """A keyword that names the Organisation or a place in Cyprus. One that does not («Κέντρα Υγείας») also finds news from Greece."""
+    t = fold(word)
+    return any(re.search(r"(?<!\w)" + re.escape(c), t) for c in CYPRUS)
+
+
+def outlets() -> list[str]:
+    return [o for o in (re.sub(r"^(https?://)?(www\.)?", "", x.strip().lower()).split("/")[0] for x in settings.listen_outlets.split(",")) if "." in o]
+
+
+def cypriot(text: str, host: str) -> bool:
+    """Is this article about Cyprus? Yes when a Cypriot outlet published it, or when its text names the Organisation or a place in Cyprus."""
+    host = re.sub(r"^www\.", "", (host or "").lower())
+    if host.endswith(".cy") or any(host == o or host.endswith("." + o) for o in outlets()):
+        return True
+    return specific(text)
+
+
+def needle(topic: str) -> str:
+    """A subject as it is looked for in an item: without the Organisation's name, which every item has anyway."""
+    rest = " ".join(p for p in fold(topic).split() if p not in ORG)
+    return rest or fold(topic)
+
+
 def search_query(word: str) -> str:
     """How a keyword is asked of the news search. A name is asked as an exact phrase. A subject written with the Organisation's
     name ("Παράπονα ΟΚΥπΥ") is asked as: the Organisation's name exactly, and the subject loosely, so that «παραπόνων» is found too."""
@@ -93,7 +123,13 @@ def searches() -> list[str]:
             multi.append(search_query(w))
         else:
             names.append(w)
+    wide = [n for n in names if not specific(n)]   # could be anywhere: asked together with a place in Cyprus
+    names = [n for n in names if specific(n)]
     out = [" OR ".join(f'"{n}"' for n in names[i:i + GROUP]) for i in range(0, len(names), GROUP)]
+    if settings.listen_cyprus_only:
+        out += ["(" + " OR ".join(f'"{n}"' for n in wide[i:i + GROUP]) + ") " + PLACE for i in range(0, len(wide), GROUP)]
+    else:
+        out += [" OR ".join(f'"{n}"' for n in wide[i:i + GROUP]) for i in range(0, len(wide), GROUP)]
     for org, subs in single.items():
         for i in range(0, len(subs), GROUP + 2):
             part = subs[i:i + GROUP + 2]
@@ -217,7 +253,9 @@ def parse_feed(data: bytes) -> list[dict]:
         f: dict[str, str] = {}
         for c in e:
             name = local(c)
-            if name == "link" and c.get("href"):
+            if name == "source" and c.get("url"):
+                f["source"] = c.get("url")   # a news search names the outlet that published the article
+            elif name == "link" and c.get("href"):
                 f.setdefault("link", c.get("href"))
             elif name not in f and (c.text or "").strip():
                 f[name] = c.text.strip()
@@ -225,14 +263,14 @@ def parse_feed(data: bytes) -> list[dict]:
         title = plain(f.get("title", ""), 300)
         if not title or not url.startswith(("http://", "https://")):
             continue
-        out.append({"id": f.get("guid") or f.get("id") or url, "title": title, "url": url,
+        out.append({"id": f.get("guid") or f.get("id") or url, "title": title, "url": url, "source": re.sub(r"^https?://([^/]+).*$", r"\1", f.get("source", "")),
                     "text": plain(f.get("description") or f.get("summary") or f.get("content") or "", 800),
                     "at": _when(f.get("pubDate") or f.get("published") or f.get("updated"))})
     return out
 
 
 def collect_feeds(db: Session) -> dict:
-    kws, added, errors, asked, reads = keywords(), 0, [], 0, 0
+    kws, added, errors, asked, reads, abroad = keywords(), 0, [], 0, 0, 0
     proxy = settings.net_proxy or settings.ai_proxy or None
     for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
@@ -240,6 +278,8 @@ def collect_feeds(db: Session) -> dict:
         if searched and asked:
             time.sleep(PAUSE)   # many searches in a row: go gently on the search service
         asked += searched
+        query = unquote(feed.split("q=")[1].split("&")[0]) if searched else ""
+        sure = searched and PLACE not in query and specific(query)
         label = host + (" [" + unquote(feed.split("q=")[1].split("&")[0])[:70] + "]" if searched else "")
         try:
             r = httpx.get(feed, timeout=20, proxy=proxy, trust_env=not proxy, follow_redirects=True, headers={"User-Agent": AGENT})
@@ -276,9 +316,14 @@ def collect_feeds(db: Session) -> dict:
                 if not hit:
                     continue
                 body = x["title"] + ". " + around(text, hit[0])
+            # A search that names the Organisation or a place in Cyprus has already been answered on the whole article. The others
+            # (a general word, a publisher's own feed) are checked here: Cypriot outlet, or the Organisation or a place in the text.
+            if settings.listen_cyprus_only and not sure and not cypriot(body, x.get("source") or ("" if searched else host)):
+                abroad += 1   # published outside Cyprus and names neither the Organisation nor a place in Cyprus
+                continue
             if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):
                 added += 1
-    return {"added": added, "errors": errors}
+    return {"added": added, "errors": errors, "abroad": abroad}
 
 
 # ---------------- Meta: comments under our posts, and posts that tag us (NOT TESTED) ----------------

@@ -93,7 +93,7 @@ def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q:
         needle = inbox.fold(q.strip())
         rows = [r for r in rows if needle in inbox.fold(r.text + " " + r.author)]
     if topic.strip():
-        needle = inbox.fold(topic.strip())
+        needle = inbox.needle(topic.strip())
         rows = [r for r in rows if needle in inbox.fold(r.text)]
     res = {"items": [out(r, user) for r in rows], "counts": counts, "can_add": bool(auth.grant(user, "inbox.reply"))}
     if listen:
@@ -197,7 +197,7 @@ def _split(value: str) -> list[str]:
 
 def _words(user: User) -> dict:
     return {"keywords": _split(settings.listen_keywords), "topics": _split(settings.listen_topics), "max_keywords": inbox.MAX_SEARCHES, "max_topics": 40,
-            "can_edit": _words_ok(user)}
+            "cyprus_only": settings.listen_cyprus_only, "places": list(inbox.CYPRUS), "can_edit": _words_ok(user)}
 
 
 @router.get("/inbox/words")

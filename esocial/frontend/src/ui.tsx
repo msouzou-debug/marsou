@@ -90,25 +90,41 @@ export function More({ items, label }: { items: ([string, () => void, boolean?] 
 
 
 /** A list of words kept as a table: add one or paste many, search, delete. */
-export function WordList({ label, help, words, onChange, max, readOnly }: { label: string; help?: string; words: string[]; onChange: (w: string[]) => void; max: number; readOnly?: boolean }) {
+export function WordList({ label, help, words, onChange, max, readOnly, places, fix }: { label: string; help?: string; words: string[]; onChange: (w: string[]) => void; max: number; readOnly?: boolean; places?: string[]; fix?: string }) {
   const { L } = useApp();
-  const [text, setText] = useState(""); const [q, setQ] = useState("");
+  const [text, setText] = useState(""); const [q, setQ] = useState(""); const [ed, setEd] = useState<[string, string] | null>(null);
   const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ").trim();
-  const fresh = text.split(/[,;\n]/).map(s => s.replace(/\s+/g, " ").trim()).filter(s => s.length >= 3 && s.length <= 80 && !words.some(w => key(w) === key(s)));
+  const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
+  const fresh = text.split(/[,;\n]/).map(tidy).filter(s => s.length >= 3 && s.length <= 80 && !words.some(w => key(w) === key(s)));
   const room = max - words.length;
   const add = () => { if (fresh.length) onChange([...words, ...fresh.filter((s, i) => fresh.findIndex(x => key(x) === key(s)) === i).slice(0, room)]); setText(""); };
   const shown = words.filter(w => !q.trim() || key(w).includes(key(q)));
+  // a word that names neither the Organisation nor a place in Cyprus also finds news from elsewhere
+  const wide = (w: string) => !!places && !places.some(p => (" " + key(w)).includes(" " + p));
+  const edOk = !!ed && tidy(ed[1]).length >= 3 && tidy(ed[1]).length <= 80 && !ed[1].includes(",") && !words.some(w => w !== ed[0] && key(w) === key(ed[1]));
+  const change = (from: string, to: string) => onChange(words.map(w => w === from ? tidy(to) : w));
+  const saveEd = () => { if (ed && edOk) { change(ed[0], ed[1]); setEd(null); } };
+  const nWide = places ? words.filter(wide).length : 0;
   return <div className="wl">
     <div className="row" style={{ alignItems: "baseline" }}><b>{label}</b><span className="small muted">{words.length} / {max}</span></div>
     {help && <p className="small muted" style={{ margin: "2px 0 8px" }}>{help}</p>}
+    {nWide > 0 && <p className="small wlwarn">{L(`${nWide} ${nWide === 1 ? "λέξη είναι γενική" : "λέξεις είναι γενικές"}: δεν ${nWide === 1 ? "αναφέρει" : "αναφέρουν"} τον ΟΚΥπΥ ή τόπο της Κύπρου, οπότε ${nWide === 1 ? "ταιριάζει" : "ταιριάζουν"} και με ειδήσεις άλλων χωρών. Είναι σημειωμένες πιο κάτω.`,
+      `${nWide} ${nWide === 1 ? "keyword is" : "keywords are"} general: no mention of ΟΚΥπΥ or a place in Cyprus, so news from other countries matches too. They are marked below.`)}</p>}
     {!readOnly && <div className="row wladd">
       <input className="w" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }} disabled={room <= 0}
-        placeholder={room <= 0 ? L("Η λίστα είναι γεμάτη", "The list is full") : L("Νέα λέξη ή φράση. Πολλές μαζί, χωρισμένες με κόμμα.", "New word or phrase. Several at once, separated by commas.")} aria-label={L(`Προσθήκη στη λίστα «${label}»`, `Add to “${label}”`)} />
+        placeholder={room <= 0 ? L("Η λίστα είναι γεμάτη", "The list is full") : L("Νέα λέξη ή φράση. Πολλές μαζί, χωρισμένες με κόμμα.", "New word or phrase. Several at once, separated by commas.")} aria-label={L(`Προσθήκη στη λίστα «${label}»`, `Add to the list “${label}”`)} />
       <button type="button" className="btn p" onClick={add} disabled={!fresh.length || room <= 0}>+ {L("Προσθήκη", "Add")}</button></div>}
     {text.trim().length > 0 && !fresh.length && <p className="small muted" style={{ margin: "4px 0 0" }}>{L("Υπάρχει ήδη, ή είναι κάτω από 3 χαρακτήρες.", "Already listed, or shorter than 3 characters.")}</p>}
     {words.length > 10 && <input className="w wlq" value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση στη λίστα", "Search the list")} aria-label={L("Αναζήτηση στη λίστα", "Search the list")} />}
     <div className="wlbox"><table><tbody>
-      {shown.map(w => <tr key={w}><td>{w}</td>{!readOnly && <td><button type="button" className="btn sm d" onClick={() => onChange(words.filter(x => x !== w))} aria-label={L(`Διαγραφή: ${w}`, `Delete: ${w}`)}>{L("Διαγραφή", "Delete")}</button></td>}</tr>)}
+      {shown.map(w => ed && ed[0] === w ? <tr key={w}><td><input className="w" autoFocus value={ed[1]} maxLength={80} onChange={e => setEd([w, e.target.value])} aria-label={L(`Αλλαγή: ${w}`, `Edit: ${w}`)}
+        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); saveEd(); } if (e.key === "Escape") setEd(null); }} />
+        {!edOk && <div className="small muted">{L("3 έως 80 χαρακτήρες, χωρίς κόμμα, και να μην υπάρχει ήδη.", "3 to 80 characters, no comma, and not already listed.")}</div>}</td>
+        <td><button type="button" className="btn sm p" disabled={!edOk} onClick={saveEd}>OK</button> <button type="button" className="btn sm" onClick={() => setEd(null)}>{L("Άκυρο", "Cancel")}</button></td></tr>
+        : <tr key={w}><td>{w}{wide(w) && <span className="pill review wlpill">{L("γενική", "general")}</span>}</td>
+          {!readOnly && <td>{wide(w) && fix && <><button type="button" className="btn sm" onClick={() => change(w, w + " " + fix)} disabled={words.some(x => key(x) === key(w + " " + fix))}>+ {fix}</button>{" "}</>}
+            <button type="button" className="btn sm" onClick={() => setEd([w, w])} aria-label={L(`Αλλαγή: ${w}`, `Edit: ${w}`)}>{L("Αλλαγή", "Edit")}</button>{" "}
+            <button type="button" className="btn sm d" onClick={() => onChange(words.filter(x => x !== w))} aria-label={L(`Διαγραφή: ${w}`, `Delete: ${w}`)}>{L("Διαγραφή", "Delete")}</button></td>}</tr>)}
       {!shown.length && <tr><td className="muted">{words.length ? L("Καμία λέξη δεν ταιριάζει.", "No word matches.") : L("Η λίστα είναι άδεια.", "The list is empty.")}</td></tr>}
     </tbody></table></div>
   </div>;

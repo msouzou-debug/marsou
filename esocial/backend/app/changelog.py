@@ -1,6 +1,13 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.44", "date": "2026-12-28",
+     "el": ["Η Παρακολούθηση αναφορών κρατά μόνο ειδήσεις που αφορούν την Κύπρο: άρθρα κυπριακών μέσων, ή άρθρα που αναφέρουν τον Οργανισμό ή τόπο της Κύπρου.",
+            "Οι λέξεις και τα θέματα παρακολούθησης αλλάζουν επιτόπου με το κουμπί «Αλλαγή».",
+            "Οι γενικές λέξεις, χωρίς «ΟΚΥπΥ» ή τόπο της Κύπρου, σημειώνονται και διορθώνονται με το «+ ΟΚΥπΥ»."],
+     "en": ["Listening keeps only news about Cyprus: articles from Cypriot outlets, or that name the Organisation or a place in Cyprus.",
+            "Listening keywords and subjects are edited in place with the “Edit” button.",
+            "General keywords, with no “ΟΚΥπΥ” or place in Cyprus, are marked and fixed with “+ ΟΚΥπΥ”."]},
     {"v": "1.43", "date": "2026-12-28",
      "el": ["Νέα καρτέλα «Σημείωμα ΔΣ» στον Εκπρόσωπο Τύπου: το εβδομαδιαίο σημείωμα για το Διοικητικό Συμβούλιο ετοιμάζεται κάθε Πέμπτη από την Παρακολούθηση αναφορών.",
             "Το προσχέδιο διορθώνεται στην οθόνη και κατεβαίνει σε Word, σε PDF ή ως πρόχειρο email για το Outlook.",
