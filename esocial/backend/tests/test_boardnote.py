@@ -103,3 +103,22 @@ def test_thursday_draft_goes_to_the_spokesperson_once(db, monkeypatch):
     db.query(BoardNote).delete()
     assert boardnote.auto(db, early.replace(hour=9)) is None
     db.rollback()
+
+
+def test_draft_subject_keeps_its_spaces():
+    """Outlook joined «αναφορικά με» into one word: no encoded piece of the subject may start or end with a space."""
+    import base64
+    import email
+    import re
+    from email.message import EmailMessage
+
+    from app import mailer
+    s = "28.12.2026 Ενημερωτικό εβδομαδιαίο σημείωμα αναφορικά με τα σημαντικότερα ζητήματα που απασχόλησαν τον Οργανισμό"
+    m = EmailMessage()
+    m["Subject"], m["X-Unsent"] = s, "1"
+    m.set_content("κείμενο")
+    raw = mailer.draft_bytes(m)
+    pieces = [base64.b64decode(p).decode() for p in re.findall(rb"=\?utf-8\?b\?([^?]+)\?=", raw.split(b"\n\n")[0])]
+    assert "".join(pieces) == s and all(p == p.strip() for p in pieces) and all(len(l) <= 76 for l in raw.split(b"\n\n")[0].split(b"\n"))
+    back = email.message_from_bytes(raw, policy=email.policy.default)
+    assert back["Subject"] == s and back["X-Unsent"] == "1" and "κείμενο" in back.get_content()

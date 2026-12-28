@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, boardnote
+from .. import audit, auth, boardnote, mailer
 from ..common import iso, today
 from ..config import settings
 from ..db import get_db, now
@@ -127,7 +127,7 @@ def as_mail(nid: int, user: User = Depends(view), db: Session = Depends(get_db))
     msg.set_content("Καλημέρα σας,\n\nΕπισυνάπτεται το ενημερωτικό σημείωμα για τα σημαντικότερα ζητήματα που απασχόλησαν τον Οργανισμό κατά την εβδομάδα "
                     f"{boardnote.dmy(n.week_start)} – {boardnote.dmy(n.week_end)}.\n\nΜε εκτίμηση,\n", charset="utf-8")
     msg.add_attachment(boardnote.docx(n), maintype="application", subtype="vnd.openxmlformats-officedocument.wordprocessingml.document", filename=boardnote.file_name(n, "docx"))
-    return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="simeioma-{n.week_end.isoformat()}.eml"'})
+    return Response(mailer.draft_bytes(msg), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="simeioma-{n.week_end.isoformat()}.eml"'})
 
 
 @router.get("/board-notes/{nid}/candidates")

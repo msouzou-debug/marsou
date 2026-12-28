@@ -12,6 +12,26 @@ from .models import EmailOutbox
 log = logging.getLogger("esocial.mail")
 
 
+def draft_bytes(msg: EmailMessage) -> bytes:
+    """The message as a file for Outlook. A long Greek subject is cut into encoded pieces; Outlook drops a space that stands
+    at the edge of a piece and joins two words («αναφορικάμε»). Here the pieces are cut inside words, never at a space."""
+    import base64
+    import re
+
+    raw, subject = msg.as_bytes(), str(msg["Subject"] or "")
+    if subject.isascii():
+        return raw
+    parts, cur = [], ""
+    for ch in subject:
+        if len((cur + ch).encode()) > 36 and ch != " " and not cur.endswith(" "):
+            parts.append(cur)
+            cur = ""
+        cur += ch
+    parts.append(cur)
+    line = b"Subject: " + b"\n ".join(b"=?utf-8?b?" + base64.b64encode(p.encode()) + b"?=" for p in parts)
+    return re.sub(rb"(?m)^Subject:.*(?:\r?\n[ \t].*)*", lambda _: line, raw, count=1)
+
+
 FOOTER = "\n\n--\nΑυτόματο μήνυμα από το eSocial · Οργανισμός Κρατικών Υπηρεσιών Υγείας (ΟΚΥπΥ)\nAutomatic message from eSocial · State Health Services Organisation (SHSO)"
 
 

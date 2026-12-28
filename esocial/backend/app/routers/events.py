@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, auth, convert, mailfile, rules
+from .. import audit, auth, convert, mailer, mailfile, rules
 from .. import inbox as listen
 from ..common import TZ, asset_out, iso
 from ..config import settings
@@ -612,7 +612,7 @@ def invitation(eid: int, lang: str = "el", only: str = "", attach: bool = True, 
     e.attendees = [{**a, "mailed": a.get("mailed") or today} if a.get("email") in to else a for a in (e.attendees or [])]   # a new list, so that the change is saved
     audit.log(db, user, "event.invitation", "event", e.id, None, {"addresses": len(to), "lang": lang, "only_new": only == "new", "files": len(files)})
     db.commit()
-    return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
+    return Response(mailer.draft_bytes(msg), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="invitation-{e.id}.eml"'})
 
 
 @router.get("/events/{eid}/reminder")
@@ -642,7 +642,7 @@ def reminder(eid: int, who: str, lang: str = "el", user: User = Depends(edit), d
     msg.set_content(text, charset="utf-8")
     audit.log(db, user, "event.reminder", "event", e.id, None, {"actions": len(mine), "lang": lang})   # no names
     db.commit()
-    return Response(msg.as_bytes(), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="reminder-{e.id}.eml"'})
+    return Response(mailer.draft_bytes(msg), media_type="message/rfc822", headers={"Content-Disposition": f'attachment; filename="reminder-{e.id}.eml"'})
 
 
 @router.get("/events/{eid}/checklist.xlsx")

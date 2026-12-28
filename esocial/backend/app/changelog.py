@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.47", "date": "2026-12-28",
+     "el": ["Στα πρόχειρα email για το Outlook (σημείωμα ΔΣ, πρόσκληση και υπενθύμιση εκδήλωσης) το θέμα δεν ενώνει πια δύο λέξεις σε μία."],
+     "en": ["In the Outlook draft e-mails (Board note, event invitation and reminder) the subject no longer joins two words into one."]},
     {"v": "1.46", "date": "2026-12-28",
      "el": ["Κάθε άρθρο της Παρακολούθησης αναφορών ελέγχεται πλέον για την Κύπρο, όποια λέξη κι αν το έφερε: κρατιέται αν είναι από κυπριακό μέσο ή αν ο τίτλος αναφέρει τον Οργανισμό ή τόπο της Κύπρου."],
      "en": ["Every Listening article is now checked for Cyprus, whichever keyword brought it: kept if a Cypriot outlet published it or the headline names the Organisation or a place in Cyprus."]},
