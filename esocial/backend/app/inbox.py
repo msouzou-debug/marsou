@@ -51,12 +51,16 @@ def topics() -> list[str]:
     return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:20]
 
 
+MAX_SEARCHES = 40   # news searches per collection, one per keyword
+
+
 def feed_list() -> list[str]:
-    """The configured feeds, plus a Google News search for the spokesperson's name when one is set."""
+    """The configured feeds, plus a Google News search for every keyword and for the spokesperson's name.
+    So a word added to the keywords is also searched for: nobody has to build a feed address by hand."""
     out = settings.listen_feeds.split()
-    name = settings.spokesperson_name.strip()
-    if name:
-        out.append("https://news.google.com/rss/search?q=" + quote('"' + name + '"') + "&hl=el&gl=CY&ceid=CY:el")
+    words = [w.strip() for w in settings.listen_keywords.split(",")] + [settings.spokesperson_name.strip()]
+    for w in list(dict.fromkeys(w for w in words if len(w) >= 3))[:MAX_SEARCHES]:
+        out.append("https://news.google.com/rss/search?q=" + quote('"' + w + '"') + "&hl=el&gl=CY&ceid=CY:el")
     return list(dict.fromkeys(out))
 
 

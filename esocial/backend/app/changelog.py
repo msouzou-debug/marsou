@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.38", "date": "2026-12-28",
+     "el": ["Παρακολούθηση αναφορών: γίνεται αναζήτηση στις ειδήσεις για κάθε λέξη παρακολούθησης, όχι μόνο για «ΟΚΥπΥ».",
+            "Στις αρχικές λέξεις προστέθηκαν τα νοσοκομεία, ώστε να βρίσκονται άρθρα που αναφέρουν μόνο το νοσοκομείο."],
+     "en": ["Listening: the news is searched for every listening keyword, not only for “ΟΚΥπΥ”.",
+            "The hospitals were added to the starting keywords, so articles that name only the hospital are found."]},
     {"v": "1.37", "date": "2026-12-28",
      "el": ["Παρακολούθηση αναφορών: δεν χάνονται πια τα άρθρα που αναφέρουν τον Οργανισμό μόνο στο κείμενο και όχι στον τίτλο."],
      "en": ["Listening: articles that name the Organisation only in their text, not in the headline, are no longer dropped."]},

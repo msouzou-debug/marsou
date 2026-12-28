@@ -77,7 +77,11 @@ class Settings:
         self.patient_rights_email = os.getenv("PATIENT_RIGHTS_EMAIL", "")  # where a referral is sent; empty = recorded only
         self.tone_auto = _bool("TONE_AUTO", "1")  # the assistant rates the tone of new items; only the text is sent
         self.inbox_keep_months = int(os.getenv("INBOX_KEEP_MONTHS", "12"))  # answered and closed items are deleted after this
-        self.listen_keywords = os.getenv("LISTEN_KEYWORDS", "ΟΚΥπΥ, OKYPY, SHSO, Οργανισμός Κρατικών Υπηρεσιών Υγείας")
+        # The Organisation and its hospitals, as the press writes them. Greek names in the two forms that turn up most (το / του).
+        hosp = ["Μακάρειο Νοσοκομείο", "Μακαρείου Νοσοκομείου", "Νοσοκομείο Τροόδους", "Νοσοκομείου Τροόδους", "Νοσοκομείο Αθαλάσσας", "Νοσοκομείου Αθαλάσσας",
+                "Νοσοκομείο Πόλεως Χρυσοχούς", "Νοσοκομείου Πόλεως Χρυσοχούς", "Νοσοκομείο Πόλης Χρυσοχούς"]
+        hosp += [f"{a} {t}" for t in ("Λευκωσίας", "Λεμεσού", "Λάρνακας", "Πάφου", "Αμμοχώστου") for a in ("Γενικό Νοσοκομείο", "Γενικού Νοσοκομείου")]
+        self.listen_keywords = os.getenv("LISTEN_KEYWORDS", ", ".join(["ΟΚΥπΥ", "OKYPY", "SHSO", "Οργανισμός Κρατικών Υπηρεσιών Υγείας"] + hosp))
         # The spokesperson: daily media brief, alert on a negative item, own name watched in the news.
         self.spokesperson_name = os.getenv("SPOKESPERSON_NAME", "")
         self.spokesperson_email = os.getenv("SPOKESPERSON_EMAIL", "")

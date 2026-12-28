@@ -112,4 +112,5 @@ def test_topics_and_name_feed(login, db, monkeypatch):
     assert inbox.matches("Δηλώσεις του Χαράλαμπου Δοκιμίδη", inbox.keywords()) is False  # another case of the name does not match
     assert inbox.matches("Ο Χαράλαμπος Δοκιμίδης δήλωσε", inbox.keywords())
     feeds = inbox.feed_list()
-    assert feeds[0] == "https://news.example.cy/rss" and feeds[1].startswith("https://news.google.com/rss/search?q=%22") and len(feeds) == 2
+    assert feeds[0] == "https://news.example.cy/rss" and feeds[1].startswith("https://news.google.com/rss/search?q=%22") and feeds[-1].endswith("%22&hl=el&gl=CY&ceid=CY:el")
+    assert "%CE%94%CE%BF%CE%BA%CE%B9%CE%BC%CE%AF%CE%B4%CE%B7%CF%82" in feeds[-1]   # the spokesperson's name is searched too, after the keywords

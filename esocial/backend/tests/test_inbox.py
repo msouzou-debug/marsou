@@ -91,6 +91,7 @@ def test_add_by_hand(login, db):
 
 
 def test_keywords_and_feed(db, monkeypatch):
+    monkeypatch.setattr(inbox, "MAX_SEARCHES", 0)   # this test is about the configured feeds only
     kws = inbox.keywords()
     assert inbox.matches("Νέα από τον οκυπυ σήμερα", kws) and inbox.matches("Statement by SHSO.", kws)
     assert not inbox.matches("A day at the fishsoup festival", kws)  # no match inside another word
@@ -241,6 +242,7 @@ def test_search_feed_keeps_articles_that_name_us_only_in_the_text(db, monkeypatc
             pass
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
     try:
+        monkeypatch.setattr(inbox, "MAX_SEARCHES", 0)
         monkeypatch.setattr(inbox.settings, "spokesperson_name", "")
         monkeypatch.setattr(inbox.settings, "listen_feeds", "https://www.example.com/rss")
         assert inbox.collect_feeds(db)["added"] == 0        # an ordinary feed: the headline has to carry a keyword
@@ -250,3 +252,16 @@ def test_search_feed_keeps_articles_that_name_us_only_in_the_text(db, monkeypatc
         for i in db.query(InboxItem).filter(InboxItem.url == "https://news.example/zz-1"):
             db.delete(i)
         db.commit()
+
+
+def test_every_keyword_is_searched_in_the_news(monkeypatch):
+    """A hospital named in the keywords gets its own news search, so an article that names only the hospital is found."""
+    assert "Μακάρειο Νοσοκομείο" in settings.listen_keywords and "Γενικού Νοσοκομείου Λευκωσίας" in settings.listen_keywords
+    monkeypatch.setattr(inbox.settings, "listen_feeds", "https://www.example.com/rss")
+    monkeypatch.setattr(inbox.settings, "listen_keywords", "ΟΚΥπΥ, Μακάρειο Νοσοκομείο, ab, ΟΚΥπΥ")
+    monkeypatch.setattr(inbox.settings, "spokesperson_name", "")
+    feeds = inbox.feed_list()
+    assert feeds[0] == "https://www.example.com/rss" and len(feeds) == 3 and all(f.startswith("https://news.google.com/rss/search?q=%22") for f in feeds[1:])
+    assert "%CE%9C%CE%B1%CE%BA%CE%AC%CF%81%CE%B5%CE%B9%CE%BF%20%CE%9D" in feeds[2]
+    monkeypatch.setattr(inbox.settings, "listen_keywords", ", ".join(f"λέξη{n}" for n in range(60)))
+    assert len(inbox.feed_list()) == 1 + inbox.MAX_SEARCHES
