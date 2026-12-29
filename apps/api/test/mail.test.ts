@@ -207,7 +207,7 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       const id = await queue("waiting@ecapital.test", "waiting");
       const before = await row(id);
       const pass = await built.mail.drain({ ids: [id] });
-      expect(pass).toEqual({ claimed: 0, sent: 0, failed: 0, retrying: 0 });
+      expect(pass).toEqual({ claimed: 0, sent: 0, failed: 0, skipped: 0, retrying: 0 });
       expect(await row(id)).toEqual(before);
     });
 
@@ -239,7 +239,7 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       const b = await queue("two@ecapital.test", "b");
       const tokensBefore = built.client.tokenRequests;
       const pass = await built.mail.drain({ ids: [a, b] });
-      expect(pass).toEqual({ claimed: 2, sent: 2, failed: 0, retrying: 0 });
+      expect(pass).toEqual({ claimed: 2, sent: 2, failed: 0, skipped: 0, retrying: 0 });
       expect(built.client.tokenRequests - tokensBefore).toBeLessThanOrEqual(1);
       const mail = graph.sent.find((m) => m.body.message.toRecipients[0].emailAddress.address === "one@ecapital.test");
       expect(mail?.body.message.subject).toBe("Θέμα a");
@@ -345,6 +345,42 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       expect(again.status).toBe(422);
       expect(again.body.key).toBe("errors.mailAlreadySent");
       expect((await request(server).post("/admin/mail/outbox/not-a-uuid/retry").set(bearer(token))).status).toBe(404);
+    });
+
+    it("skips a message older than seven days, shows it, and «Επανάληψη» sends it after all", async () => {
+      const old = await queue("old@ecapital.test", "old");
+      const recent = await queue("recent@ecapital.test", "recent");
+      const leased = await queue("leased@ecapital.test", "leased");
+      await owner.query("update ecapital.email_outbox set created_at = now() - interval '7 days 1 hour' where id = $1", [old]);
+      await owner.query("update ecapital.email_outbox set created_at = now() - interval '6 days 23 hours' where id = $1", [recent]);
+      // Old, but not due: a retry's wait or another pass's lease is left alone.
+      await owner.query(
+        "update ecapital.email_outbox set created_at = now() - interval '30 days', next_attempt_at = now() + interval '10 minutes' where id = $1",
+        [leased],
+      );
+      const pass = await built.mail.drain({ ids: [old, recent, leased] });
+      expect(pass).toEqual({ claimed: 1, sent: 1, failed: 0, skipped: 1, retrying: 0 });
+      const addressed = (to: string) =>
+        graph.sent.filter((m) => m.body.message.toRecipients[0].emailAddress.address === to).length;
+      expect(addressed("old@ecapital.test")).toBe(0);
+      expect(addressed("recent@ecapital.test")).toBe(1);
+      expect(await row(old)).toMatchObject({ sent_at: null, failed_at: null, attempts: 0 });
+      const { rows: untouched } = await owner.query("select skipped_at from ecapital.email_outbox where id = $1", [leased]);
+      expect(untouched[0].skipped_at).toBeNull();
+
+      const token = await tokenFor(built.app, USERS.admin);
+      const server = built.app.getHttpServer();
+      const page = await request(server).get("/admin/mail").set(bearer(token));
+      expect(page.body.counts.skipped).toBeGreaterThanOrEqual(1);
+      const listed = page.body.failures.find((f: { id: string }) => f.id === old);
+      expect(listed).toMatchObject({ state: "skipped", failedAt: null, nextAttemptAt: null });
+      expect(listed.skippedAt).not.toBeNull();
+
+      // Skipped once: a second pass leaves it.
+      expect((await built.mail.drain({ ids: [old] })).skipped).toBe(0);
+      expect((await request(server).post(`/admin/mail/outbox/${old}/retry`).set(bearer(token))).status).toBe(200);
+      expect(await built.mail.drain({ ids: [old] })).toMatchObject({ sent: 1, skipped: 0 });
+      expect(addressed("old@ecapital.test")).toBe(1);
     });
 
     it("the requeue function refuses anybody but the administrator, in the database too", async () => {

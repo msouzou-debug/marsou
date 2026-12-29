@@ -39,7 +39,7 @@
  */
 import { useTranslations } from "next-intl";
 import { AlertTriangle, CircleCheck, CircleSlash, LoaderCircle } from "lucide-react";
-import type { MailOutboxFailure, MailSettings, MailTestResult } from "@ecapital/shared";
+import { MAIL_MAX_AGE_DAYS, type MailOutboxFailure, type MailSettings, type MailTestResult } from "@ecapital/shared";
 import { KpiTile } from "@/components/kpi-tile";
 import { formatDate, formatDateTime, formatInt } from "@/lib/format";
 
@@ -253,11 +253,13 @@ export function MailAdmin({
       {/* The queue. */}
       <div className="grid gap-s-3">
         <h2 className="text-fs-16 font-bold text-k-ink">{t("queueTitle")}</h2>
-        <div className="grid gap-s-3 tablet:grid-cols-3">
+        <div className="grid gap-s-3 tablet:grid-cols-4">
           <KpiTile label={t("pending")} value={formatInt(data.counts.pending)} />
           <KpiTile label={t("sent")} value={formatInt(data.counts.sent)} />
           <KpiTile label={t("failed")} value={formatInt(data.counts.failed)} />
+          <KpiTile label={t("skipped")} value={formatInt(data.counts.skipped)} />
         </div>
+        <p className="text-fs-14 text-k-text">{t("skipHelp", { days: MAIL_MAX_AGE_DAYS })}</p>
 
         <h3 className="text-fs-14 font-bold text-k-ink">{t("failuresTitle")}</h3>
         {requeueError && (
@@ -304,14 +306,21 @@ function FailureRow({
         <p className="text-k-text">
           {t("failureTo", { to: failure.toEmail })} · {t("attempts", { count: failure.attempts })}
         </p>
-        <p className="text-k-red">
-          {failure.lastErrorCode ? `${failure.lastErrorCode}: ` : ""}
-          {failure.lastError ?? ""}
-        </p>
+        {(failure.lastErrorCode || failure.lastError) && (
+          <p className="text-k-red">
+            {failure.lastErrorCode ? `${failure.lastErrorCode}: ` : ""}
+            {failure.lastError ?? ""}
+          </p>
+        )}
         <p className="text-k-text">
           {failure.state === "failed"
             ? t("stateFailed", { when: formatDateTime(failure.failedAt ?? failure.createdAt) })
-            : t("stateRetrying", { when: formatDateTime(failure.nextAttemptAt ?? failure.createdAt) })}
+            : failure.state === "skipped"
+              ? t("stateSkipped", {
+                  created: formatDateTime(failure.createdAt),
+                  when: formatDateTime(failure.skippedAt ?? failure.createdAt),
+                })
+              : t("stateRetrying", { when: formatDateTime(failure.nextAttemptAt ?? failure.createdAt) })}
         </p>
       </div>
       <button

@@ -65,7 +65,8 @@ describe("migrations", () => {
     expect(result.applied).toContain("0035_permit_handback");
     expect(result.applied).toContain("0036_approver_eligibility");
     expect(result.applied).toContain("0037_email_outbox_delivery");
-    expect(result.lastMigrationId).toBe("0037_email_outbox_delivery");
+    expect(result.applied).toContain("0038_email_outbox_skip_stale");
+    expect(result.lastMigrationId).toBe("0038_email_outbox_skip_stale");
 
     const client = new Client({ connectionString: targetUrl });
     await client.connect();
@@ -1514,6 +1515,8 @@ describe("migrations", () => {
         "email_mark_sent",
         "email_outbox_requeue",
         "email_release",
+        // 0038
+        "email_skip_stale",
       ]);
       expect(before.fns.every((f) => f.definer)).toBe(true);
       // Still only 0011's read policy: the administrator's and the auditor's, and no write policy at all.
@@ -1521,6 +1524,19 @@ describe("migrations", () => {
       expect(before.policies[0]).toMatchObject({ policyname: "email_outbox_read", cmd: "SELECT" });
       await client.query(file!.sql);
       expect(await state()).toEqual(before);
+
+      // 0038 replaces two of those functions; running it again puts its own
+      // versions back, moves no policy and changes nothing else.
+      const skip = readMigrations().find((m) => m.id === "0038_email_outbox_skip_stale");
+      expect(skip).toBeDefined();
+      await client.query(skip!.sql);
+      await client.query(skip!.sql);
+      expect(await state()).toEqual(before);
+      const { rows: claim } = await client.query<{ src: string }>(
+        `select p.prosrc as src from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'ecapital' and p.proname = 'email_claim_due'`,
+      );
+      expect(claim[0].src).toContain("skipped_at is null");
     } finally {
       await client.end();
     }

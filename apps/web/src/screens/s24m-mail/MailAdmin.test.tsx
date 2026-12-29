@@ -26,7 +26,7 @@ describe("MailAdmin (S24m, ADR-0040)", () => {
     expect(screen.getByTestId("mail-tenant")).toHaveTextContent("Δεν ορίστηκε");
     expect(screen.getByText(/\/etc\/ecapital\/api\.env/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Δοκιμή" })).toBeDisabled();
-    expect(screen.getByText("Δεν υπάρχουν αποτυχίες.")).toBeInTheDocument();
+    expect(screen.getByText("Δεν υπάρχουν αποτυχίες ή παραλείψεις.")).toBeInTheDocument();
   });
 
   it("keeps one filled blue button, «Δοκιμή», and calls it", () => {
@@ -80,11 +80,17 @@ describe("MailAdmin (S24m, ADR-0040)", () => {
     expect(screen.getByText("128")).toBeInTheDocument();
     const list = screen.getByTestId("mail-failures");
     const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("ErrorInvalidRecipients: At least one recipient is not valid.");
     expect(rows[0]).toHaveTextContent("Δεν θα ξαναδοκιμαστεί αυτόματα.");
     expect(rows[1]).toHaveTextContent("2 προσπάθειες");
     expect(rows[1]).toHaveTextContent("Νέα προσπάθεια");
+    // Owner decision 29/12/2026: an old message is skipped, stays visible, and can still be sent.
+    expect(screen.getByText("Παραλείφθηκαν")).toBeInTheDocument();
+    expect(screen.getByText(/πάνω από 7 ημέρες δεν στέλνεται/)).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("επειδή ήταν παλιό");
+    expect(rows[2]).not.toHaveTextContent("Νέα προσπάθεια");
+    expect(within(rows[2]).getByRole("button", { name: /^Επανάληψη/ })).toBeEnabled();
     fireEvent.click(within(rows[0]).getByRole("button", { name: /^Επανάληψη/ }));
     expect(onRequeue).toHaveBeenCalledWith(buildMailFailure().id);
   });

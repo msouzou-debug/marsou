@@ -16,6 +16,7 @@ export function buildMailFailure(overrides: Partial<MailOutboxFailure> = {}): Ma
     lastError: "At least one recipient is not valid.",
     createdAt: "2026-12-27T08:00:00.000Z",
     failedAt: "2026-12-27T08:01:00.000Z",
+    skippedAt: null,
     nextAttemptAt: null,
     ...overrides,
   };
@@ -35,7 +36,7 @@ export function buildMailSettings(overrides: Partial<MailSettings> = {}): MailSe
     sendEnabled: true,
     proxySet: false,
     issues: [],
-    counts: { pending: 3, sent: 128, failed: 1 },
+    counts: { pending: 3, sent: 128, failed: 1, skipped: 1 },
     failures: [
       buildMailFailure(),
       buildMailFailure({
@@ -49,6 +50,16 @@ export function buildMailSettings(overrides: Partial<MailSettings> = {}): MailSe
         lastError: "Try again later.",
         failedAt: null,
         nextAttemptAt: "2026-12-28T09:15:00.000Z",
+      }),
+      buildMailFailure({
+        id: "00000000-0000-4000-8000-0000000000f3",
+        state: "skipped",
+        attempts: 0,
+        lastErrorCode: null,
+        lastError: null,
+        createdAt: "2026-11-20T08:00:00.000Z",
+        failedAt: null,
+        skippedAt: "2026-12-28T07:00:00.000Z",
       }),
     ],
     ...overrides,
@@ -66,7 +77,7 @@ export function buildMailSettingsNotConfigured(overrides: Partial<MailSettings> 
     secretExpires: null,
     secretExpiresInDays: null,
     sendEnabled: false,
-    counts: { pending: 42, sent: 0, failed: 0 },
+    counts: { pending: 42, sent: 0, failed: 0, skipped: 0 },
     failures: [],
     ...overrides,
   });

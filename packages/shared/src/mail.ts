@@ -16,11 +16,14 @@ export const MailSettingsIssue = z.enum([
 ]);
 export type MailSettingsIssue = z.infer<typeof MailSettingsIssue>;
 
-/** One queued e-mail that has not gone: refused for good, or waiting to be tried again. */
+/** A queued e-mail older than this is skipped, not sent (owner decision 29/12/2026). */
+export const MAIL_MAX_AGE_DAYS = 7;
+
+/** One queued e-mail that has not gone: refused for good, waiting to be tried again, or skipped for its age. */
 export const MailOutboxFailure = z.object({
   id: z.string().uuid(),
-  /** failed: Microsoft refused it and it will not be tried again on its own. retrying: it will. */
-  state: z.enum(["failed", "retrying"]),
+  /** failed: Microsoft refused it and it will not be tried again on its own. retrying: it will. skipped: it waited more than MAIL_MAX_AGE_DAYS. */
+  state: z.enum(["failed", "retrying", "skipped"]),
   toEmail: z.string(),
   subject: z.string(),
   entityType: z.string(),
@@ -31,6 +34,7 @@ export const MailOutboxFailure = z.object({
   lastError: z.string().nullable(),
   createdAt: z.string(),
   failedAt: z.string().nullable(),
+  skippedAt: z.string().nullable(),
   nextAttemptAt: z.string().nullable(),
 });
 export type MailOutboxFailure = z.infer<typeof MailOutboxFailure>;
@@ -40,6 +44,8 @@ export const MailOutboxCounts = z.object({
   pending: z.number().int().nonnegative(),
   sent: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
+  /** Never sent: waited more than MAIL_MAX_AGE_DAYS. */
+  skipped: z.number().int().nonnegative(),
 });
 export type MailOutboxCounts = z.infer<typeof MailOutboxCounts>;
 

@@ -5,7 +5,7 @@
  * MSGRAPH_SEND_ENABLED is on, take a small batch of due rows off
  * `email_outbox`, send each through Graph, and write down what happened.
  * Like the eArchive sender (ADR-0023) it runs with no caller and no row
- * policy, so every write to the queue goes through migration 0037's
+ * policy, so every write to the queue goes through migration 0037's (and 0038's)
  * SECURITY DEFINER functions over the unscoped pool.
  *
  *   sent            sent_at.
@@ -15,7 +15,10 @@
  *                   the mailbox is being throttled, not the one message, so
  *                   the rest of the batch is released untouched.
  *   anything else   back to waiting at 1, 5, 15, 60 minutes, then hourly.
- *                   Never dropped.
+ *   too old         skipped_at: a message that has waited more than
+ *                   MAIL_MAX_AGE_DAYS is passed over, not delivered late
+ *                   (owner decision 29/12/2026, 0038). The row stays, and
+ *                   «Επανάληψη» sends it after all.
  *
  * Language: the outbox holds every message in Greek and in English. eCapital
  * keeps no language preference per person, so the Greek is sent — the
@@ -28,7 +31,7 @@
  */
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
-import type { MailOutboxFailure, MailSettings, MailTestResult } from "@ecapital/shared";
+import { MAIL_MAX_AGE_DAYS, type MailOutboxFailure, type MailSettings, type MailTestResult } from "@ecapital/shared";
 import { eq, sql } from "drizzle-orm";
 import { UUID } from "../common/actor";
 import { AppError } from "../common/errors";
@@ -59,6 +62,7 @@ export interface DrainResult {
   claimed: number;
   sent: number;
   failed: number;
+  skipped: number;
   retrying: number;
 }
 
@@ -102,13 +106,21 @@ export class MailService implements OnModuleInit {
 
   /** One pass. `ids` narrows it to those rows (tests, a repair). */
   async drain(options: { limit?: number; ids?: string[] } = {}): Promise<DrainResult> {
-    const result: DrainResult = { claimed: 0, sent: 0, failed: 0, retrying: 0 };
+    const result: DrainResult = { claimed: 0, sent: 0, failed: 0, skipped: 0, retrying: 0 };
     if (!this.willSend || this.draining) return result;
     this.draining = true;
     try {
       // A Postgres array literal, built here: drizzle would spread a JS array
       // into a list of parameters. Only uuids get in.
       const ids = options.ids?.length ? `{${options.ids.filter((id) => UUID.test(id)).join(",")}}` : null;
+      const stale = await this.database.unscoped.execute(
+        sql`select ecapital.email_skip_stale(${MAIL_MAX_AGE_DAYS}::int, ${ids}::uuid[]) as n`,
+      );
+      result.skipped = Number((stale.rows[0] as { n?: number } | undefined)?.n ?? 0);
+      if (result.skipped > 0) {
+        this.logger.log(`mail outbox: skipped ${result.skipped} e-mail(s) older than ${MAIL_MAX_AGE_DAYS} days`);
+      }
+
       const claimed = await this.database.unscoped.execute(
         sql`select id, to_email, to_name, subject_el, body_el, attempts
               from ecapital.email_claim_due(${options.limit ?? MAIL_BATCH}::int, ${ids}::uuid[])`,
@@ -183,9 +195,10 @@ export class MailService implements OnModuleInit {
 
     const [counts] = await tx.db
       .select({
-        pending: sql<number>`count(*) filter (where ${o.sentAt} is null and ${o.failedAt} is null)::int`,
+        pending: sql<number>`count(*) filter (where ${o.sentAt} is null and ${o.failedAt} is null and ${o.skippedAt} is null)::int`,
         sent: sql<number>`count(*) filter (where ${o.sentAt} is not null)::int`,
         failed: sql<number>`count(*) filter (where ${o.sentAt} is null and ${o.failedAt} is not null)::int`,
+        skipped: sql<number>`count(*) filter (where ${o.sentAt} is null and ${o.skippedAt} is not null)::int`,
       })
       .from(o);
 
@@ -200,16 +213,23 @@ export class MailService implements OnModuleInit {
         lastError: o.error,
         createdAt: o.createdAt,
         failedAt: o.failedAt,
+        skippedAt: o.skippedAt,
         nextAttemptAt: o.nextAttemptAt,
       })
       .from(o)
-      .where(sql`${o.sentAt} is null and (${o.failedAt} is not null or ${o.lastErrorCode} is not null)`)
-      .orderBy(sql`coalesce(${o.failedAt}, ${o.nextAttemptAt}) desc`)
+      .where(sql`${o.sentAt} is null and (${o.failedAt} is not null or ${o.skippedAt} is not null or ${o.lastErrorCode} is not null)`)
+      // Skipped rows last: a backlog of them must not push a real failure off the list.
+      .orderBy(sql`(${o.skippedAt} is not null), coalesce(${o.failedAt}, ${o.skippedAt}, ${o.nextAttemptAt}) desc`)
       .limit(FAILURES_SHOWN);
 
     return {
       ...publicView(this.settings, now),
-      counts: { pending: counts?.pending ?? 0, sent: counts?.sent ?? 0, failed: counts?.failed ?? 0 },
+      counts: {
+        pending: counts?.pending ?? 0,
+        sent: counts?.sent ?? 0,
+        failed: counts?.failed ?? 0,
+        skipped: counts?.skipped ?? 0,
+      },
       failures: rows.map(toFailure),
     };
   }
@@ -238,6 +258,7 @@ export class MailService implements OnModuleInit {
         lastError: o.error,
         createdAt: o.createdAt,
         failedAt: o.failedAt,
+        skippedAt: o.skippedAt,
         nextAttemptAt: o.nextAttemptAt,
       })
       .from(o)
@@ -308,11 +329,12 @@ function toFailure(row: {
   lastError: string | null;
   createdAt: Date;
   failedAt: Date | null;
+  skippedAt: Date | null;
   nextAttemptAt: Date;
 }): MailOutboxFailure {
   return {
     id: row.id,
-    state: row.failedAt ? "failed" : "retrying",
+    state: row.failedAt ? "failed" : row.skippedAt ? "skipped" : "retrying",
     toEmail: row.toEmail,
     subject: row.subject,
     entityType: row.entityType,
@@ -321,7 +343,8 @@ function toFailure(row: {
     lastError: row.lastError,
     createdAt: row.createdAt.toISOString(),
     failedAt: row.failedAt ? row.failedAt.toISOString() : null,
-    nextAttemptAt: row.failedAt ? null : row.nextAttemptAt.toISOString(),
+    skippedAt: row.skippedAt ? row.skippedAt.toISOString() : null,
+    nextAttemptAt: row.failedAt || row.skippedAt ? null : row.nextAttemptAt.toISOString(),
   };
 }
 

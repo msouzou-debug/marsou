@@ -90,7 +90,13 @@ queue is being sent, and sends one test e-mail.
    - 401: the cached token is thrown away and a new one asked for once; a
      second 401 is a retry on the backoff.
    - 408, 5xx, a timeout, no connection, no token: back to waiting at 1, 5,
-     15, 60 minutes, then hourly. Never dropped.
+     15, 60 minutes, then hourly, until it goes or is too old.
+   - Waiting more than seven days (owner decision, 29/12/2026, migration
+     0038): `skipped_at`, not sent. An overrun alert from last month is not
+     news, and the queue held weeks of them when sending was first switched
+     on. The same limit covers a long outage. The row stays, the page counts
+     and lists it, and «Επανάληψη» sends it after all: the seven days then
+     count from the moment it was pressed.
    - Any other 4xx: `failed_at`, Graph's code and sentence, and no further
      attempt until an administrator presses «Επανάληψη». This includes a
      403 or 404 about the sender mailbox, which would fail every row; that

@@ -1408,6 +1408,9 @@ export const emailOutbox = ecapital.table(
     nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
     lastErrorCode: text("last_error_code"),
     failedAt: timestamp("failed_at", { withTimezone: true }),
+    // 0038: passed over for its age, and when an administrator last requeued it.
+    skippedAt: timestamp("skipped_at", { withTimezone: true }),
+    requeuedAt: timestamp("requeued_at", { withTimezone: true }),
   },
   (t) => [index("email_outbox_unsent_idx").on(t.createdAt)],
 );

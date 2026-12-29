@@ -901,8 +901,8 @@ go into `/etc/ecapital/api.env`, under the block the template ships
 **Marios types the values into the file on the server himself**, with
 `sudoedit /etc/ecapital/api.env`. The secret is never sent by e-mail, never
 pasted into a chat or a ticket, never committed and never written into a
-deployment note — including this one. If IT can only hand it over in a
-message, ask them to send it to Marios alone and to delete it afterwards. A
+deployment note — including this one. If IT offers to send it in a message,
+decline and arrange to enter it on the server together. A
 server installed before this release has no `MSGRAPH_*` lines yet: paste the
 block from the template at the end of the file and fill it in there.
 
@@ -976,9 +976,9 @@ page or the journal.
 
 Only after a test e-mail has arrived. First look at **Ουρά μηνυμάτων ›
 Σε αναμονή** on the same page: that is every system e-mail queued since
-go-live, and all of it goes out, oldest first, ten a minute, once the switch
-is on. If that count holds messages that should not be sent now, decide
-before switching on, not after.
+go-live. Once the switch is on, those up to seven days old go out, oldest
+first, ten a minute. Older ones are skipped (0038), counted under
+«Παραλείφθηκαν» and listed; **Επανάληψη** sends one after all.
 
 ```bash
 sudoedit /etc/ecapital/api.env      # MSGRAPH_SEND_ENABLED=1
@@ -988,11 +988,11 @@ journalctl -u ecapital-api -f | grep -i "mail outbox"
 
 The page then reads «Αποστολή της ουράς: Ενεργή», and «Στάλθηκαν» grows. An
 e-mail Microsoft refuses for good (a recipient that does not exist) appears
-under «Τελευταίες αποτυχίες» with Graph's code and is not tried again; press
+under «Μηνύματα που δεν στάλθηκαν» with Graph's code and is not tried again; press
 **Επανάληψη** once the cause is dealt with. Anything else (Microsoft not
 answering, throttling, an expired secret) waits and is tried again on its
 own — 1, 5, 15, 60 minutes, then hourly, or as long as Microsoft's
-`Retry-After` says — and is never dropped.
+`Retry-After` says — until it has waited seven days and is skipped.
 
 To stop sending at any time, set `MSGRAPH_SEND_ENABLED=0` and restart: the
 queue holds again and keeps filling.
@@ -1003,4 +1003,5 @@ IT issues a new secret before the date in `MSGRAPH_SECRET_EXPIRES`; the
 settings page warns from 30 days before. Marios replaces
 `MSGRAPH_CLIENT_SECRET` and `MSGRAPH_SECRET_EXPIRES` with `sudoedit`,
 restarts `ecapital-api`, and presses «Δοκιμή». Messages queued while the old
-secret was refused were waiting, not failed, and go out by themselves.
+secret was refused were waiting, not failed, and go out by themselves if
+they are up to seven days old.
