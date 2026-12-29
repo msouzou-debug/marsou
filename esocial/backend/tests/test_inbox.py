@@ -1,4 +1,5 @@
 """Inbox (public comments) and listening (mentions, news)."""
+from datetime import timedelta
 import httpx
 import pytest
 from sqlalchemy import select
@@ -422,3 +423,29 @@ def test_same_article_is_kept_once_and_doubles_are_tidied(db):
     assert (b.status, b.tone) == ("new", "pos") and (a.status, a.tone) == ("closed", "pos") and "Διπλή εγγραφή" in a.notes[-1]["text"]
     assert inbox.tidy(db) == 0
     db.rollback()
+
+
+def test_tv_and_radio_mentions_are_logged_by_hand(login, db):
+    """eSocial cannot listen to a broadcast: the Press Office logs what was heard, and it counts like any other mention."""
+    from app import boardnote
+    from app.common import today
+    c = login(ADMIN)
+    at = (inbox.now() - timedelta(hours=2)).isoformat()
+    body = {"medium": "tv", "channel": "ΡΙΚ1", "programme": "Ειδήσεις 20:00", "heard_at": at, "text": "Ρεπορτάζ για τις αναμονές στο ΤΑΕΠ του Γενικού Νοσοκομείου Λευκωσίας.", "tone": "neg"}
+    it = c.post("/api/inbox/broadcast", json=body).json()
+    assert (it["kind"], it["source"], it["author"], it["tone"], it["tone_by"]) == ("news", "tv", "ΡΙΚ1 · Ειδήσεις 20:00", "neg", "user")
+    assert c.post("/api/inbox/broadcast", json={**body, "medium": "radio", "channel": "Ράδιο Πρώτο", "programme": ""}).status_code == 201   # the same words on another medium are another mention
+    assert c.post("/api/inbox/broadcast", json={**body, "heard_at": (inbox.now() + timedelta(days=2)).isoformat()}).status_code == 422
+    assert c.post("/api/inbox/broadcast", json={**body, "medium": "web"}).status_code == 422
+    assert c.get("/api/inbox/channels").json()["channels"][:2] == ["Ράδιο Πρώτο", "ΡΙΚ1"]
+    assert it["id"] in [r["id"] for r in c.get("/api/inbox?view=listen&status=all").json()["items"]]
+    assert login(VIEWER).post("/api/inbox/broadcast", json=body).status_code == 403
+    row = db.get(InboxItem, it["id"])
+    made = boardnote._item(4, "x", "y", [row])
+    assert made["outlet"] == "ΡΙΚ1 · Ειδήσεις 20:00" and {row.id, row.id + 1} & {r.id for r in boardnote.candidates(db, today() - timedelta(days=7), today())}   # one of the two: same words
+    assert inbox.cypriot("Αναμονές στα επείγοντα", "www.ant1live.com") 
+    settings.listen_tv_sites = True
+    try:
+        assert any("site:ant1live.com" in f.replace("%3A", ":") for f in inbox.feed_list())
+    finally:
+        settings.listen_tv_sites = False

@@ -12,6 +12,7 @@ const CAT: Record<string, [string, string]> = {
   praise: ["Ευχαριστίες", "Thanks"], spam: ["Ανεπιθύμητο", "Spam"], other: ["Άλλο", "Other"],
 };
 const TONE: Record<string, [string, string, string]> = { pos: ["Θετικός", "Positive", "#3F6B0F"], neu: ["Ουδέτερος", "Neutral", "#9AA7B4"], neg: ["Αρνητικός", "Negative", "#B3261E"], "": ["Χωρίς εκτίμηση", "Not rated", "#E3E8ED"] };
+const AIR: Record<string, [string, string]> = { tv: ["Τηλεόραση", "Television"], radio: ["Ραδιόφωνο", "Radio"] };
 const KIND: Record<string, [string, string]> = { comment: ["Σχόλιο", "Comment"], mention: ["Αναφορά σε δίκτυο", "Mention on a network"], news: ["Είδηση", "News item"] };
 // Ready replies. The agent copies one to the network and adapts it; nothing is sent from eSocial.
 const READY: Record<string, [string, string]> = {
@@ -150,7 +151,7 @@ function Item({ it, agents, onChange, open }: { it: any; agents: any[]; onChange
   return <article className="card stack" id={"item-" + it.id} style={open ? { outline: "3px solid var(--blue)" } : undefined}>
     <div className="row">
       {it.network && <span className="net" title={meta.nets[it.network].n}>{meta.nets[it.network].s}<span className="sr"> {meta.nets[it.network].n}</span></span>}
-      <b>{L(...KIND[it.kind])}</b><span className={"pill " + ST[it.status][2]}>{L(ST[it.status][0], ST[it.status][1])}</span>
+      <b>{L(...(AIR[it.source] || KIND[it.kind]))}</b><span className={"pill " + ST[it.status][2]}>{L(ST[it.status][0], ST[it.status][1])}</span>
       {it.category && <span className="pill draft">{L(...CAT[it.category])}</span>}
       {it.tone && <span className="pill" style={{ borderColor: TONE[it.tone][2], color: it.tone === "neu" ? "var(--text)" : TONE[it.tone][2], background: "var(--white)" }} title={it.tone_by === "ai" ? L("Εκτίμηση του βοηθού", "Rated by the assistant") : L("Ορίστηκε από χρήστη", "Set by a user")}>{L("Τόνος", "Tone")}: {L(TONE[it.tone][0], TONE[it.tone][1])}{it.tone_by === "ai" && <span aria-hidden="true"> *</span>}</span>}
       <span className="sp" /><span className="muted small">{it.author}{it.author && ", "}{fmtDT(it.received_at)}{acc && <> · {B(acc)}</>}</span></div>
@@ -212,6 +213,35 @@ function AddForm({ listen, onDone, onClose }: { listen: boolean; onDone: () => v
     </form></Modal>;
 }
 
+function AirForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const { L, err } = useApp();
+  const [known, setKnown] = useState<any>({ channels: [], programmes: [] });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get("/inbox/channels").then(setKnown).catch(() => { }); }, []);
+  const p2 = (n: number) => String(n).padStart(2, "0"), d = new Date();
+  const nowLocal = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  return <Modal title={L("Αναφορά σε τηλεόραση ή ραδιόφωνο", "Mention on television or radio")} onClose={onClose}>
+    <form className="stack" onSubmit={e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget); setBusy(true);
+      api.post("/inbox/broadcast", { medium: f.get("medium"), channel: f.get("channel"), programme: f.get("programme") || "", heard_at: new Date(String(f.get("heard_at"))).toISOString(),
+        text: f.get("text"), tone: f.get("tone") || "", url: f.get("url") || "" }).then(onDone).catch(err).finally(() => setBusy(false));
+    }}>
+      <p className="muted" style={{ margin: 0 }}>{L("Το eSocial δεν ακούει τα κανάλια. Γράψτε εδώ ό,τι ακούσατε, για να μπει στην Παρακολούθηση αναφορών, στην ενημέρωση και στο Σημείωμα ΔΣ.", "eSocial does not listen to the channels. Write here what you heard, so it goes into Listening, the briefing and the Board note.")}</p>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <Field label={L("Μέσο", "Medium")}><select name="medium" defaultValue="tv"><option value="tv">{L("Τηλεόραση", "Television")}</option><option value="radio">{L("Ραδιόφωνο", "Radio")}</option></select></Field>
+        <Field label={L("Ημερομηνία και ώρα μετάδοσης", "Date and time aired")}><input name="heard_at" type="datetime-local" required defaultValue={nowLocal} max={nowLocal} /></Field>
+        <Field label={L("Τόνος", "Tone")} opt={L("αλλιώς τον εκτιμά ο βοηθός", "else the assistant rates it")}><select name="tone" defaultValue=""><option value="">–</option>{["pos", "neu", "neg"].map(k => <option key={k} value={k}>{L(TONE[k][0], TONE[k][1])}</option>)}</select></Field>
+      </div>
+      <Field label={L("Κανάλι ή σταθμός", "Channel or station")}><input className="w" name="channel" required minLength={2} maxLength={80} list="air-ch" placeholder={L("π.χ. ΡΙΚ1", "e.g. RIK1")} /></Field>
+      <datalist id="air-ch">{known.channels.map((c: string) => <option key={c} value={c} />)}</datalist>
+      <Field label={L("Εκπομπή", "Programme")} opt={L("προαιρετικό", "optional")}><input className="w" name="programme" maxLength={100} list="air-pr" placeholder={L("π.χ. Ειδήσεις 20:00", "e.g. News at 20:00")} /></Field>
+      <datalist id="air-pr">{known.programmes.map((c: string) => <option key={c} value={c} />)}</datalist>
+      <Field label={L("Τι ειπώθηκε για τον Οργανισμό", "What was said about the Organisation")}><textarea name="text" required minLength={5} maxLength={4000} rows={4} /></Field>
+      <Field label={L("Σύνδεσμος προς το βίντεο ή το ηχητικό", "Link to the video or audio")} opt={L("προαιρετικό", "optional")}><input className="w" name="url" type="url" pattern="https://.+" placeholder="https://" /></Field>
+      <div className="row"><span className="sp" /><button type="button" className="btn" onClick={onClose}>{L("Ακύρωση", "Cancel")}</button><button className="btn p" disabled={busy}>{L("Καταχώριση", "Record")}</button></div>
+    </form></Modal>;
+}
+
 function Trends({ listen }: { listen: boolean }) {
   const { L, meta, err } = useApp();
   const [weeks, setWeeks] = useState(12);
@@ -222,7 +252,7 @@ function Trends({ listen }: { listen: boolean }) {
   const tot = d.weeks.map((_: string, i: number) => keys.reduce((a, k) => a + d.tone[k][i], 0)), max = Math.max(...tot, 1);
   const W = 720, slot = 640 / n, bw = Math.min(34, slot * 0.62), y = (v: number) => 170 - (v / max) * 140, x = (i: number) => 56 + slot * (i + 0.5), every = Math.ceil(n / 13);
   const sum = (k: string) => d.tone[k].reduce((a: number, b: number) => a + b, 0), share = (v: number) => d.total ? Math.round(100 * v / d.total) + "%" : "–";
-  const srcName = (k: string) => k === "news" ? L("Ειδήσεις", "News") : k === "other" ? L("Άλλο", "Other") : meta.nets[k]?.n || k;
+  const srcName = (k: string) => AIR[k] ? L(...AIR[k]) : k === "news" ? L("Ειδήσεις", "News") : k === "other" ? L("Άλλο", "Other") : meta.nets[k]?.n || k;
   const bars = (rows: [string, number][]) => { const m = Math.max(...rows.map(r => r[1]), 1); return <table className="small" style={{ borderCollapse: "collapse", width: "100%" }}><tbody>{rows.map(([name, v]) => <tr key={name}>
     <td style={{ padding: "3px 8px 3px 0", whiteSpace: "nowrap" }}>{name}</td><td style={{ width: "100%" }}><div style={{ background: "var(--blue-deep)", height: 12, borderRadius: 3, width: `${Math.max(1, 100 * v / m)}%` }} /></td>
     <td className="num" style={{ padding: "3px 0 3px 8px", whiteSpace: "nowrap" }}>{v} ({share(v)})</td></tr>)}</tbody></table>; };
@@ -260,6 +290,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const [q, setQ] = useState("");
   const [add, setAdd] = useState(false);
   const [link, setLink] = useState(false);
+  const [air, setAir] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tone, setTone] = useState("");
   const [showTrends, setShowTrends] = useState(false);
@@ -298,12 +329,14 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
         <button className="btn" aria-expanded={showTrends} onClick={() => setShowTrends(!showTrends)}>{showTrends ? L("Απόκρυψη τάσεων", "Hide trends") : L("Τάσεις", "Trends")}</button>
         <input className="w" style={{ maxWidth: 220 }} value={q} onChange={e => setQ(e.target.value)} placeholder={L("Αναζήτηση", "Search")} aria-label={L("Αναζήτηση στο κείμενο", "Search the text")} />
         {listen && <button className="btn" onClick={() => setLink(true)}>{L("Έλεγχος άρθρου", "Check an article")}</button>}
+        {data.can_air && <button className="btn" onClick={() => setAir(true)}>{L("Τηλεόραση / ραδιόφωνο", "TV / radio")}</button>}
         {data.can_add && <button className="btn" onClick={() => setAdd(true)}>{listen ? L("Καταχώριση αναφοράς", "Record a mention") : L("Καταχώριση σχολίου", "Record a comment")}</button>}
       </div>
     </div>
     {showTrends && <div className="card"><Trends listen={listen} /></div>}
     {data.items.length === 0 && <div className="card"><Empty>{listen ? L("Καμία αναφορά με αυτά τα φίλτρα.", "No mentions with these filters.") : L("Κανένα σχόλιο με αυτά τα φίλτρα.", "No comments with these filters.")}</Empty></div>}
     {data.items.map((it: any) => <Item key={it.id} it={it} agents={agents} open={String(it.id) === arg} onChange={() => load()} />)}
+    {air && <AirForm onClose={() => setAir(false)} onDone={() => { setAir(false); setStatus("open"); load(); toast(L("Καταχωρίστηκε.", "Recorded.")); }} />}
     {add && <AddForm listen={listen} onClose={() => setAdd(false)} onDone={() => { setAdd(false); setStatus("open"); load(); }} />}
   </div>;
 }

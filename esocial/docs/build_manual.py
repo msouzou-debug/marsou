@@ -25,7 +25,7 @@ from word_brand import BLUE_DEEP, TEXT, _bottom_border, apply_brand  # noqa: E40
 
 from app.rules import PERMS as _PERMS  # noqa: E402
 
-VERSION, DATE, ADMIN = "1.52", "21/12/2026", "admin"
+VERSION, DATE, ADMIN = "1.53", "21/12/2026", "admin"
 PERMS = [(p[0], p[1]["el"], p[1]["en"], (p[2].split() if len(p) > 2 else [])) for p in _PERMS]
 ROLES = {"el": ["Διαχειριστής", "Υπεύθυνος έγκρισης", "Συντάκτης", "Συνεργάτης νοσοκομείου", "Χειριστής εισερχομένων", "Μόνο ανάγνωση", "Εκπρόσωπος Τύπου"],
          "en": ["Administrator", "Approver", "Editor", "Hospital contributor", "Inbox agent", "Read-only", "Spokesperson"]}
@@ -384,6 +384,8 @@ def greek():
     P("Κλείστε ό,τι έχετε δει με το «Το είδα, κλείσιμο» και αναθέστε ό,τι χρειάζεται ενέργεια. Μια αναφορά που είδατε αλλού την καταχωρίζετε με το «Καταχώριση αναφοράς». Στο πάνω μέρος φαίνεται πότε έγινε η τελευταία συλλογή και, αν κάποια ροή δεν διαβάστηκε, ποια.")
     SHOT("listen_el.png", "Εικόνα 13. Παρακολούθηση αναφορών με ειδήσεις και αναφορές σε δίκτυα")
     P("Δίπλα σε κάθε λέξη υπάρχει το κουμπί «Αλλαγή», πριν από τη «Διαγραφή»: διορθώνετε το κείμενο επιτόπου και πατάτε OK. Λέξη που δεν αναφέρει τον Οργανισμό ή τόπο της Κύπρου, όπως το «Κέντρα Υγείας» μόνο του, σημειώνεται ως «γενική», επειδή ταιριάζει και με ειδήσεις άλλων χωρών. Το κουμπί «+ ΟΚΥπΥ» δίπλα της προσθέτει το όνομα του Οργανισμού με ένα πάτημα. Στα θέματα το «ΟΚΥπΥ» δεν χρειάζεται: ταξινομούν άρθρα που αφορούν ήδη τον Οργανισμό, και αν το γράψετε, αγνοείται.")
+    H2("Τηλεόραση και ραδιόφωνο")
+    P("Το eSocial διαβάζει κείμενο στο διαδίκτυο. Δεν ακούει και δεν βλέπει τις εκπομπές. Καλύπτει την τηλεόραση με δύο τρόπους. Πρώτον, ψάχνει με δική τους αναζήτηση τις ειδησεογραφικές σελίδες των κυπριακών καναλιών (ΡΙΚ, ΑΝΤ1, Alpha, Omega, Sigma, TVOne), όπου ανεβαίνουν τα περισσότερα θέματα των δελτίων. Δεύτερον, ό,τι ακούσατε σε εκπομπή το καταγράφετε εσείς με το κουμπί «Τηλεόραση / ραδιόφωνο»: μέσο, κανάλι ή σταθμός, εκπομπή, ημερομηνία και ώρα μετάδοσης, τι ειπώθηκε και, αν θέλετε, τόνος και σύνδεσμος. Η καταγραφή εμφανίζεται στη λίστα με την ένδειξη «Τηλεόραση» ή «Ραδιόφωνο», μετρά στα στοιχεία του τόνου και προτείνεται στο Σημείωμα ΔΣ. Το κουμπί το βλέπουν ο Εκπρόσωπος Τύπου και όσοι καταχωρίζουν αναφορές.")
     H2("Το ίδιο άρθρο μία φορά")
     P("Το ίδιο άρθρο φτάνει συχνά από περισσότερες αναζητήσεις. Το eSocial το αναγνωρίζει από τον τίτλο του και το κρατά μία φορά, με έναν τόνο. Αν βρει άρθρο που είχε ήδη μπει δύο φορές, κλείνει το ένα αντίγραφο με τη σημείωση «Διπλή εγγραφή του ίδιου άρθρου» και του δίνει τον ίδιο τόνο. Δεν διαγράφει τίποτα. Η ίδια είδηση από δύο διαφορετικά μέσα μένει σε δύο γραμμές, για να βλέπετε ποιος την κάλυψε.")
     H2("Μόνο ειδήσεις που αφορούν την Κύπρο")
@@ -714,6 +716,8 @@ def english():
     P("Close what you have seen with “Seen, close” and assign what needs action. A mention you saw elsewhere is entered with “Record a mention”. The top of the screen says when the last collection ran and, if a feed could not be read, which one.")
     SHOT("listen_en.png", "Figure 13. Listening with news items and mentions on networks")
     P("Each word has an “Edit” button next to “Delete”: change the text in place and press OK. A keyword that names neither the Organisation nor a place in Cyprus, such as “Κέντρα Υγείας” on its own, is marked “general”, because it also matches news from other countries. The “+ ΟΚΥπΥ” button next to it adds the Organisation's name in one step. Subjects need no “ΟΚΥπΥ”: they only sort articles that are already about the Organisation, and if you write it, it is ignored.")
+    H2("Television and radio")
+    P("eSocial reads text on the web. It does not listen to or watch broadcasts. It covers television in two ways. First, it runs a search of its own on the news sites of the Cypriot channels (RIK, ANT1, Alpha, Omega, Sigma, TVOne), where most bulletin stories are also published. Second, what you heard on air you log yourself with the “TV / radio” button: medium, channel or station, programme, date and time aired, what was said and, if you wish, tone and a link. The entry appears in the list marked “Television” or “Radio”, counts in the tone figures and is offered to the Board note. The Spokesperson and everyone who records mentions see the button.")
     H2("The same article once")
     P("The same article often arrives from more than one search. eSocial recognises it by its headline and keeps it once, with one tone. Where an article is already in twice, one copy is closed with the note “Duplicate of the same article” and given the same tone. Nothing is deleted. The same story from two different outlets stays on two lines, so you can see who covered it.")
     H2("Only news about Cyprus")

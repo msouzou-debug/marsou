@@ -104,6 +104,7 @@ class Settings:
         self.weekly_summary_to = os.getenv("WEEKLY_SUMMARY_TO", "")  # management addresses, comma separated
         # Only news about Cyprus: an article is kept when its outlet is Cypriot, or its text names the Organisation or a place in Cyprus.
         self.listen_cyprus_only = _bool("LISTEN_CYPRUS_ONLY", "1")
+        self.listen_tv_sites = os.getenv("LISTEN_TV_SITES", "1") == "1"   # one more search, on the TV channels' own news sites
         self.listen_outlets = os.getenv("LISTEN_OUTLETS", "philenews.com, sigmalive.com, politis.com.cy, reporter.com.cy, cyprustimes.com, alphanews.live, omegalive.com.cy, "
                                         "kathimerini.com.cy, cyprus-mail.com, tothemaonline.com, 24h.com.cy, offsite.com.cy, stockwatch.com.cy, brief.com.cy, dialogos.com.cy, "
                                         "haravgi.com.cy, cna.org.cy, rik.cy, ant1live.com, newsbomb.com.cy, in-cyprus.com, financialmirror.com, pafospress.com, famagusta.news, "

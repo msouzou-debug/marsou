@@ -73,8 +73,14 @@ def specific(word: str) -> bool:
     return any(re.search(r"(?<!\w)" + re.escape(c), t) for c in CYPRUS)
 
 
+# News sites of the Cypriot television channels (ΡΙΚ, ΑΝΤ1, Alpha, Omega, Sigma, TVOne). The addresses are written from memory,
+# not checked against the sites. They always count as Cypriot outlets, whatever list is saved in Settings, and one search asks
+# them alone for the Organisation, so what a channel writes up from its bulletin is found.
+TV_SITES = ("riknews.com.cy", "rik.cy", "cybc.com.cy", "ant1live.com", "alphanews.live", "omegalive.com.cy", "sigmalive.com", "tvonenews.com.cy")
+
+
 def outlets() -> list[str]:
-    return [o for o in (re.sub(r"^(https?://)?(www\.)?", "", x.strip().lower()).split("/")[0] for x in settings.listen_outlets.split(",")) if "." in o]
+    return list(TV_SITES) + [o for o in (re.sub(r"^(https?://)?(www\.)?", "", x.strip().lower()).split("/")[0] for x in settings.listen_outlets.split(",")) if "." in o]
 
 
 def cypriot(text: str, host: str) -> bool:
@@ -104,7 +110,10 @@ def feed_list() -> list[str]:
     """The configured feeds, plus a Google News search for every keyword and for the spokesperson's name.
     So a word added to the keywords is also searched for: nobody has to build a feed address by hand."""
     out = settings.listen_feeds.split()
-    for q in searches():
+    asks = searches()
+    if asks and settings.listen_tv_sites:
+        asks.append("(ΟΚΥπΥ OR \"Γενικό Νοσοκομείο\") (" + " OR ".join("site:" + s for s in TV_SITES) + ")")
+    for q in asks:
         out.append("https://news.google.com/rss/search?q=" + quote(q) + "&hl=el&gl=CY&ceid=CY:el")
     return list(dict.fromkeys(out))
 
@@ -223,6 +232,9 @@ def _when(value: str | None) -> datetime:
     return now()
 
 
+AIR = ("tv", "radio")   # heard on air and logged by hand: eSocial cannot listen to a broadcast
+
+
 def story(text: str) -> str:
     """One key per article, whichever way it reached us: the headline without the « - outlet» a news search adds, letters and
     digits only. The same article comes from several searches, from the outlet's own feed and from «Έλεγχος άρθρου», each
@@ -241,7 +253,7 @@ def twin(db: Session, text: str, at: datetime, skip: int = 0) -> InboxItem | Non
     key = story(text)
     if not key:
         return None
-    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.received_at >= at - timedelta(days=10),
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.source.notin_(AIR), InboxItem.received_at >= at - timedelta(days=10),
                                               InboxItem.received_at <= at + timedelta(days=10)).order_by(InboxItem.id).limit(1500)).unique().all()
     return next((r for r in rows if r.id != skip and story(r.text) == key), None)
 
@@ -250,7 +262,7 @@ def tidy(db: Session) -> int:
     """Doubles stored before this check existed: one copy stays, the others are closed with a note and take its tone. Nothing is deleted.
     The copy a person has worked on stays; else the one with the publisher's own link; else the first."""
     since = now() - timedelta(days=45)
-    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.received_at >= since).order_by(InboxItem.id).limit(3000)).unique().all()
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.source.notin_(AIR), InboxItem.received_at >= since).order_by(InboxItem.id).limit(3000)).unique().all()
     groups: dict[str, list[InboxItem]] = {}
     for r in rows:
         k = story(r.text)
@@ -284,7 +296,7 @@ def add(db: Session, *, kind: str, source: str, external_id: str | None, text: s
         external_id = external_id[:200]
         if db.scalar(select(InboxItem.id).where(InboxItem.source == source, InboxItem.external_id == external_id)):
             return None
-    if kind == "news" and twin(db, text, received_at or now()):
+    if kind == "news" and source not in AIR and twin(db, text, received_at or now()):
         return None   # the same article is here already, under another id
     it = InboxItem(kind=kind, source=source, external_id=external_id, text=text[:4000], url=(url or "")[:800], author=(author or "")[:200],
                    network=network, account_id=account.id if account else None, unit_key=account.unit_key if account else "central",

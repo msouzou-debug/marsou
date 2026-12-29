@@ -95,7 +95,7 @@ def list_items(view: str = "inbox", status: str = "open", mine: bool = False, q:
     if topic.strip():
         needle = inbox.needle(topic.strip())
         rows = [r for r in rows if needle in inbox.fold(r.text)]
-    res = {"items": [out(r, user) for r in rows], "counts": counts, "can_add": bool(auth.grant(user, "inbox.reply"))}
+    res = {"items": [out(r, user) for r in rows], "counts": counts, "can_add": bool(auth.grant(user, "inbox.reply")), "can_air": listen and _air_ok(user)}
     if listen:
         res.update(run=inbox.last_run(db), keywords=", ".join(x for x in (settings.listen_keywords, settings.spokesperson_name.strip()) if x),
                    meta_collect=settings.meta_collect, topics=inbox.topics(),
@@ -142,7 +142,7 @@ def trends(view: str = "inbox", weeks: int = 12, user: User = Depends(auth.curre
         if i is None:
             continue
         by_tone[r.tone if r.tone in by_tone else ""][i] += 1
-        by_src.setdefault("news" if r.kind == "news" else (r.network or "other"), zero())[i] += 1
+        by_src.setdefault(r.source if r.source in inbox.AIR else "news" if r.kind == "news" else (r.network or "other"), zero())[i] += 1
         cats[r.category] = cats.get(r.category, 0) + 1
         if r.answered_at:
             hours[i].append((r.answered_at - r.received_at).total_seconds() / 3600)
@@ -184,6 +184,49 @@ def add_item(body: ItemIn, user: User = Depends(auth.require("inbox.reply")), db
     audit.log(db, user, "inbox.add", "inbox", it.id, None, {"kind": it.kind, "network": it.network, "url": it.url})
     db.refresh(it)
     return out(it, user)
+
+
+class AirIn(BaseModel):
+    medium: str = Field(pattern="^(tv|radio)$")
+    channel: str = Field(min_length=2, max_length=80)
+    programme: str = Field("", max_length=100)
+    heard_at: datetime
+    text: str = Field(min_length=5, max_length=4000)
+    tone: str = Field("", pattern="^(pos|neu|neg|)$")
+    url: str = Field("", max_length=800, pattern=r"^(https://\S+)?$")
+
+
+def _air_ok(user: User) -> bool:
+    return bool(auth.grant(user, "inbox.reply").allows(["central"]) or auth.grant(user, "spokes.edit"))
+
+
+@router.post("/inbox/broadcast", status_code=201)
+def add_broadcast(body: AirIn, user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """A mention heard on television or radio, logged by hand. It is listed with the news, counts in the tone figures and
+    is offered to the weekly Board note. The time is when it was aired, not when it was typed."""
+    if not _air_ok(user):
+        raise HTTPException(403, "Missing permission: inbox.reply")
+    at = body.heard_at if body.heard_at.tzinfo else body.heard_at.replace(tzinfo=TZ)
+    if at > now() + timedelta(hours=1) or at < now() - timedelta(days=366):
+        raise HTTPException(422, "BAD_DATE")
+    who = body.channel.strip() + (" · " + body.programme.strip() if body.programme.strip() else "")
+    it = inbox.add(db, kind="news", source=body.medium, external_id=None, text=body.text, url=body.url, author=who, received_at=at)
+    if body.tone:
+        it.tone, it.tone_by = body.tone, "user"
+    audit.log(db, user, "inbox.add", "inbox", it.id, None, {"kind": "news", "medium": body.medium, "channel": body.channel[:80]})
+    db.flush()
+    db.refresh(it)
+    return out(it, user)
+
+
+@router.get("/inbox/channels")
+def channels(user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
+    """Channels and programmes typed before, to pick from."""
+    if not _air_ok(user):
+        raise HTTPException(403, "Missing permission")
+    seen = db.scalars(select(InboxItem.author).where(InboxItem.source.in_(inbox.AIR)).order_by(InboxItem.id.desc()).limit(300)).all()
+    split = [a.split(" · ", 1) for a in seen if a]
+    return {"channels": list(dict.fromkeys(s[0] for s in split))[:40], "programmes": list(dict.fromkeys(s[1] for s in split if len(s) > 1))[:40]}
 
 
 # ---------------- what the listening looks for: kept here so the spokesperson can change it without the Settings screen ----------------

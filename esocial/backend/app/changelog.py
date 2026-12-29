@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.53", "date": "2026-12-29",
+     "el": ["Παρακολούθηση αναφορών: κουμπί «Τηλεόραση / ραδιόφωνο» για να καταγράφετε ό,τι ακούσατε σε κανάλι ή σταθμό (κανάλι, εκπομπή, ώρα μετάδοσης, τόνος). Μπαίνει στην ενημέρωση και στο Σημείωμα ΔΣ.",
+            "Οι ειδησεογραφικές σελίδες των κυπριακών καναλιών (ΡΙΚ, ΑΝΤ1, Alpha, Omega, Sigma, TVOne) ψάχνονται με δική τους αναζήτηση."],
+     "en": ["Listening: a “TV / radio” button to log what you heard on a channel or station (channel, programme, time aired, tone). It goes into the briefing and the Board note.",
+            "The news sites of the Cypriot TV channels (RIK, ANT1, Alpha, Omega, Sigma, TVOne) get a search of their own."]},
     {"v": "1.52", "date": "2026-12-29",
      "el": ["Εγχειρίδιο και σενάρια UAT ενημερωμένα για το Σημείωμα ΔΣ και το «ίδιο άρθρο μία φορά» (238 σενάρια)."],
      "en": ["Manual and UAT scenarios updated for the Board note and “the same article once” (238 scenarios)."]},

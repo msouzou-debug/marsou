@@ -2,6 +2,7 @@ import os
 import tempfile
 
 _tmp = tempfile.mkdtemp(prefix="esocial_test_")
+os.environ.setdefault("LISTEN_TV_SITES", "0")   # older tests count the searches; the TV search has its own test
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 os.environ.update({"ESOCIAL_ENV": "dev", "AUTH_MODE": "dev", "STORAGE": "local", "STORAGE_DIR": _tmp + "/media",
                    "SMTP_HOST": "", "CLAUDE_GATEWAY_URL": ""})
