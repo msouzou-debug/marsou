@@ -192,7 +192,8 @@ describe("the seeded warnings (R31)", () => {
     const view = PortfolioResponse.parse(response.body);
     expect(view.exceptions.length).toBeLessThanOrEqual(8);
 
-    const fromContracts = view.exceptions.filter((e) => e.href.startsWith("/contracts/"));
+    // The contract itself; an overdue defect links to the contract's defects tab and is red (R12).
+    const fromContracts = view.exceptions.filter((e) => /^\/contracts\/[0-9a-f-]{36}$/.test(e.href));
     expect(fromContracts.length).toBeGreaterThan(0);
     for (const exception of fromContracts) {
       // RULE (R31): warn and flag. Amber, never red, and nothing is blocked.

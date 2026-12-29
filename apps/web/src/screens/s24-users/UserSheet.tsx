@@ -37,6 +37,7 @@ import { useTranslations } from "next-intl";
 import { LoaderCircle } from "lucide-react";
 import {
   mayHoldApproverScopes,
+  AdminUserUpdate,
   type AdminUser,
   type AppRole,
   type ApproverScopes,
@@ -87,12 +88,16 @@ export function UserSheet({
   const [approverScopes, setApproverScopes] = useState<ApproverScopes | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [unitError, setUnitError] = useState(false);
+  const [emailError, setEmailError] = useState(false);
 
   if (!open) return null;
 
   const allUnits = coversAllUnits(catalogue, roles);
   const noUnits = carriesNoUnits(catalogue, roles);
   const unitRequired = needsAUnit(catalogue, roles);
+  // RULE (owner request 29/12/2026): the address is editable, except where a
+  // directory supplies it and the next sign-in would write its own back.
+  const emailLocked = Boolean(user) && !localAccounts && (user?.authSource === "ldap" || user?.authSource === "oidc");
 
   function toggleRole(role: AppRole, checked: boolean) {
     setUnitError(false);
@@ -105,6 +110,13 @@ export function UserSheet({
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    // A new account may leave it empty and get a derived one; an existing one
+    // keeps an address. One nobody touched is not this save's business.
+    const emailTouched = email.trim() !== (user?.email ?? "");
+    if (emailTouched && !AdminUserUpdate.shape.email.unwrap().safeParse(email).success) {
+      setEmailError(true);
+      return;
+    }
     if (unitRequired && orgUnitIds.length === 0) {
       setUnitError(true);
       return;
@@ -122,7 +134,7 @@ export function UserSheet({
   return (
     <SideSheet title={user ? ts("titleEdit") : ts("titleNew")} onClose={onClose}>
       <div>
-        <form onSubmit={submit} className="flex flex-col gap-s-4">
+        <form noValidate onSubmit={submit} className="flex flex-col gap-s-4">
           {!user && <p className="text-fs-14 text-k-text">{ts(localAccounts ? "newHintLocal" : "newHint")}</p>}
 
           <div className="flex flex-col gap-s-1">
@@ -160,10 +172,18 @@ export function UserSheet({
               id="us-email"
               type="email"
               value={email}
-              readOnly={Boolean(user)}
-              onChange={(event) => setEmail(event.target.value)}
+              readOnly={emailLocked}
+              aria-invalid={emailError ? "true" : undefined}
+              aria-describedby="us-email-hint"
+              onChange={(event) => {
+                setEmailError(false);
+                setEmail(event.target.value);
+              }}
               className="h-11 rounded-k border border-k-grey bg-k-white px-s-3 text-fs-16 text-k-ink read-only:bg-k-surface"
             />
+            <p id="us-email-hint" role={emailError ? "alert" : undefined} className={`text-fs-14 ${emailError ? "text-k-red" : "text-k-text"}`}>
+              {ts(emailError ? "email.invalid" : emailLocked ? "email.directory" : "email.hint")}
+            </p>
           </div>
 
           {user && (

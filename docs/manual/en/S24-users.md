@@ -19,7 +19,7 @@ The administrator, finance, executive and auditor roles reach every unit, so the
 
 IT sets up the e-mail connection to Microsoft 365 from inside eCapital.
 
-1. Press «Προσθήκη» and enter the account name, the person's name and their real e-mail address. The test message goes there, and the address cannot be changed on the screen once it is saved.
+1. Press «Προσθήκη» and enter the account name, the person's name and their real e-mail address. The test message goes there. You can correct the address later from the person's row, unless it comes from Active Directory.
 2. Tick only the «Πληροφορική» role and press «Αποθήκευση».
 3. If people sign in with eCapital passwords, open the row again, set a password as in step 8 and hand it over in person or by phone.
 

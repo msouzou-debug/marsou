@@ -101,6 +101,10 @@ export function UsersScreen({ orgUnits, noPermission, localAccounts = false }: U
           "PATCH",
           {
             name: values.name,
+            // Only a changed address: an unchanged one is not a request to change it.
+            ...(values.email.trim().toLowerCase() !== data?.items.find((item) => item.id === selectedId)?.email.toLowerCase()
+              ? { email: values.email.trim() }
+              : {}),
             roles: values.roles,
             orgUnitIds: values.orgUnitIds,
             active: values.active,

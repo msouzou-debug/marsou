@@ -322,6 +322,40 @@ describe("/admin/users", () => {
     expect(roleRows.rows.some((r) => r.action === "DELETE")).toBe(true);
   });
 
+  it("changes the address, audited, and refuses one that another account holds", async () => {
+    const token = await tokenFor(app, USERS.admin);
+    const tag = unique();
+    const user = await makeUser(token, { username: `mail.${tag}`, roles: ["technician"], orgUnitIds: ["nicosia-general"] });
+    const patch = (email: string) =>
+      request(app.getHttpServer()).patch(`/admin/users/${user.id}`).set(bearer(token)).send({ email });
+
+    const changed = await patch(`Real.${tag}@Ecapital.Test`);
+    expect(changed.status).toBe(200);
+    expect(changed.body.email).toBe(`real.${tag}@ecapital.test`);
+    expect(changed.body.roles).toEqual(["technician"]);
+    const { rows } = await admin.query<{ before: { email: string }; after: { email: string } }>(
+      `select before, after from ecapital.audit_log
+        where entity_type = 'app_user' and entity_id = $1 and action = 'UPDATE' order by id desc limit 1`,
+      [user.id],
+    );
+    expect(rows[0].before.email).toBe(user.email);
+    expect(rows[0].after.email).toBe(`real.${tag}@ecapital.test`);
+
+    const taken = await patch(USERS.finance.toUpperCase());
+    expect(taken.status).toBe(422);
+    expect(taken.body.key).toBe("errors.emailTaken");
+    expect((await patch("not an address")).status).toBe(400);
+    // Its own address again, in another case, is not a clash.
+    expect((await patch(`REAL.${tag}@ecapital.test`)).status).toBe(200);
+
+    const second = await request(app.getHttpServer())
+      .post("/admin/users")
+      .set(bearer(token))
+      .send({ username: `mail2.${tag}`, email: `real.${tag}@ecapital.test`, roles: ["technician"], orgUnitIds: ["nicosia-general"] });
+    expect(second.status).toBe(422);
+    expect(second.body.key).toBe("errors.emailTaken");
+  });
+
   it("refuses a deactivated account at the door and takes its cookie away", async () => {
     const token = await tokenFor(app, USERS.admin);
     const username = `switched.off.${unique()}`;

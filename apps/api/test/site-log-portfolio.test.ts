@@ -36,7 +36,7 @@ describe("the site log on the portfolio", () => {
     expect(overdue.length).toBeGreaterThan(0);
     for (const exception of overdue) {
       expect(exception.severity).toBe("red");
-      expect(exception.href).toMatch(/^\/defects\/[0-9a-f-]{36}$/);
+      expect(exception.href).toMatch(/^\/contracts\/[0-9a-f-]{36}\/defects$/);
       expect(exception.sentenceEl).not.toBe(exception.sentenceEn);
       expect(exception.sentenceEl).toContain("έλλειψη");
     }

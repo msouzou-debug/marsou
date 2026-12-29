@@ -146,6 +146,33 @@ describe("S24 Χρήστες — the sheet (ADR-0020)", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ active: false }));
   });
 
+  it("the administrator corrects an address, and a wrong one is refused before the request", async () => {
+    const onSave = vi.fn();
+    const local = users.map((user) => (user.id === "user-2" ? { ...user, authSource: "local" as const } : user));
+    renderWithIntl(
+      <Users {...shared} data={local} state="default" selectedId="user-2" onSelect={vi.fn()} onSave={onSave} />,
+    );
+    const field = screen.getByLabelText(el.screens.s24users.fields.email);
+    expect(field).not.toHaveAttribute("readonly");
+    await userEvent.clear(field);
+    await userEvent.type(field, "χωρίς παπάκι");
+    await userEvent.click(screen.getByRole("button", { name: "Αποθήκευση" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(el.screens.s24users.email.invalid);
+    expect(onSave).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "real.address@ecapital.test");
+    await userEvent.click(screen.getByRole("button", { name: "Αποθήκευση" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ email: "real.address@ecapital.test" }));
+  });
+
+  it("an address that Active Directory supplies stays read-only and says why", () => {
+    renderWithIntl(
+      <Users {...shared} data={users} state="default" selectedId="user-2" onSelect={vi.fn()} onSave={vi.fn()} />,
+    );
+    expect(screen.getByLabelText(el.screens.s24users.fields.email)).toHaveAttribute("readonly");
+    expect(screen.getByText(el.screens.s24users.email.directory)).toBeInTheDocument();
+  });
+
   it("the «Προσθήκη» form carries the hint about the first sign-in", () => {
     renderWithIntl(
       <Users {...shared} data={users} state="default" selectedId="new" onSelect={vi.fn()} onSave={vi.fn()} />,

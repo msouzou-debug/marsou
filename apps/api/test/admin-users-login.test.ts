@@ -119,6 +119,16 @@ describe("pre-registration and the first Active Directory sign-in", () => {
     expect(user.lastSignInAt).toBeNull();
   });
 
+  it("leaves the address to the directory: a change here is refused, not quietly undone", async () => {
+    const patch = (body: object) =>
+      request(app.getHttpServer()).patch(`/admin/users/${userId}`).set(bearer(adminToken)).send(body);
+    const refused = await patch({ email: "someone.else@ecapital.test" });
+    expect(refused.status).toBe(422);
+    expect(refused.body.key).toBe("errors.emailFromDirectory");
+    // The same address sent back with another change is not a change of it.
+    expect((await patch({ name: "Νίκη Τεστ", email: `${USERNAME}@${DOMAIN}` })).status).toBe(200);
+  });
+
   it("adopts the objectGUID on the first bind, and the roles survive it", async () => {
     const login = await request(app.getHttpServer())
       .post("/auth/login")

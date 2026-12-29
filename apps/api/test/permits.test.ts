@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USERS, bearer, createTestApp, listAll, tokenFor } from "./app";
 import {
   approveEveryLine,
+  emailOf,
   approvedPermit,
   draftPermit,
   nicosiaAreas,
@@ -423,19 +424,24 @@ describe("shutdown permits", () => {
     });
     await runIcra(app, permit.id, "C");
     const submitted = await submit(app, permit.id);
-    const admin = await tokenFor(app, USERS.admin);
+    // Each line is decided by the person it is assigned to; the administrator
+    // decides only an unassigned one (owner decision 26/11/2026). Lines made
+    // together come back in no fixed order, so either may be first.
+    const decider = async (line: ShutdownPermit["approvals"][number]) =>
+      tokenFor(app, line.approverId ? await emailOf(app, line.approverId) : USERS.admin);
 
     // Approve one line, then have another return it.
     const first = submitted.approvals[0];
-    await request(app.getHttpServer())
+    const approved = await request(app.getHttpServer())
       .post(`/permits/${permit.id}/approvals/${first.id}/decide`)
-      .set(bearer(admin))
+      .set(bearer(await decider(first)))
       .send({ decision: "APPROVED", commentEl: null });
+    expect(approved.status).toBe(200);
 
     const second = submitted.approvals[1];
     const returned = await request(app.getHttpServer())
       .post(`/permits/${permit.id}/approvals/${second.id}/decide`)
-      .set(bearer(admin))
+      .set(bearer(await decider(second)))
       .send({ decision: "RETURNED", commentEl: "Χρειάζεται σχέδιο εκτάκτου ανάγκης." });
 
     const body = returned.body as ShutdownPermit;

@@ -145,6 +145,15 @@ export class AdminUsersService {
     const dev = this.config.authMode === "dev";
     const subject = `${dev ? "dev" : "ad"}:${username.toLowerCase()}`;
     const email = (input.email?.trim() || `${username}@${this.defaultDomain()}`).toLowerCase();
+    // The account first: the same person added twice shares both, and the
+    // sentence that helps is the one that says they are already here.
+    const [existing] = await tx.db
+      .select({ id: schema.appUser.id })
+      .from(schema.appUser)
+      .where(sql`${schema.appUser.subject} = ${subject} or lower(${schema.appUser.username}) = ${username.toLowerCase()}`)
+      .limit(1);
+    if (existing) throw AppError.unprocessable("errors.usernameTaken", { username });
+    await this.refuseTakenEmail(email, null);
 
     try {
       const [row] = await tx.db
@@ -223,6 +232,17 @@ export class AdminUsersService {
     // audits them is not an audit trail, it is a formality.
     if (input.roles !== undefined) this.refuseProtectedRoles(nextRoles, current.roles);
 
+    // RULE (owner request 29/12/2026): the address is the administrator's to
+    // correct, except where a directory supplies it. There the next sign-in
+    // writes the directory's own back (`auth.service.ts`), so a change here
+    // would look saved and quietly undo itself.
+    const nextEmail = input.email === undefined ? current.email : input.email.trim().toLowerCase();
+    const emailChanges = nextEmail !== current.email.toLowerCase();
+    if (emailChanges) {
+      if (this.directorySupplies(current.authSource)) throw AppError.unprocessable("errors.emailFromDirectory");
+      await this.refuseTakenEmail(nextEmail, id);
+    }
+
     const nextUnits =
       input.orgUnitIds === undefined && input.roles === undefined
         ? current.orgUnitIds
@@ -241,6 +261,7 @@ export class AdminUsersService {
         .set({
           updatedAt: sql`now()`,
           ...(input.name === undefined ? {} : { name: input.name.trim() }),
+          ...(emailChanges ? { email: nextEmail } : {}),
           ...(input.active === undefined ? {} : { isActive: input.active }),
         })
         .where(eq(schema.appUser.id, id))
@@ -266,11 +287,36 @@ export class AdminUsersService {
       if (sqlState(error) === INSUFFICIENT_PRIVILEGE) {
         throw AppError.forbidden("errors.readOnlyAccount");
       }
+      if (emailChanges && sqlState(error) === UNIQUE_VIOLATION) {
+        throw AppError.unprocessable("errors.emailTaken", { email: nextEmail });
+      }
       throw error;
     }
   }
 
   // ------------------------------------------------------------------ rules
+
+  /** Whether signing in overwrites this account's address with the directory's. */
+  private directorySupplies(authSource: string): boolean {
+    return !["dev", "local"].includes(this.config.authMode) && ["ldap", "oidc"].includes(authSource);
+  }
+
+  /** `app_user.email` is unique, and an address may also be typed to sign in: one per person, whatever its case. */
+  private async refuseTakenEmail(email: string, exceptId: string | null): Promise<void> {
+    const tx = currentTx();
+    if (!tx) throw AppError.internal();
+    const [taken] = await tx.db
+      .select({ id: schema.appUser.id })
+      .from(schema.appUser)
+      .where(
+        and(
+          sql`lower(${schema.appUser.email}) = ${email}`,
+          exceptId === null ? undefined : sql`${schema.appUser.id} <> ${exceptId}::uuid`,
+        ),
+      )
+      .limit(1);
+    if (taken) throw AppError.unprocessable("errors.emailTaken", { email });
+  }
 
   /** RULE (c). Granting it and taking it away are equally refused. */
   private refuseProtectedRoles(next: AppRole[], current: AppRole[]): void {

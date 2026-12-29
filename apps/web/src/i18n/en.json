@@ -1073,6 +1073,11 @@
         "units": "Units",
         "active": "Account is on"
       },
+      "email": {
+        "hint": "eCapital sends its alerts here. With eCapital passwords, the person can also sign in with this address.",
+        "directory": "It comes from Active Directory and can only be changed there.",
+        "invalid": "Enter a valid e-mail address."
+      },
       "sources": {
         "dev": "Development account",
         "ldap": "ΟΚΥπΥ Active Directory",

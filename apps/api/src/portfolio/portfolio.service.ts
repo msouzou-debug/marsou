@@ -271,6 +271,7 @@ export class PortfolioService {
       .select({
         id: schema.defect.id,
         orgUnitId: schema.defect.orgUnitId,
+        contractId: schema.defect.contractId,
         descriptionEl: schema.defect.descriptionEl,
         dueDate: schema.defect.dueDate,
         days: sql<number>`(${today}::date - ${schema.defect.dueDate})::int`,
@@ -301,7 +302,8 @@ export class PortfolioService {
           unit,
           "red",
           { defect: row.descriptionEl, days: String(row.days) },
-          `/defects/${row.id}`,
+          // There is no page per defect: they live on the contract's tab.
+          row.contractId ? `/contracts/${row.contractId}/defects` : `/projects/${row.projectId}`,
         ),
         weight: 2,
         size: row.days,

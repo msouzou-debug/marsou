@@ -36,6 +36,8 @@
     "adminUserNotValid": "The user's details are incomplete. Fill in the account name and the roles, then try again.",
     "adminUserQueryNotValid": "The user list filters are not usable. Check the filters and the page number, then try again.",
     "usernameTaken": "The account {username} is already in eCapital. Open the record that exists instead of adding a second one.",
+    "emailTaken": "The address {email} already belongs to another account. Enter a different address.",
+    "emailFromDirectory": "This account's e-mail address comes from Active Directory. Ask IT to change it there.",
     "selfLockout": "You cannot take away your own administrator role, and you cannot switch off your own account. Ask another administrator to make the change.",
     "lastAdmin": "The organisation needs at least one active administrator. Give the role to somebody else first, then take it away here.",
     "auditorProtected": "The auditor role is not granted or removed here. The server administrator appoints the auditor with the grant-role command.",

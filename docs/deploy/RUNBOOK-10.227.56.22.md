@@ -897,9 +897,9 @@ sudo grep -c '^SESSION_SECRET=.\{16,\}' /etc/ecapital/api.env    # 1
 In **Διαχείριση › Χρήστες**, press **Προσθήκη**:
 
 - the account name and the person's name;
-- **a real e-mail address**. «Δοκιμή» sends to this address and to no other,
-  and it cannot be changed on the screen after the account is created. Left
-  empty, it becomes `<account>@ihcis.local`;
+- **a real e-mail address**. «Δοκιμή» sends to this address and to no other.
+  Left empty, it becomes `<account>@ihcis.local`; open the person's row to
+  correct it;
 - the role **Πληροφορική** and nothing else. It needs no unit.
 
 While the server signs people in with eCapital passwords (`AUTH_MODE=local`,

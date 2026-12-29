@@ -78,6 +78,9 @@ export const AdminUserUpdate = z.object({
   orgUnitIds: z.array(z.string()).optional(),
   active: z.boolean().optional(),
   name: z.string().trim().min(1).max(200).optional(),
+  // Owner request 29/12/2026. Refused while a directory supplies the address:
+  // the next sign-in would write its own back.
+  email: z.string().trim().email().optional(),
   // Owner decision 26/11/2026: the sheet has one «Αποθήκευση». The approver
   // scopes travel with the roles they depend on, are checked against the
   // roles in this same body, and are written in the same transaction, so a
