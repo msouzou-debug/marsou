@@ -49,7 +49,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       }
                     },
@@ -100,6 +101,7 @@
                           "users",
                           "contractors",
                           "efinance",
+                          "mailConnection",
                           "auditTrail"
                         ]
                       },
@@ -150,6 +152,7 @@
                         "users",
                         "contractors",
                         "efinance",
+                        "mailConnection",
                         "auditTrail"
                       ]
                     }
@@ -279,7 +282,8 @@
                               "clinical_approver",
                               "technical_approver",
                               "executive_readonly",
-                              "auditor_readonly"
+                              "auditor_readonly",
+                              "it_support"
                             ]
                           }
                         },
@@ -330,6 +334,7 @@
                               "users",
                               "contractors",
                               "efinance",
+                              "mailConnection",
                               "auditTrail"
                             ]
                           },
@@ -380,6 +385,7 @@
                             "users",
                             "contractors",
                             "efinance",
+                            "mailConnection",
                             "auditTrail"
                           ]
                         }
@@ -521,7 +527,8 @@
                               "clinical_approver",
                               "technical_approver",
                               "executive_readonly",
-                              "auditor_readonly"
+                              "auditor_readonly",
+                              "it_support"
                             ]
                           }
                         },
@@ -572,6 +579,7 @@
                               "users",
                               "contractors",
                               "efinance",
+                              "mailConnection",
                               "auditTrail"
                             ]
                           },
@@ -622,6 +630,7 @@
                             "users",
                             "contractors",
                             "efinance",
+                            "mailConnection",
                             "auditTrail"
                           ]
                         }
@@ -814,6 +823,7 @@
                           "users",
                           "contractors",
                           "efinance",
+                          "mailConnection",
                           "auditTrail"
                         ]
                       },
@@ -830,7 +840,8 @@
                             "clinical_approver",
                             "technical_approver",
                             "executive_readonly",
-                            "auditor_readonly"
+                            "auditor_readonly",
+                            "it_support"
                           ]
                         },
                         "additionalProperties": {
@@ -852,7 +863,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       },
                       "required": [
@@ -892,6 +904,7 @@
                         "users",
                         "contractors",
                         "efinance",
+                        "mailConnection",
                         "auditTrail"
                       ]
                     },
@@ -904,7 +917,9 @@
                           "adminUsers",
                           "adminReads",
                           "auditTrailRead",
-                          "usersAdminOnly"
+                          "usersAdminOnly",
+                          "itSupportMailOnly",
+                          "mailConnectionOwners"
                         ]
                       }
                     },
@@ -988,7 +1003,8 @@
                 "clinical_approver",
                 "technical_approver",
                 "executive_readonly",
-                "auditor_readonly"
+                "auditor_readonly",
+                "it_support"
               ]
             }
           },
@@ -1048,6 +1064,7 @@
                     "users",
                     "contractors",
                     "efinance",
+                    "mailConnection",
                     "auditTrail"
                   ]
                 },
@@ -1098,6 +1115,7 @@
                   "users",
                   "contractors",
                   "efinance",
+                  "mailConnection",
                   "auditTrail"
                 ]
               }
@@ -1153,6 +1171,7 @@
                           "users",
                           "contractors",
                           "efinance",
+                          "mailConnection",
                           "auditTrail"
                         ]
                       },
@@ -1169,7 +1188,8 @@
                             "clinical_approver",
                             "technical_approver",
                             "executive_readonly",
-                            "auditor_readonly"
+                            "auditor_readonly",
+                            "it_support"
                           ]
                         },
                         "additionalProperties": {
@@ -1191,7 +1211,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       },
                       "required": [
@@ -1231,6 +1252,7 @@
                         "users",
                         "contractors",
                         "efinance",
+                        "mailConnection",
                         "auditTrail"
                       ]
                     },
@@ -1243,7 +1265,9 @@
                           "adminUsers",
                           "adminReads",
                           "auditTrailRead",
-                          "usersAdminOnly"
+                          "usersAdminOnly",
+                          "itSupportMailOnly",
+                          "mailConnectionOwners"
                         ]
                       }
                     },
@@ -1265,7 +1289,7 @@
             }
           },
           "400": {
-            "description": "Not one of the eight roles, or not a level for every area",
+            "description": "Not one of the roles, or not a level for every area",
             "content": {
               "application/json": {
                 "schema": {
@@ -1436,6 +1460,7 @@
                           "users",
                           "contractors",
                           "efinance",
+                          "mailConnection",
                           "auditTrail"
                         ]
                       },
@@ -1452,7 +1477,8 @@
                             "clinical_approver",
                             "technical_approver",
                             "executive_readonly",
-                            "auditor_readonly"
+                            "auditor_readonly",
+                            "it_support"
                           ]
                         },
                         "additionalProperties": {
@@ -1474,7 +1500,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       },
                       "required": [
@@ -1514,6 +1541,7 @@
                         "users",
                         "contractors",
                         "efinance",
+                        "mailConnection",
                         "auditTrail"
                       ]
                     },
@@ -1526,7 +1554,9 @@
                           "adminUsers",
                           "adminReads",
                           "auditTrailRead",
-                          "usersAdminOnly"
+                          "usersAdminOnly",
+                          "itSupportMailOnly",
+                          "mailConnectionOwners"
                         ]
                       }
                     },
@@ -59244,12 +59274,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Configured or not, the non-secret values, the counts and the latest failures",
+            "description": "The values without the secret; counts and failures are null for IT",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "database",
+                        "server",
+                        "none"
+                      ]
+                    },
                     "configured": {
                       "type": "boolean"
                     },
@@ -59274,6 +59312,15 @@
                     "secretSet": {
                       "type": "boolean"
                     },
+                    "secretUnreadable": {
+                      "type": "boolean"
+                    },
+                    "secretUpdatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "secretExpires": {
                       "type": [
                         "string",
@@ -59295,11 +59342,35 @@
                     "secretExpiryWarning": {
                       "type": "boolean"
                     },
+                    "canStoreSecret": {
+                      "type": "boolean"
+                    },
                     "sendEnabled": {
                       "type": "boolean"
                     },
+                    "sendBlockedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "notStored",
+                            "notConfigured",
+                            "notTested"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "proxySet": {
                       "type": "boolean"
+                    },
+                    "proxyUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "issues": {
                       "type": "array",
@@ -59314,134 +59385,209 @@
                         ]
                       }
                     },
-                    "counts": {
-                      "type": "object",
-                      "properties": {
-                        "pending": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
+                    "lastTest": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok",
+                            "code"
+                          ],
+                          "additionalProperties": false
                         },
-                        "sent": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "failed": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "skipped": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
+                        {
+                          "type": "null"
                         }
-                      },
-                      "required": [
-                        "pending",
-                        "sent",
-                        "failed",
-                        "skipped"
-                      ],
-                      "additionalProperties": false
+                      ]
+                    },
+                    "testedSinceChange": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counts": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pendingStale": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "sent": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "skipped": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "pending",
+                            "pendingStale",
+                            "sent",
+                            "failed",
+                            "skipped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "failures": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                          },
-                          "state": {
-                            "type": "string",
-                            "enum": [
-                              "failed",
-                              "retrying",
-                              "skipped"
-                            ]
-                          },
-                          "toEmail": {
-                            "type": "string"
-                          },
-                          "subject": {
-                            "type": "string"
-                          },
-                          "entityType": {
-                            "type": "string"
-                          },
-                          "attempts": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          },
-                          "lastErrorCode": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "lastError": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "failedAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "skippedAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "nextAttemptAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "retrying",
+                                  "skipped"
+                                ]
+                              },
+                              "toEmail": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "entityType": {
+                                "type": "string"
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lastErrorCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastError": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "failedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "skippedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "nextAttemptAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "state",
+                              "toEmail",
+                              "subject",
+                              "entityType",
+                              "attempts",
+                              "lastErrorCode",
+                              "lastError",
+                              "createdAt",
+                              "failedAt",
+                              "skippedAt",
+                              "nextAttemptAt"
+                            ],
+                            "additionalProperties": false
                           }
                         },
-                        "required": [
-                          "id",
-                          "state",
-                          "toEmail",
-                          "subject",
-                          "entityType",
-                          "attempts",
-                          "lastErrorCode",
-                          "lastError",
-                          "createdAt",
-                          "failedAt",
-                          "skippedAt",
-                          "nextAttemptAt"
-                        ],
-                        "additionalProperties": false
-                      }
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
+                    "source",
                     "configured",
                     "tenantId",
                     "clientId",
                     "sender",
                     "secretSet",
+                    "secretUnreadable",
+                    "secretUpdatedAt",
                     "secretExpires",
                     "secretExpiresInDays",
                     "secretExpiryWarning",
+                    "canStoreSecret",
                     "sendEnabled",
+                    "sendBlockedBy",
                     "proxySet",
+                    "proxyUrl",
                     "issues",
+                    "lastTest",
+                    "testedSinceChange",
+                    "updatedAt",
+                    "updatedBy",
                     "counts",
                     "failures"
                   ],
@@ -59451,7 +59597,7 @@
             }
           },
           "403": {
-            "description": "A role that is not the administrator",
+            "description": "Neither the administrator nor IT",
             "content": {
               "application/json": {
                 "schema": {
@@ -59488,7 +59634,913 @@
             "bearer": []
           }
         ],
-        "summary": "The Microsoft Graph connection as this server has it, and the e-mail queue",
+        "summary": "The Microsoft Graph connection, and for the administrator the e-mail queue",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/admin/mail/connection": {
+      "put": {
+        "operationId": "MailController_save",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "el"
+            },
+            "description": "el or en. Greek when the header is absent."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tenantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sender": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "format": "password",
+                    "nullable": true
+                  },
+                  "secretExpires": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "proxyUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "tenantId",
+                  "clientId",
+                  "sender"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection as saved, in force from the next message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "database",
+                        "server",
+                        "none"
+                      ]
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "tenantId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "clientId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sender": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretSet": {
+                      "type": "boolean"
+                    },
+                    "secretUnreadable": {
+                      "type": "boolean"
+                    },
+                    "secretUpdatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpires": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpiresInDays": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "secretExpiryWarning": {
+                      "type": "boolean"
+                    },
+                    "canStoreSecret": {
+                      "type": "boolean"
+                    },
+                    "sendEnabled": {
+                      "type": "boolean"
+                    },
+                    "sendBlockedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "notStored",
+                            "notConfigured",
+                            "notTested"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "proxySet": {
+                      "type": "boolean"
+                    },
+                    "proxyUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "tenantIdNotGuid",
+                          "clientIdNotGuid",
+                          "senderNotEmail",
+                          "secretExpiresNotDate",
+                          "proxyUrlNotValid"
+                        ]
+                      }
+                    },
+                    "lastTest": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok",
+                            "code"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "testedSinceChange": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counts": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pendingStale": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "sent": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "skipped": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "pending",
+                            "pendingStale",
+                            "sent",
+                            "failed",
+                            "skipped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failures": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "retrying",
+                                  "skipped"
+                                ]
+                              },
+                              "toEmail": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "entityType": {
+                                "type": "string"
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lastErrorCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastError": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "failedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "skippedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "nextAttemptAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "state",
+                              "toEmail",
+                              "subject",
+                              "entityType",
+                              "attempts",
+                              "lastErrorCode",
+                              "lastError",
+                              "createdAt",
+                              "failedAt",
+                              "skippedAt",
+                              "nextAttemptAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "configured",
+                    "tenantId",
+                    "clientId",
+                    "sender",
+                    "secretSet",
+                    "secretUnreadable",
+                    "secretUpdatedAt",
+                    "secretExpires",
+                    "secretExpiresInDays",
+                    "secretExpiryWarning",
+                    "canStoreSecret",
+                    "sendEnabled",
+                    "sendBlockedBy",
+                    "proxySet",
+                    "proxyUrl",
+                    "issues",
+                    "lastTest",
+                    "testedSinceChange",
+                    "updatedAt",
+                    "updatedBy",
+                    "counts",
+                    "failures"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "mailConnection.<issue>: one field is missing or malformed, in a sentence that does not quote it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither the administrator nor IT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "errors.mailNoSessionSecret: the server has no key to encrypt the secret with",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save the connection. An empty client secret keeps the one that is held",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/admin/mail/connection/secret": {
+      "delete": {
+        "operationId": "MailController_clearSecret",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "el"
+            },
+            "description": "el or en. Greek when the header is absent."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection without a secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "database",
+                        "server",
+                        "none"
+                      ]
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "tenantId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "clientId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sender": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretSet": {
+                      "type": "boolean"
+                    },
+                    "secretUnreadable": {
+                      "type": "boolean"
+                    },
+                    "secretUpdatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpires": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpiresInDays": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "secretExpiryWarning": {
+                      "type": "boolean"
+                    },
+                    "canStoreSecret": {
+                      "type": "boolean"
+                    },
+                    "sendEnabled": {
+                      "type": "boolean"
+                    },
+                    "sendBlockedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "notStored",
+                            "notConfigured",
+                            "notTested"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "proxySet": {
+                      "type": "boolean"
+                    },
+                    "proxyUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "tenantIdNotGuid",
+                          "clientIdNotGuid",
+                          "senderNotEmail",
+                          "secretExpiresNotDate",
+                          "proxyUrlNotValid"
+                        ]
+                      }
+                    },
+                    "lastTest": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok",
+                            "code"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "testedSinceChange": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counts": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pendingStale": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "sent": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "skipped": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "pending",
+                            "pendingStale",
+                            "sent",
+                            "failed",
+                            "skipped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failures": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "retrying",
+                                  "skipped"
+                                ]
+                              },
+                              "toEmail": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "entityType": {
+                                "type": "string"
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lastErrorCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastError": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "failedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "skippedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "nextAttemptAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "state",
+                              "toEmail",
+                              "subject",
+                              "entityType",
+                              "attempts",
+                              "lastErrorCode",
+                              "lastError",
+                              "createdAt",
+                              "failedAt",
+                              "skippedAt",
+                              "nextAttemptAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "configured",
+                    "tenantId",
+                    "clientId",
+                    "sender",
+                    "secretSet",
+                    "secretUnreadable",
+                    "secretUpdatedAt",
+                    "secretExpires",
+                    "secretExpiresInDays",
+                    "secretExpiryWarning",
+                    "canStoreSecret",
+                    "sendEnabled",
+                    "sendBlockedBy",
+                    "proxySet",
+                    "proxyUrl",
+                    "issues",
+                    "lastTest",
+                    "testedSinceChange",
+                    "updatedAt",
+                    "updatedBy",
+                    "counts",
+                    "failures"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither the administrator nor IT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is stored here to delete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete the stored client secret. The queue is switched off with it",
         "tags": [
           "mail"
         ]
@@ -59565,7 +60617,7 @@
             }
           },
           "403": {
-            "description": "A role that is not the administrator",
+            "description": "Neither the administrator nor IT",
             "content": {
               "application/json": {
                 "schema": {
@@ -59597,7 +60649,7 @@
             }
           },
           "409": {
-            "description": "The connection is not configured on this server",
+            "description": "The connection is not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -59634,7 +60686,441 @@
             "bearer": []
           }
         ],
-        "summary": "Send one test e-mail to the signed-in administrator",
+        "summary": "Send one test e-mail to the signed-in user",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/admin/mail/sending": {
+      "put": {
+        "operationId": "MailController_setSending",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "el"
+            },
+            "description": "el or en. Greek when the header is absent."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page's state after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "database",
+                        "server",
+                        "none"
+                      ]
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "tenantId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "clientId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sender": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretSet": {
+                      "type": "boolean"
+                    },
+                    "secretUnreadable": {
+                      "type": "boolean"
+                    },
+                    "secretUpdatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpires": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "secretExpiresInDays": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "secretExpiryWarning": {
+                      "type": "boolean"
+                    },
+                    "canStoreSecret": {
+                      "type": "boolean"
+                    },
+                    "sendEnabled": {
+                      "type": "boolean"
+                    },
+                    "sendBlockedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "notStored",
+                            "notConfigured",
+                            "notTested"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "proxySet": {
+                      "type": "boolean"
+                    },
+                    "proxyUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "tenantIdNotGuid",
+                          "clientIdNotGuid",
+                          "senderNotEmail",
+                          "secretExpiresNotDate",
+                          "proxyUrlNotValid"
+                        ]
+                      }
+                    },
+                    "lastTest": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok",
+                            "code"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "testedSinceChange": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counts": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pendingStale": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "sent": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "skipped": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "pending",
+                            "pendingStale",
+                            "sent",
+                            "failed",
+                            "skipped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failures": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "retrying",
+                                  "skipped"
+                                ]
+                              },
+                              "toEmail": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "entityType": {
+                                "type": "string"
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lastErrorCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastError": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "failedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "skippedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "nextAttemptAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "state",
+                              "toEmail",
+                              "subject",
+                              "entityType",
+                              "attempts",
+                              "lastErrorCode",
+                              "lastError",
+                              "createdAt",
+                              "failedAt",
+                              "skippedAt",
+                              "nextAttemptAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "configured",
+                    "tenantId",
+                    "clientId",
+                    "sender",
+                    "secretSet",
+                    "secretUnreadable",
+                    "secretUpdatedAt",
+                    "secretExpires",
+                    "secretExpiresInDays",
+                    "secretExpiryWarning",
+                    "canStoreSecret",
+                    "sendEnabled",
+                    "sendBlockedBy",
+                    "proxySet",
+                    "proxyUrl",
+                    "issues",
+                    "lastTest",
+                    "testedSinceChange",
+                    "updatedAt",
+                    "updatedBy",
+                    "counts",
+                    "failures"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not saved, not configured, or no test has succeeded since the connection changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The i18n key of the message, for the client to re-translate."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message in the caller's language; Greek unless asked."
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Switch the sending of the queue on or off",
         "tags": [
           "mail"
         ]
@@ -59753,7 +61239,7 @@
             }
           },
           "403": {
-            "description": "A role that is not the administrator",
+            "description": "The caller is not an administrator",
             "content": {
               "application/json": {
                 "schema": {
@@ -76432,14 +77918,16 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       },
                       "scope": {
                         "type": "string",
                         "enum": [
                           "all",
-                          "unit"
+                          "unit",
+                          "none"
                         ]
                       }
                     },
@@ -76491,7 +77979,7 @@
             "bearer": []
           }
         ],
-        "summary": "The eight roles and whether each is scoped to units",
+        "summary": "The roles, and whether each carries units, reaches them all or has none",
         "tags": [
           "admin-users"
         ]
@@ -76628,7 +78116,8 @@
                                 "clinical_approver",
                                 "technical_approver",
                                 "executive_readonly",
-                                "auditor_readonly"
+                                "auditor_readonly",
+                                "it_support"
                               ]
                             }
                           },
@@ -76816,7 +78305,8 @@
                         "clinical_approver",
                         "technical_approver",
                         "executive_readonly",
-                        "auditor_readonly"
+                        "auditor_readonly",
+                        "it_support"
                       ]
                     }
                   },
@@ -76891,7 +78381,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       }
                     },
@@ -77114,7 +78605,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       }
                     },
@@ -77270,7 +78762,8 @@
                         "clinical_approver",
                         "technical_approver",
                         "executive_readonly",
-                        "auditor_readonly"
+                        "auditor_readonly",
+                        "it_support"
                       ]
                     }
                   },
@@ -77407,7 +78900,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       }
                     },
@@ -77683,7 +79177,8 @@
                           "clinical_approver",
                           "technical_approver",
                           "executive_readonly",
-                          "auditor_readonly"
+                          "auditor_readonly",
+                          "it_support"
                         ]
                       }
                     },

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
-import { TokenClaims, type AppRole } from "@ecapital/shared";
+import { TokenClaims, carriesNoUnits, type AppRole } from "@ecapital/shared";
 import { Client } from "pg";
 import { CONFIG, type AppConfig } from "../config";
 import { AppError } from "../common/errors";
@@ -145,7 +145,7 @@ export class AuthService {
       const mapped = await mappedAccess(client, user.memberOf);
       const assigned = await assignedAccess(client, userId);
       const roles = union(assigned.roles, mapped.roles) as AppRole[];
-      const orgUnitIds = union(assigned.orgUnitIds, mapped.orgUnitIds);
+      const orgUnitIds = unitsFor(roles, union(assigned.orgUnitIds, mapped.orgUnitIds));
 
       await client.query("commit");
 
@@ -219,12 +219,13 @@ export class AuthService {
         [user.id],
       );
 
+      const held = roles.rows.map((r) => r.role as AppRole);
       const claims = TokenClaims.parse({
         sub: user.subject,
         name: user.name,
         email,
-        roles: roles.rows.map((r) => r.role),
-        org_unit_ids: units.rows.map((u) => u.org_unit_id),
+        roles: held,
+        org_unit_ids: unitsFor(held, units.rows.map((u) => u.org_unit_id)),
       });
       return { token: await signSessionToken(claims, this.config.sessionSecret), claims, userId: user.id };
     } finally {
@@ -295,6 +296,15 @@ async function assignedAccess(
     roles: roles.rows.map((r) => r.role),
     orgUnitIds: units.rows.map((u) => u.org_unit_id),
   };
+}
+
+/**
+ * RULE (ADR-0041): an account that is IT and nothing else signs in with no
+ * units, whatever an old assignment or a directory group left behind, so the
+ * row policies give it nothing that belongs to a unit.
+ */
+function unitsFor(roles: AppRole[], orgUnitIds: string[]): string[] {
+  return carriesNoUnits(roles) ? [] : orgUnitIds;
 }
 
 function union(a: string[], b: string[]): string[] {

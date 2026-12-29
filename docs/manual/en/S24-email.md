@@ -1,24 +1,37 @@
 # E-mail (Microsoft 365)
 
-This tab shows how eCapital sends its system messages, such as cost warnings and shutdown permit overruns. It sends them through Microsoft 365, from one shared mailbox. Only the system administrator has it.
+eCapital sends its system messages, such as cost warnings and shutdown permit overruns, through Microsoft 365, from one shared mailbox. Here IT fills in and tests the connection, and the system administrator switches sending on.
 
-The connection's values are not changed here. They are set in the server's settings file and take effect after the service restarts.
+## Setting up the connection (IT or the administrator)
 
-## Steps
+1. IT sees the page straight after signing in. The administrator opens «Administration» and the «E-mail» tab.
+2. Read «What is needed from Microsoft 365» and prepare what is missing.
+3. Fill in the directory (tenant) ID, the application (client) ID and the sender mailbox.
+4. Under «Client secret», paste the «Value» column from Entra ID, not the «Secret ID». The secret is stored encrypted and is not shown to anybody again.
+5. Enter the secret's expiry date, so that the page can warn you 30 days before. Fill in a proxy only if the server cannot reach the internet directly.
+6. Press «Save». The change applies at once.
+7. Press «Test». One message goes to your own e-mail address and to no other. Check your inbox.
 
-1. Open «Administration», then the «E-mail» tab.
-2. Under «Connection», see whether the connection is configured, the directory (tenant) ID, the application (client) ID and the sender, and whether a client secret is set. The secret's value is never shown.
-3. Press «Test». The system sends one test message to your own e-mail address and says under the button whether Microsoft 365 accepted it. Check your inbox.
-4. Under «Message queue», see how many messages are waiting, how many were sent, how many failed and how many were skipped. A message that has waited more than 7 days is skipped and not sent.
-5. Under «Messages not sent», read why each one was not sent. Once the cause is fixed, or if you want an old message to go, press «Retry».
+For a new secret, enter it in the same field with its new expiry date, save, and run a test. If you leave the field empty, the current secret stays. «Delete client secret» stops the connection and switches sending off.
 
-Sending the queue stays off until it is switched on on the server, so setting up and testing the connection does not suddenly send everything that has piled up. «Test» works with sending off.
+## Sending the queue (administrator)
+
+1. Once a test has succeeded, turn on «Sending of the queue». If the switch cannot be pressed, the reason is written under it.
+2. Read how many messages will be sent and how many older ones will be skipped, and confirm. A message that has waited more than 7 days is not sent.
+3. Under «Message queue», see how many are waiting, sent, failed and skipped.
+4. Under «Messages not sent», read the cause. Once it is fixed, or if you want an old message to go, press «Retry».
+
+If the directory, the application, the mailbox or the proxy changes, sending switches itself off. Run a new test and switch it on again. A new client secret does not stop it.
+
+IT sees whether sending is on, but not the queue, the recipients or the subjects of the messages.
 
 ## What can go wrong
 
-- **It says «The connection is not configured».** The server does not have the Microsoft 365 values yet. Messages stay in the queue. When sending starts, those up to 7 days old are sent and older ones are skipped. «Test» is disabled until the values are set.
-- **«Test» says «Microsoft 365 did not accept the message» with a code starting TOKEN_.** The client secret or the IDs are wrong, or the secret has expired. Ask IT to check them.
-- **«Test» says ErrorAccessDenied or ErrorInvalidUser.** The application may not send from the sender's mailbox, or the mailbox does not exist. IT sets this up.
-- **A warning says the client secret is about to expire.** Ask IT for a new secret before it does. After it expires no message is sent.
+- **«This is the secret's identifier (Secret ID)».** You copied the wrong column. The «Value» is needed. If Entra ID no longer shows it, issue a new secret.
+- **The test says the client secret is not right (TOKEN_invalid_client).** Copy the whole of it again, or issue a new one if it has expired.
+- **The test says the application may not send (ErrorAccessDenied).** Check in Exchange Online that the permission to send covers this mailbox. A change can take a while to apply.
+- **The test says the server did not reach Microsoft 365.** Outbound 443 is closed, or the proxy is not right.
+- **«Test» cannot be pressed.** There are unsaved changes, or the client secret is missing.
+- **«The stored client secret can no longer be read».** The server's encryption key has changed. Enter the client secret again. The messages are waiting, not lost.
 - **A message says «It will not be tried again on its own».** Microsoft 365 refused it, for example because the recipient's address does not exist. Fix the cause and press «Retry».
-- **You do not see the «E-mail» tab.** Only the system administrator has access.
+- **You do not see the «E-mail» tab, or the page does not open.** Only the system administrator and IT have it.

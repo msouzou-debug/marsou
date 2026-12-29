@@ -57,6 +57,7 @@ const ROLE_LABEL_KEYS: Record<string, string> = {
   executive_readonly: "help.roles.executiveReadonly",
   admin: "help.roles.admin",
   auditor_readonly: "help.roles.auditorReadonly",
+  it_support: "help.roles.itSupport",
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {

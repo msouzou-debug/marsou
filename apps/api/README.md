@@ -79,7 +79,7 @@ Every route below is behind the bearer token and inside the row-level-security t
 | `GET /admin/users/:id` | One account with its roles and its units. | M1 |
 | `POST /admin/users` | Pre-register an Active Directory account before its first sign-in. The subject is `ad:<username>` until the first bind adopts the objectGUID, so the roles set here are in force the moment the person arrives. | M1 |
 | `PATCH /admin/users/:id` | Roles, units, display name, on or off. Four 422s: `errors.selfLockout`, `errors.lastAdmin`, `errors.auditorProtected`, `errors.unitRequired` (ADR-0020). | M1 |
-| `GET /admin/roles` | The eight roles with `scope: all \| unit`, so no client hardcodes which carry units. | M1 |
+| `GET /admin/roles` | The roles with `scope: all \| unit \| none`, so no client hardcodes which carry units (`none`: `it_support`, ADR-0041). | M1 |
 | `GET /admin/roles/permissions` | The role matrix as stored: every area, every role, its level, the guardrail keys and the last change. Any signed-in user (ADR-0033). | S24r |
 | `PUT /admin/roles/:role` | One role's whole column. `admin` only; only the cells that move are written and audited. 422 `errors.rolePermissionGuardrail`, naming the row, for a level the guardrails refuse (ADR-0033). | S24r |
 | `POST /admin/roles/reset` | Every role back to the shipped defaults (`ROLE_MATRIX`). `admin` only. | S24r |
@@ -91,6 +91,8 @@ Every route below is behind the bearer token and inside the row-level-security t
 | `POST /projects/:id/milestones`, `PATCH …/:mid` | Milestones. The baseline date is fixed at creation; 422 on an attempt to move it (R06). | M1 |
 | `POST /projects/:id/risks`, `PATCH …/:rid` | The risk register, likelihood and impact on a 1–5 scale (R07). | M1 |
 | `POST /projects/:id/issues`, `PATCH …/:iid` | The issue register. The issue is raised by the caller, never by a name in the body (R07). | M1 |
+| `GET /admin/mail`, `PUT /admin/mail/connection`, `DELETE /admin/mail/connection/secret`, `POST /admin/mail/test` | The Microsoft 365 connection, for the administrator and IT (ADR-0041). The client secret goes in and never comes out; IT gets no queue figures. | — |
+| `PUT /admin/mail/sending`, `POST /admin/mail/outbox/:id/retry` | The queue's switch and «Επανάληψη», the administrator's only. | — |
 | `GET /portfolio` | S01: the KPI strip, one row per visible unit with its sparkline and RAG counts, and up to eight exception sentences in Greek and English — contract warnings among them, pointing at the contract. | M1 |
 | `GET /contractors` | The supplier register, shared across the units, readable by everyone signed in. | M1 |
 | `POST /contractors` | Add a company. `admin` and `estates_head` only (ADR-0015). | M1 |

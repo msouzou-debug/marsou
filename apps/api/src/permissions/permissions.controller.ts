@@ -45,7 +45,7 @@ export class PermissionsController {
   @ApiParam({ name: "role", schema: { type: "string", enum: [...AppRole.options] } })
   @ApiBody({ schema: jsonSchema(RolePermissionsWrite) as never })
   @ApiZodResponse(200, RolePermissionsResponse, "The matrix after the change")
-  @ApiZodError(400, "Not one of the eight roles, or not a level for every area")
+  @ApiZodError(400, "Not one of the roles, or not a level for every area")
   @ApiZodError(403, "The caller is not an administrator")
   @ApiZodError(422, "errors.rolePermissionGuardrail: a level the guardrails do not allow, with the area named")
   write(@Param("role") role: string, @Body() body: unknown): Promise<RolePermissionsResponse> {

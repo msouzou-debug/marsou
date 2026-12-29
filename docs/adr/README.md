@@ -44,3 +44,4 @@ One file per decision, numbered, never edited after acceptance; superseding deci
 - [ADR-0038 — Commitments carry a net amount and a VAT rate; budget control runs on gross](ADR-0038-vat.md)
 - [ADR-0039 — The technical and safety lines get a role of their own](ADR-0039-technical-approver-role.md)
 - [ADR-0040 — The e-mail queue is sent through Microsoft Graph, from one mailbox](ADR-0040-microsoft-graph-mail.md)
+- [ADR-0041 — IT sets up the e-mail connection inside eCapital, with a role that reaches nothing else](ADR-0041-mail-connection-in-ecapital.md)

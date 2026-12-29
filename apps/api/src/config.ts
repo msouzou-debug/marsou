@@ -114,19 +114,21 @@ const EnvSchema = z
     DOCUMENT_STORE_DIR: z.string().min(1).default("./var/documents"),
 
     // ADR-0040 — Microsoft Graph, for the e-mails eCapital queues in
-    // `email_outbox`. All optional and all read as plain strings here:
+    // `email_outbox`. Since ADR-0041 the connection is entered on the page
+    // «E-mail (Microsoft 365)» and stored encrypted; these lines are the
+    // fallback and count only while nothing has been saved there.
+    // All optional and all read as plain strings here:
     // mail/mail-settings.ts decides what each one means, and an unset, blank
     // or CHANGE-ME value is «not configured», never a boot failure, the same
     // hold EFINANCE_TOKEN and ECAPITAL_INGEST_TOKEN keep.
     //   MSGRAPH_TENANT_ID, MSGRAPH_CLIENT_ID  the two GUIDs of the app
     //     registration IT makes in Entra ID. Not secret.
-    //   MSGRAPH_CLIENT_SECRET  **never in the repo**. Marios types it into
-    //     /etc/ecapital/api.env on the server himself (RUNBOOK §12). Read
-    //     only by GraphMailClient, never logged, never in a response.
+    //   MSGRAPH_CLIENT_SECRET  **never in the repo**, never logged, never in a
+    //     response. Normally empty: IT enters it on the page (RUNBOOK §12).
     //   MSGRAPH_SENDER  the mailbox the mail is sent from (a shared mailbox).
     //   MSGRAPH_SECRET_EXPIRES  YYYY-MM-DD, only to warn on the settings page.
-    //   MSGRAPH_SEND_ENABLED  "1" or "true" drains the queue. Off by default,
-    //     so placing the values and pressing «Δοκιμή» sends one test e-mail
+    //   MSGRAPH_SEND_ENABLED  "1" or "true" drains the queue, while nothing is
+    //     saved on the page. Off by default, so placing the values and pressing «Δοκιμή» sends one test e-mail
     //     and not the backlog the queue has held since go-live.
     //   MSGRAPH_PROXY_URL  an outbound HTTPS proxy for the two Microsoft
     //     hosts only, when the server cannot reach them directly.

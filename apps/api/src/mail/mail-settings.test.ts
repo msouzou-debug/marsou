@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../config";
 import { retryAfterMs } from "./graph-client";
-import { daysBetween, publicView, resolveMailSettings } from "./mail-settings";
+import { publicView, resolveMailSettings } from "./mail-settings";
 
 const BASE = {
   MSGRAPH_TENANT_ID: "00000000-0000-4000-8000-000000000001",
@@ -66,15 +66,30 @@ describe("ADR-0040 — the MSGRAPH_* settings", () => {
     expect(at("2027-01-28")).toMatchObject({ secretExpiresInDays: 31, secretExpiryWarning: false });
     expect(at("2027-01-27")).toMatchObject({ secretExpiresInDays: 30, secretExpiryWarning: true });
     expect(at("2026-12-01")).toMatchObject({ secretExpiresInDays: -27, secretExpiryWarning: true });
-    expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
   });
 
-  it("the public view has no field the secret or the proxy address could be in", () => {
+  it("the public view has no field the secret could be in, and hides a proxy address with a password", () => {
     const view = publicView(resolveMailSettings({ ...BASE, MSGRAPH_PROXY_URL: "http://user:pw@proxy.local:3128" }));
     const text = JSON.stringify(view);
     expect(text).not.toContain("dummy-secret-value");
     expect(text).not.toContain("pw@proxy");
     expect(view.proxySet).toBe(true);
+    expect(view.proxyUrl).toBeNull();
+    const plain = publicView(resolveMailSettings({ ...BASE, MSGRAPH_PROXY_URL: "http://proxy.local:3128" }));
+    expect(plain.proxyUrl).toBe("http://proxy.local:3128");
+  });
+
+  it("say where they come from: the server file, or nowhere", () => {
+    expect(resolveMailSettings(BASE).source).toBe("server");
+    expect(
+      resolveMailSettings({
+        ...BASE,
+        MSGRAPH_TENANT_ID: "",
+        MSGRAPH_CLIENT_ID: undefined,
+        MSGRAPH_CLIENT_SECRET: "CHANGE-ME",
+        MSGRAPH_SENDER: " ",
+      }).source,
+    ).toBe("none");
   });
 });
 

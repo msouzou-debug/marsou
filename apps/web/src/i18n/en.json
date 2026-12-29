@@ -392,6 +392,7 @@
     "approvals": "Approvals",
     "reports": "Reports",
     "admin": "Administration",
+    "mail": "E-mail",
     "cost": "Cost",
     "help": "Guides"
   },
@@ -1081,6 +1082,7 @@
       "auditorLocked": "The server administrator appoints the auditor with the grant-role command.",
       "unitsAllHint": "The roles you picked apply to every unit.",
       "unitsHint": "Pick at least one unit.",
+      "unitsNoneHint": "The role you picked has no units.",
       "newHint": "The user signs in with their ΟΚΥπΥ account; their permissions apply from that first sign-in.",
       "deactivateTitle": "Switch off the account for {name}?",
       "deactivateConsequence": "They will not be able to sign in, and the session they have open stops at their next action. Approval lines waiting on them move to the next approver in the unit, or wait with no approver for an administrator to decide.",
@@ -1117,7 +1119,8 @@
       "unitsRow": "Units",
       "units": {
         "unit": "Own units",
-        "all": "All units"
+        "all": "All units",
+        "none": "None"
       },
       "highlightHint": "Highlighted column: {role}",
       "notesTitle": "Notes by role",
@@ -1159,7 +1162,8 @@
         "clinical_approver": "Clinical",
         "technical_approver": "Technical",
         "executive_readonly": "Executive",
-        "auditor_readonly": "Auditor"
+        "auditor_readonly": "Auditor",
+        "it_support": "IT"
       },
       "groups": {
         "portfolio": "Portfolio",
@@ -1210,6 +1214,7 @@
         "users": "Users, roles and shutdown approvers",
         "contractors": "Contractor register",
         "efinance": "eFinance link",
+        "mailConnection": "E-mail connection",
         "auditTrail": "Audit trail of every change"
       },
       "notes": {
@@ -1237,7 +1242,9 @@
         "adminPhaseBack": "Only the administrator moves a project's phase backwards.",
         "adminBudget": "Does not change the approved budget from approval on; only Finance does.",
         "adminApprovers": "Sets who approves shutdowns in each unit and area.",
-        "adminAuditor": "Cannot grant or remove the auditor role."
+        "adminAuditor": "Cannot grant or remove the auditor role.",
+        "itMailOnly": "Sees only the “E-mail (Microsoft 365)” page: fills in the connection and runs the test.",
+        "itNoQueue": "Does not see the message queue and does not switch its sending on; the administrator does."
       },
       "editIntro": "Change a role's level from the list in the cell and press “Save”. The change applies from each user's next request and is recorded in the audit trail. Cells with a lock have limits that do not change.",
       "cellLabel": "{area}, {role}",
@@ -1255,7 +1262,9 @@
         "adminUsers": "The Administrator always keeps full control of users, so nobody is locked out.",
         "adminReads": "The Administrator always sees every area.",
         "auditTrailRead": "The audit trail is only ever read.",
-        "usersAdminOnly": "Only the Administrator manages users, roles and this table."
+        "usersAdminOnly": "Only the Administrator manages users, roles and this table.",
+        "itSupportMailOnly": "IT has only “E-mail connection”, up to Write.",
+        "mailConnectionOwners": "Only the Administrator and IT have “E-mail connection”."
       },
       "fixedRules": "Neither access by unit nor the rule that nobody approves what they submitted themselves changes here."
     },
@@ -1982,32 +1991,55 @@
     },
     "s24m": {
       "title": "E-mail (Microsoft 365)",
-      "intro": "eCapital sends its system messages, such as cost warnings and shutdown permit overruns, through Microsoft 365 from one shared mailbox. The connection's values are set in the server's settings file. They are shown here, not changed.",
+      "intro": "eCapital sends its system messages, such as cost warnings and shutdown permit overruns, through Microsoft 365 from one shared mailbox. IT fills in the connection here and runs the test. The Administrator switches the sending of the queue on.",
+      "noPermissionAskRole": "The e-mail connection is set up by the system administrator and IT.",
       "reload": "Load again",
-      "connection": "Connection",
+      "connection": "Connection details",
       "configured": "The connection is configured.",
-      "notConfigured": "The connection is not configured on this server. Messages are queued and none is sent.",
-      "whereValuesLive": "The MSGRAPH_* values are written in the server's /etc/ecapital/api.env and take effect after a restart of the ecapital-api service.",
+      "notConfigured": "The connection is not configured. Messages are queued and none is sent.",
+      "fromServerFile": "The values in force come from the server's settings file (MSGRAPH_*). Once you save the connection here, what you saved is what counts and the file is no longer read.",
+      "noSessionSecret": "The server has no encryption key (SESSION_SECRET), so the connection cannot be saved here. Tell the server's administrator.",
+      "secretUnreadable": "The stored client secret can no longer be read, because the server's SESSION_SECRET has changed. Enter the secret again. Until then messages wait in the queue.",
       "tenantId": "Directory (tenant) ID",
       "clientId": "Application (client) ID",
-      "sender": "Sender",
-      "notSet": "Not set",
+      "sender": "Sender mailbox",
+      "senderHelp": "The shared mailbox the messages are sent from.",
       "secret": "Client secret",
-      "secretSet": "Set",
-      "secretNotSet": "Not set",
+      "secretHelpNew": "Copy the “Value” column from Entra ID, not the “Secret ID”. The secret is stored encrypted and is not shown again.",
+      "secretHelpSet": "Set on {date}. Leave the field empty to keep it.",
+      "secretHelpServer": "There is one in the server's file. Leave the field empty to keep it.",
+      "secretHelpUnreadable": "Enter the secret again.",
+      "clearSecret": "Delete client secret",
+      "clearSecretTitle": "Delete the client secret?",
+      "clearSecretConsequence": "The connection to Microsoft 365 stops and the sending of the queue is switched off. Messages wait until a new secret is entered and sending is switched on again.",
+      "secretCleared": "The client secret was deleted and the sending of the queue has stopped.",
       "secretExpires": "Client secret expiry",
-      "secretExpiresUnknown": "Not given",
-      "secretExpiresIn": "{date}, in {days, plural, one {# day} other {# days}}",
-      "secretExpired": "{date}, expired",
-      "secretExpiryWarning": "The client secret expires in {days, plural, one {# day} other {# days}}. Ask IT for a new one and set it on the server before then, or sending will stop.",
-      "secretExpiredWarning": "The client secret has expired. No message will be sent until a new one is set on the server.",
-      "proxy": "Proxy",
-      "proxySet": "Set",
-      "proxyNotSet": "No, direct connection",
-      "sending": "Sending the queue",
-      "sendingOn": "On",
-      "sendingOff": "Off",
-      "sendingOffHelp": "Sending the queue is off (MSGRAPH_SEND_ENABLED). Messages stay waiting. «Test» works as usual.",
+      "secretExpiresHelp": "Optional. The “Expires” date from Entra ID, so that this page can warn you 30 days before.",
+      "secretExpiresOn": "Expires on {date}.",
+      "secretExpiryWarning": "The client secret expires in {days, plural, one {# day} other {# days}}. Issue a new one in Entra ID and enter it here before then, or sending will stop.",
+      "secretExpiredWarning": "The client secret has expired. No message will be sent until a new one is entered.",
+      "proxy": "Proxy server",
+      "proxyHelp": "Optional. Only if the server cannot reach the internet directly, e.g. http://proxy:3128.",
+      "proxyHidden": "The server's file has an address with a password in it, which is not shown. If you save, what you write here counts, without a user name or password.",
+      "saved": "The connection was saved and applies from the next message. Run a test.",
+      "savedSendingOff": "The connection was saved. Because its details changed, the sending of the queue was switched off. Run a test; the Administrator then switches it on again.",
+      "updated": "Last change: {when}",
+      "updatedBy": "Last change: {when}, {name}",
+      "fieldErrors": {
+        "tenantIdRequired": "Fill in the directory (tenant) ID.",
+        "tenantIdNotGuid": "The directory (tenant) ID is not in the right form. Copy “Directory (tenant) ID” from the application's page in Entra ID.",
+        "clientIdRequired": "Fill in the application (client) ID.",
+        "clientIdNotGuid": "The application (client) ID is not in the right form. Copy “Application (client) ID” from the application's page in Entra ID.",
+        "senderRequired": "Fill in the sender mailbox.",
+        "senderNotEmail": "The sender mailbox is not a valid e-mail address.",
+        "secretRequired": "Fill in the client secret.",
+        "secretLooksLikeId": "This is the secret's identifier (Secret ID), not the secret itself. Copy the “Value” column from Entra ID.",
+        "secretNotValid": "The client secret cannot contain spaces and is at most 500 characters long. Copy the whole “Value” column again.",
+        "secretExpiresNotDate": "The expiry date is not valid.",
+        "secretExpiresNotFuture": "The expiry date must be after today.",
+        "proxyUrlNotValid": "The proxy is not a valid address. Write it as http://name:port or https://name:port.",
+        "proxyUrlHasCredentials": "The proxy address cannot contain a user name or a password. Write only the name and the port."
+      },
       "issuesTitle": "Values to correct",
       "issues": {
         "tenantIdNotGuid": "MSGRAPH_TENANT_ID is not a GUID.",
@@ -2016,11 +2048,47 @@
         "secretExpiresNotDate": "MSGRAPH_SECRET_EXPIRES is not a date in the form YYYY-MM-DD.",
         "proxyUrlNotValid": "MSGRAPH_PROXY_URL is not a valid http or https address."
       },
+      "checklistTitle": "What is needed from Microsoft 365",
+      "checklist": {
+        "mailbox": "A shared mailbox for the messages to be sent from.",
+        "app": "An app registration in Entra ID, single tenant, with no redirect URI. Copy “Directory (tenant) ID” and “Application (client) ID” from its page.",
+        "secret": "A client secret on the same application. Copy the “Value” column straight away, because it is shown only once.",
+        "permission": "Permission to send from that one mailbox only: either RBAC for Applications in Exchange Online, or Mail.Send (application) together with an Application Access Policy.",
+        "network": "Outbound 443 from the server to login.microsoftonline.com and graph.microsoft.com, directly or through a proxy."
+      },
+      "sending": "Sending the queue",
+      "sendingOn": "On",
+      "sendingOff": "Off",
+      "sendingOnHelp": "Queued messages are sent automatically, within a few minutes.",
+      "sendingOffHelp": "Messages wait until you switch sending on. “Test” works as usual.",
+      "sendingOnUntested": "The client secret changed and sending continues. Run a test to make sure the new secret works.",
+      "sendingAdminOnly": "The Administrator switches sending on and off.",
+      "sendBlocked": {
+        "notStored": "Save the connection on this page first and run a successful test.",
+        "notConfigured": "The client secret is missing. Save it and run a successful test.",
+        "notTested": "It needs a successful test with the details in force now."
+      },
+      "sendingConfirmTitle": "Start sending the queue?",
+      "sendingConfirm": "{fresh, plural, =0 {No message from the last {days} days is waiting.} one {# message that has waited up to {days} days will be sent.} other {# messages that have waited up to {days} days will be sent.}} {stale, plural, =0 {There are no older ones.} one {# older one will be skipped, not sent.} other {# older ones will be skipped, not sent.}} From then on every new message is sent automatically.",
+      "sendingConfirmYes": "Start sending",
       "testTitle": "Test message",
       "testHelp": "Sends one message to your own e-mail address and nobody else's. It does not touch the queue.",
       "test": "Test",
+      "testAfterSave": "The test uses the saved details. Save your changes first.",
       "testOk": "Microsoft 365 accepted the message for {to}, {when}. Check your inbox.",
       "testFailed": "Microsoft 365 did not accept the message ({code}). {message}",
+      "lastTestOk": "Last test: {when}, successful.",
+      "lastTestFailed": "Last test: {when}, failed ({code}).",
+      "lastTestStale": "The connection details have changed since then. Run a new test.",
+      "testHints": {
+        "wrongSecret": "The client secret is not right. Check that you copied the whole “Value” column and not the “Secret ID”.",
+        "expiredSecret": "The client secret has expired. Issue a new one in Entra ID and save it here.",
+        "wrongTenant": "Microsoft 365 cannot find the organisation. Check the directory (tenant) ID.",
+        "unknownApp": "The application does not exist in this organisation. Check the application (client) ID and the directory (tenant) ID.",
+        "accessDenied": "The application may not send from this mailbox. Check the Mail.Send permission and the access policy. A change in Exchange Online can take a while to apply.",
+        "mailboxNotFound": "The sender mailbox was not found. Check the address and that it exists in Exchange Online.",
+        "network": "The server did not reach Microsoft 365. Check that outbound 443 to login.microsoftonline.com and graph.microsoft.com is open, or that the proxy is right."
+      },
       "queueTitle": "Message queue",
       "pending": "Waiting",
       "sent": "Sent",
@@ -2848,7 +2916,8 @@
       "technicalApprover": "Technical and safety approver",
       "executiveReadonly": "Management",
       "admin": "Administrator",
-      "auditorReadonly": "Auditor"
+      "auditorReadonly": "Auditor",
+      "itSupport": "IT"
     }
   },
   "shell": {
@@ -2970,7 +3039,8 @@
     "clinical_approver": "Clinical approver",
     "technical_approver": "Technical and safety approver",
     "executive_readonly": "Executive, read-only",
-    "auditor_readonly": "Auditor, read-only"
+    "auditor_readonly": "Auditor, read-only",
+    "it_support": "IT"
   },
   "roleDescriptions": {
     "admin": "Users, roles, contractors and eFinance; sees every unit.",
@@ -2981,7 +3051,8 @@
     "clinical_approver": "Approves the shutdowns that touch their areas and raises fault calls.",
     "technical_approver": "Approves the Technical Services and Safety lines of the shutdowns in their units and raises fault calls.",
     "executive_readonly": "Sees every unit and the reports; changes nothing.",
-    "auditor_readonly": "Sees everything and the audit trail; changes nothing."
+    "auditor_readonly": "Sees everything and the audit trail; changes nothing.",
+    "it_support": "Sets up the Microsoft 365 e-mail connection; sees nothing else."
   },
   "areaType": {
     "THEATRE": "Theatre",

@@ -258,6 +258,10 @@ describe("the editable role matrix (ADR-0033)", () => {
       ["admin", "backlog", "NONE", "Εκκρεμότητες συντήρησης"],
       ["finance", "auditTrail", "WRITE", "Ίχνος ελέγχου όλων των αλλαγών"],
       ["estates_head", "users", "READ", "Χρήστες, ρόλοι και εγκριτές διακοπών"],
+      // ADR-0041: IT has one row, and nobody but the administrator shares it.
+      ["it_support", "portfolio", "READ", "Χαρτοφυλάκιο"],
+      ["it_support", "mailConnection", "MANAGE", "Σύνδεση e-mail"],
+      ["estates_head", "mailConnection", "READ", "Σύνδεση e-mail"],
     ];
     for (const [role, area, level, label] of cases) {
       const response = await put(role, { ...columnOf(ROLE_MATRIX, role), [area]: level });

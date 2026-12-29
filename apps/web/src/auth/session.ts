@@ -14,7 +14,7 @@
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { z } from "zod";
-import { Me, ROLE_MATRIX, RolePermissionsResponse, type RoleMatrix } from "@ecapital/shared";
+import { Me, ROLE_MATRIX, RolePermissionsResponse, type AppRole, type RoleMatrix } from "@ecapital/shared";
 import { apiFetch, ApiError } from "@/data/client";
 import { setRoleMatrix } from "./role-matrix-store";
 import { SESSION_COOKIE, sessionCookieIsSecure } from "./cookies";
@@ -113,7 +113,8 @@ export type SignInError =
   | "ldapOff"
   | "unreachable";
 
-export type SignInResult = { ok: true } | { ok: false; error: SignInError };
+/** `roles` decides the first page (`landingFor`); the session itself is the cookie. */
+export type SignInResult = { ok: true; roles: AppRole[] } | { ok: false; error: SignInError };
 
 /**
  * Development only (ADR-0009): swap an email for a signed token and keep it.
@@ -127,12 +128,12 @@ export async function startSession(email: string): Promise<SignInResult> {
   if (!address) return { ok: false, error: "emailNeeded" };
 
   try {
-    const { token } = await apiFetch("/auth/dev-token", SessionTokenResponse, {
+    const { token, claims } = await apiFetch("/auth/dev-token", SessionTokenResponse, {
       method: "POST",
       body: { email: address },
     });
     await keepToken(token);
-    return { ok: true };
+    return { ok: true, roles: claims.roles };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return { ok: false, error: error.key === "errors.userNotFound" ? "unknownAccount" : "devAuthOff" };
@@ -164,12 +165,12 @@ export async function startSessionWithPassword(
   if (!name || !password) return { ok: false, error: "credentialsNeeded" };
 
   try {
-    const { token } = await apiFetch("/auth/login", SessionTokenResponse, {
+    const { token, claims } = await apiFetch("/auth/login", SessionTokenResponse, {
       method: "POST",
       body: { username: name, password },
     });
     await keepToken(token);
-    return { ok: true };
+    return { ok: true, roles: claims.roles };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return { ok: false, error: "badCredentials" };

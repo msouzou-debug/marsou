@@ -1,6 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
 import {
   ROLE_SCOPE,
+  carriesNoUnits,
   isAdminProtectedRole,
   isAllUnitsRole,
   needsOrgUnits,
@@ -45,7 +46,7 @@ export class AdminUsersService {
     private readonly scopes: ApproverScopesService,
   ) {}
 
-  /** The eight roles and their scope, so no client hardcodes either. */
+  /** The roles and their scope, so no client hardcodes either. */
   catalogue(): RoleCatalogue {
     return (Object.keys(ROLE_SCOPE) as AppRole[]).map((role) => ({ role, scope: ROLE_SCOPE[role] }));
   }
@@ -287,7 +288,8 @@ export class AdminUsersService {
    * the caller sent and carries all of them instead — `admin`,
    * `executive_readonly` and `auditor_readonly` see every unit through the
    * row policies whatever the list says, and `finance` does not, so for
-   * finance the expansion is what actually grants the access.
+   * finance the expansion is what actually grants the access. A role that has
+   * nothing to do with units (`it_support`, ADR-0041) carries none of them.
    */
   private async resolveOrgUnits(roles: AppRole[], requested: string[]): Promise<string[]> {
     const tx = currentTx();
@@ -297,6 +299,8 @@ export class AdminUsersService {
       const all = await tx.db.select({ id: schema.orgUnit.id }).from(schema.orgUnit);
       return all.map((u) => u.id).sort();
     }
+
+    if (carriesNoUnits(roles)) return [];
 
     const wanted = unique(requested);
     if (needsOrgUnits(roles) && !wanted.length) throw AppError.unprocessable("errors.unitRequired");

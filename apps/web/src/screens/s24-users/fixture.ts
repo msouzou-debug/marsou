@@ -12,6 +12,7 @@ export const roleCatalogue: RoleCatalogueEntry[] = [
   { role: "technical_approver", scope: "unit" },
   { role: "executive_readonly", scope: "all" },
   { role: "auditor_readonly", scope: "all" },
+  { role: "it_support", scope: "none" },
 ];
 
 export const orgUnits: OrgUnit[] = [

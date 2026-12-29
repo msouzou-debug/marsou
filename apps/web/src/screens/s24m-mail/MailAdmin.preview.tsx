@@ -1,27 +1,46 @@
-// S24m — ADR-0040
+// S24m — ADR-0040, ADR-0041
 
-import { buildMailSettings, buildMailSettingsNotConfigured, buildMailTestResult } from "@/mocks/mail";
+import {
+  buildMailSettings,
+  buildMailSettingsForIt,
+  buildMailSettingsNotConfigured,
+  buildMailTestResult,
+} from "@/mocks/mail";
 import type { PreviewEntry } from "@/preview/types";
 import { MailAdmin } from "./MailAdmin";
 
 const noop = () => undefined;
+const actions = {
+  canEdit: true,
+  isAdmin: true,
+  onSave: async () => ({ ok: true }) as const,
+  onClear: noop,
+  onSwitch: noop,
+  onTest: noop,
+  onRequeue: noop,
+};
 
 const entry: PreviewEntry = {
   id: "s24m-mail",
   title: "S24m E-mail (Microsoft 365)",
   states: {
-    default: () => (
-      <MailAdmin state="default" data={buildMailSettings()} testResult={buildMailTestResult()} onTest={noop} onRequeue={noop} />
-    ),
-    loading: () => <MailAdmin state="loading" onTest={noop} onRequeue={noop} />,
+    default: () => <MailAdmin state="default" data={buildMailSettings()} testResult={buildMailTestResult()} {...actions} />,
+    loading: () => <MailAdmin state="loading" {...actions} />,
     empty: () => (
-      <MailAdmin state="default" data={buildMailSettingsNotConfigured()} onTest={noop} onRequeue={noop} />
+      <MailAdmin
+        state="default"
+        data={buildMailSettingsForIt({ ...buildMailSettingsNotConfigured(), counts: null, failures: null })}
+        {...actions}
+        isAdmin={false}
+      />
     ),
     error: () => (
       <MailAdmin
         state="default"
         data={buildMailSettings({
           sendEnabled: false,
+          sendBlockedBy: "notTested",
+          testedSinceChange: false,
           secretExpires: "2027-01-10",
           secretExpiresInDays: 13,
           secretExpiryWarning: true,
@@ -32,17 +51,16 @@ const entry: PreviewEntry = {
           code: "TOKEN_invalid_client",
           message: "AADSTS7000215: Invalid client secret provided.",
         })}
-        onTest={noop}
-        onRequeue={noop}
+        {...actions}
       />
     ),
-    offline: () => <MailAdmin state="offline" data={buildMailSettings()} onTest={noop} onRequeue={noop} />,
+    offline: () => <MailAdmin state="offline" data={buildMailSettings()} {...actions} />,
   },
   notes:
-    "`empty` is the server before IT's values are placed: not configured, the queue holding, «Δοκιμή» disabled. " +
-    "`error` shows the expiry warning, sending off, and a test Graph refused (redacted code and sentence). " +
-    "The page is admin-only, so no-permission is the page's NoPermission, not this component's. " +
-    "There is no field for the client secret anywhere in the data: only «Ορίστηκε / Δεν ορίστηκε».",
+    "`empty` is what IT opens on the first day: nothing entered, the checklist open, no queue at all because the API " +
+    "sends IT none. `error` is the administrator's page with the expiry warning, the switch blocked with its reason " +
+    "under it, and a test Microsoft refused (a sentence, then the redacted code). No-permission is the page's " +
+    "NoPermission, not this component's. There is no field for the client secret anywhere in the data.",
 };
 
 export default entry;

@@ -13,7 +13,17 @@ This screen lists every eCapital account and lets you set what each person may d
 7. To stop an account, open it, clear «Ενεργός λογαριασμός» and confirm. The approval lines waiting on them move at once to the next approver in the unit, or wait with no approver if there is nobody else. The same happens when you take away the role a line needs. Their scopes stay saved, so they count again if the account is switched back on or gets the role back.
 8. While the server works with eCapital passwords (the transitional setting, before Active Directory), open the account and, under «Κωδικός eCapital», type a password of at least 8 characters and press «Ορισμός κωδικού». Hand it to the person in person or by phone. A change of password is done the same way. The block is not shown when sign-in goes through Active Directory.
 
-The administrator, finance, executive and auditor roles reach every unit, so the unit list is switched off for them. Every other role needs at least one unit.
+The administrator, finance, executive and auditor roles reach every unit, so the unit list is switched off for them. The IT role has no units, so it is switched off for that role too. Every other role needs at least one unit.
+
+## An account for IT
+
+IT sets up the e-mail connection to Microsoft 365 from inside eCapital.
+
+1. Press «Προσθήκη» and enter the account name, the person's name and their real e-mail address. The test message goes there, and the address cannot be changed on the screen once it is saved.
+2. Tick only the «Πληροφορική» role and press «Αποθήκευση».
+3. If people sign in with eCapital passwords, open the row again, set a password as in step 8 and hand it over in person or by phone.
+
+That person sees only the «E-mail (Microsoft 365)» page and the guides.
 
 ## What can go wrong
 

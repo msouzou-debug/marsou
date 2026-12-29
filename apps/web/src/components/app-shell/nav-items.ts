@@ -8,12 +8,13 @@ import {
   FolderKanban,
   Inbox,
   LayoutDashboard,
+  Mail,
   Receipt,
   Settings,
   Wrench,
 } from "lucide-react";
 import type { AppRole } from "@ecapital/shared";
-import { canViewCostNav, canViewReports } from "@/auth/roles";
+import { canViewCostNav, canViewReports, isItSupportOnly } from "@/auth/roles";
 
 type IconComponent = ComponentType<{
   size?: number | string;
@@ -38,7 +39,8 @@ export interface NavItem {
     | "nav.approvals"
     | "nav.reports"
     | "nav.admin"
-    | "nav.help";
+    | "nav.help"
+    | "nav.mail";
   icon: IconComponent;
   /** true for the one item that carries a count badge (Εγκρίσεις) */
   hasBadge?: boolean;
@@ -80,14 +82,33 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "help", href: "/help", labelKey: "nav.help", icon: BookOpen },
 ];
 
+/**
+ * RULE (ADR-0041, owner decision 29/12/2026): an account that is IT and
+ * nothing else is offered its one page and the guides. Its own item, because
+ * «Διαχείριση» opens the users, which it may not see.
+ */
+const IT_SUPPORT_ITEMS: NavItem[] = [
+  { id: "mail", href: "/admin/mail", labelKey: "nav.mail", icon: Mail },
+  ...NAV_ITEMS.filter((item) => item.id === "help"),
+];
+
+/** The items a caller is offered, in the rail's order. */
+export function navItemsFor(roles: AppRole[]): NavItem[] {
+  if (isItSupportOnly(roles)) return IT_SUPPORT_ITEMS;
+  return NAV_ITEMS.filter((item) => !item.visibleFor || item.visibleFor(roles));
+}
+
 // Phone bottom tab bar: 4 slots total. Three come from the rail, in this
-// fixed order; the 4th slot is always "more" (UI instructions §2).
+// fixed order; the 4th slot is always "more" (UI instructions §2). IT has
+// two items in all, so both are tabs and the sheet holds only the language.
 export const PHONE_TAB_IDS = ["portfolio", "approvals", "maintenance"] as const;
 
-export const phoneTabItems = NAV_ITEMS.filter((item) =>
-  (PHONE_TAB_IDS as readonly string[]).includes(item.id),
-);
+export function phoneTabItemsFor(roles: AppRole[]): NavItem[] {
+  if (isItSupportOnly(roles)) return IT_SUPPORT_ITEMS;
+  return navItemsFor(roles).filter((item) => (PHONE_TAB_IDS as readonly string[]).includes(item.id));
+}
 
-export const moreSheetItems = NAV_ITEMS.filter(
-  (item) => !(PHONE_TAB_IDS as readonly string[]).includes(item.id),
-);
+export function moreSheetItemsFor(roles: AppRole[]): NavItem[] {
+  const tabs = new Set(phoneTabItemsFor(roles).map((item) => item.id));
+  return navItemsFor(roles).filter((item) => !tabs.has(item.id));
+}

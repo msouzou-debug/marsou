@@ -38,7 +38,7 @@
  *
  * Editing keeps the chips: for the administrator a free cell's chip is a
  * button (`aria-haspopup="listbox"`) that opens a small list of the allowed
- * levels under it, so the eight columns keep their width and their colours.
+ * levels under it, so the columns keep their width and their colours.
  * Keyboard: Enter, Space or ↓ opens, ↑/↓ move, Enter picks, Esc closes; a
  * click outside closes. One list is open at a time. A changed cell keeps a
  * 2px blue ring until it is saved or thrown away.

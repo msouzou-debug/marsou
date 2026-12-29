@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { Me, OrgUnit } from "@ecapital/shared";
 import { selectUnit, signOut } from "@/auth/actions";
+import { IT_SUPPORT_HOME } from "@/auth/it-support";
+import { isItSupportOnly } from "@/auth/roles";
 import { HelpButton } from "./HelpButton";
 import { LanguageToggle } from "./LanguageToggle";
 import { EcapitalMark } from "./EcapitalMark";
@@ -25,17 +27,20 @@ export interface TopBarProps {
 export async function TopBar({ orgUnits, defaultOrgUnitId, me, onHelp }: TopBarProps) {
   const t = await getTranslations();
   const userName = me?.name ?? t("common.user");
+  // RULE (ADR-0041): IT has no units to switch between and nothing to search;
+  // its home is its one page.
+  const itOnly = isItSupportOnly(me?.roles ?? []);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-s-2 border-b border-k-grey bg-k-white px-s-4 tablet:gap-s-4 tablet:px-s-6">
-      <Link href="/" className="flex shrink-0 items-center gap-s-2" aria-label={t("shell.logoHome")}>
+      <Link href={itOnly ? IT_SUPPORT_HOME : "/"} className="flex shrink-0 items-center gap-s-2" aria-label={t("shell.logoHome")}>
         <EcapitalMark size={28} />
         <span className="hidden text-fs-16 font-bold text-k-blue-deep tablet:inline">eCapital</span>
       </Link>
 
-      <UnitSwitcher orgUnits={orgUnits} defaultUnitId={defaultOrgUnitId} onSelect={selectUnit} />
+      {!itOnly && <UnitSwitcher orgUnits={orgUnits} defaultUnitId={defaultOrgUnitId} onSelect={selectUnit} />}
 
-      <div className="hidden flex-1 tablet:block">
+      <div className={itOnly ? "hidden" : "hidden flex-1 tablet:block"}>
         <label className="relative block max-w-[360px]">
           <Search
             size={20}

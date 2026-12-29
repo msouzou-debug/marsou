@@ -12,7 +12,7 @@ Owner decision, 20/09/2026 (docs/briefs/README.md Errata "Screen tiers"): the pi
 
 | Screen id | Title (EL) | Title (EN) | Personas |
 |---|---|---|---|
-| S00 | Σύνδεση | Signing in | estates_head, project_engineer, technician, finance, clinical_approver, technical_approver, executive_readonly, admin, auditor_readonly |
+| S00 | Σύνδεση | Signing in | estates_head, project_engineer, technician, finance, clinical_approver, technical_approver, executive_readonly, admin, auditor_readonly, it_support |
 | S01 | Χαρτοφυλάκιο έργων | Portfolio | estates_head, executive_readonly, finance |
 | S02 | Έργα | Projects | estates_head, project_engineer, finance, executive_readonly, auditor_readonly |
 | S02a-edit | Νέο έργο και επεξεργασία έργου | New project and editing a project | admin, estates_head, project_engineer, technician, finance, clinical_approver, technical_approver |
@@ -40,7 +40,7 @@ Owner decision, 20/09/2026 (docs/briefs/README.md Errata "Screen tiers"): the pi
 | S24 | Ανάδοχοι | Contractors | admin, estates_head |
 | S24r | Ρόλοι και δικαιώματα | Roles and permissions | admin, estates_head |
 | S24u | Χρήστες | Users | admin |
-| S26 | Οδηγός χρήσης | User guide | admin, estates_head, project_engineer, technician, finance, clinical_approver, technical_approver, executive_readonly, auditor_readonly |
+| S26 | Οδηγός χρήσης | User guide | admin, estates_head, project_engineer, technician, finance, clinical_approver, technical_approver, executive_readonly, auditor_readonly, it_support |
 
 ### Optional
 
@@ -63,7 +63,7 @@ Owner decision, 20/09/2026 (docs/briefs/README.md Errata "Screen tiers"): the pi
 | S23 | Αναφορές | Reports | estates_head, finance, executive_readonly, auditor_readonly, admin |
 | S23a | Αναφορά | Report | estates_head, finance, executive_readonly, auditor_readonly, admin |
 | S24e | eFinance | eFinance | admin |
-| S24m | E-mail (Microsoft 365) | E-mail (Microsoft 365) | admin |
+| S24m | E-mail (Microsoft 365) | E-mail (Microsoft 365) | admin, it_support |
 
 ## M4 asset screens — tier decided, not yet in help/map.json
 

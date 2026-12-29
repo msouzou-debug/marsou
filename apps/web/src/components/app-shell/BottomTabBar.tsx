@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { AppRole } from "@ecapital/shared";
 import { LanguageToggle } from "./LanguageToggle";
-import { moreSheetItems, phoneTabItems } from "./nav-items";
+import { moreSheetItemsFor, phoneTabItemsFor } from "./nav-items";
 
 export interface BottomTabBarProps {
   /** Count for the Εγκρίσεις (approvals) badge. 0 hides the badge. */
@@ -24,7 +24,7 @@ export function BottomTabBar({ approvalsCount = 0, roles = [] }: BottomTabBarPro
   const t = useTranslations();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const visibleMoreItems = moreSheetItems.filter((item) => !item.visibleFor || item.visibleFor(roles));
+  const visibleMoreItems = moreSheetItemsFor(roles);
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +41,7 @@ export function BottomTabBar({ approvalsCount = 0, roles = [] }: BottomTabBarPro
         aria-label={t("shell.primaryNav")}
         className="fixed inset-x-0 bottom-0 z-20 flex h-14 border-t border-k-grey bg-k-white tablet:hidden"
       >
-        {phoneTabItems.map((item) => {
+        {phoneTabItemsFor(roles).map((item) => {
           const Icon = item.icon;
           const active = item.href === "/" ? pathname === "/" : (pathname ?? "").startsWith(item.href);
           const badge = item.hasBadge && approvalsCount > 0 ? approvalsCount : undefined;

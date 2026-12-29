@@ -1,34 +1,28 @@
 import { Module } from "@nestjs/common";
-import { CONFIG, type AppConfig } from "../config";
 import { GraphMailClient } from "./graph-client";
+import { MailConnection } from "./mail-connection";
 import { MailController } from "./mail.controller";
 import { MailService } from "./mail.service";
-import { type MailSettingsResolved, resolveMailSettings } from "./mail-settings";
-import { GRAPH_MAIL_CLIENT, MAIL_SETTINGS } from "./mail-tokens";
+import type { MailSettingsResolved } from "./mail-settings";
+import { GRAPH_CLIENT_FACTORY } from "./mail-tokens";
 
 /**
- * ADR-0040 — e-mail through Microsoft Graph.
+ * ADR-0040, ADR-0041 — e-mail through Microsoft Graph.
  *
- * The settings are read once, at boot, from the MSGRAPH_* lines of the
- * server's env file, as the eFinance and eArchive clients are: a restart
- * after Marios has typed the values in is what turns the connection on, and
- * a restart after MSGRAPH_SEND_ENABLED=1 is what starts the queue. The timer
- * needs `ScheduleModule.forRoot()`, which DocumentsModule registers for the
- * whole application.
+ * The connection is read from the database when it is needed, with the
+ * MSGRAPH_* lines of the server's env file as the fallback, so a save on the
+ * page takes effect at once and nothing is restarted (mail-connection.ts). The
+ * timer needs `ScheduleModule.forRoot()`, which DocumentsModule registers for
+ * the whole application.
  */
 @Module({
   controllers: [MailController],
   providers: [
     {
-      provide: MAIL_SETTINGS,
-      inject: [CONFIG],
-      useFactory: (config: AppConfig): MailSettingsResolved => resolveMailSettings(config),
+      provide: GRAPH_CLIENT_FACTORY,
+      useValue: (settings: MailSettingsResolved): GraphMailClient => new GraphMailClient(settings),
     },
-    {
-      provide: GRAPH_MAIL_CLIENT,
-      inject: [MAIL_SETTINGS],
-      useFactory: (settings: MailSettingsResolved): GraphMailClient => new GraphMailClient(settings),
-    },
+    MailConnection,
     MailService,
   ],
   exports: [MailService],

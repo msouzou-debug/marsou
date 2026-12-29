@@ -22,6 +22,7 @@ import {
   canCreatePaymentCert,
   canDecideVariations,
   canDismissCostWarning,
+  canEditMailConnection,
   canFundBacklog,
   canImportSap,
   canManageApproverScopes,
@@ -40,6 +41,7 @@ import {
   canUploadAssetDocuments,
   canViewAccruals,
   canViewCostNav,
+  canViewMailConnection,
   canViewReplacementForecast,
   canViewReports,
   canViewRoleMatrix,
@@ -94,6 +96,8 @@ const AGREEMENTS: Array<[name: string, helper: Helper, area: Area, min: AccessLe
   ["canFundBacklog", canFundBacklog, "backlogToProject", "APPROVE"],
   ["canViewScorecard", canViewScorecard, "scorecard", "READ"],
   ["canViewReports", canViewReports, "reports", "READ"],
+  ["canViewMailConnection", canViewMailConnection, "mailConnection", "READ"],
+  ["canEditMailConnection", canEditMailConnection, "mailConnection", "WRITE"],
 ];
 
 /** What the matrix says, with `can_write_unit`'s floor: a read-only role writes nothing. */

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { PATH_HEADER, UNIT_COOKIE } from "@/auth/cookies";
+import { isItSupportOnly } from "@/auth/roles";
 import { RoleMatrixSync } from "@/auth/RoleMatrixSync";
 import { getSessionState } from "@/auth/session";
 import { AppShell } from "@/components/app-shell";
@@ -45,7 +46,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   const session = state.session;
 
-  const orgUnits = await getVisibleOrgUnits();
+  // ADR-0041: IT has no units and the API refuses it the list, so it is not
+  // asked for one.
+  const orgUnits = isItSupportOnly(session.me.roles) ? [] : await getVisibleOrgUnits();
 
   // Default: the remembered unit if it is still visible; «all units» for a
   // caller who sees more than one; otherwise their one unit.

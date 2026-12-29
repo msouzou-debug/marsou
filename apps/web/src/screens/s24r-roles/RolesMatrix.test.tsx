@@ -45,7 +45,7 @@ describe("S24r — the table", () => {
     const headers = within(screen.getByTestId("s24r-table"))
       .getAllByRole("columnheader")
       .filter((th) => th.getAttribute("scope") === "col");
-    expect(headers).toHaveLength(10);
+    expect(headers).toHaveLength(11);
     const technician = headers.find((th) => th.getAttribute("title") === "Τεχνίτης")!;
     expect(technician).toHaveTextContent("Τεχνίτης");
     const estates = headers.find((th) => th.getAttribute("title") === "Προϊστάμενος Τεχνικών Υπηρεσιών")!;
@@ -155,7 +155,7 @@ describe("S24r — the legend, the cards and the notes", () => {
   it("gives the phone one card per role, with the areas it has no access to in one line", () => {
     renderMatrix();
     const cards = within(screen.getByTestId("s24r-cards")).getAllByRole("article");
-    expect(cards).toHaveLength(9);
+    expect(cards).toHaveLength(10);
     const technician = within(screen.getByTestId("s24r-cards")).getByRole("article", { name: "Τεχνίτης" });
     expect(technician).toHaveTextContent("Μονάδες: Οι δικές του");
     expect(within(technician).getByTestId("s24r-none")).toHaveTextContent("Αναφορές");
@@ -230,7 +230,7 @@ describe("S24r — the administrator edits the matrix (ADR-0033)", () => {
     expect(options[1]).toHaveAccessibleName("Βλέπει");
     expect(options[1]).toHaveAccessibleDescription("Βλέπει την ενότητα χωρίς να αλλάζει τίποτα.");
     expect(options[1]).toHaveAttribute("aria-selected", "true");
-    expect(within(screen.getByTestId("s24r-guardrails")).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(screen.getByTestId("s24r-guardrails")).getAllByRole("listitem")).toHaveLength(8);
   });
 
   it("collects the changes in one bar and saves each changed role's whole column", async () => {

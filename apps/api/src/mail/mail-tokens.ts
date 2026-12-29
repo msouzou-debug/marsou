@@ -1,3 +1,10 @@
-/** ADR-0040 — the two things the mail module provides, by token, so the tests can put a fake Graph behind them. */
-export const GRAPH_MAIL_CLIENT = Symbol("ecapital.mail.graphClient");
-export const MAIL_SETTINGS = Symbol("ecapital.mail.settings");
+import type { GraphMailClient } from "./graph-client";
+import type { MailSettingsResolved } from "./mail-settings";
+
+/**
+ * ADR-0040, ADR-0041 — how a Graph client is made from a set of values. By
+ * token, so the tests can put a fake Graph behind it; the application's own is
+ * `new GraphMailClient(settings)`.
+ */
+export type GraphClientFactory = (settings: MailSettingsResolved) => GraphMailClient;
+export const GRAPH_CLIENT_FACTORY = Symbol("ecapital.mail.graphClientFactory");

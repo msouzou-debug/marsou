@@ -17,6 +17,7 @@
 // same 16.14 the server runs, so no installer and no admin rights on the PC.
 // Node 22 and pnpm are the only prerequisites (docs/pc-test.md).
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -126,6 +127,10 @@ function writeApiEnv() {
   text = set(text, "MIGRATION_DATABASE_URL", `postgres://${SUPER.user}:${SUPER.password}@127.0.0.1:${PORT}/ecapital`);
   text = set(text, "PORT", String(API_PORT));
   text = set(text, "DOCUMENT_STORE_DIR", join(ROOT, ".tmp", "pc-documents"));
+  // ADR-0041: the e-mail connection's secret is encrypted with a key derived
+  // from this. Kept across a second setup, or what was saved could not be read.
+  const kept = existsSync(API_ENV) ? readEnv(API_ENV).SESSION_SECRET : undefined;
+  text = set(text, "SESSION_SECRET", kept ?? randomBytes(32).toString("hex"));
   mkdirSync(join(ROOT, ".tmp", "pc-documents"), { recursive: true });
   writeFileSync(API_ENV, text);
   console.log(`wrote ${API_ENV}`);

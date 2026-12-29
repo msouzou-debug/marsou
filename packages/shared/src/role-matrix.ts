@@ -74,7 +74,7 @@ export const MATRIX_GROUPS: ReadonlyArray<{ group: MatrixGroup; areas: readonly 
     areas: ["workOrderRaise", "workOrderWork", "maintenanceAgreement", "backlog", "backlogToProject", "scorecard"],
   },
   { group: "reports", areas: ["reports"] },
-  { group: "admin", areas: ["users", "contractors", "efinance"] },
+  { group: "admin", areas: ["users", "contractors", "efinance", "mailConnection"] },
   { group: "audit", areas: ["auditTrail"] },
 ];
 
@@ -92,6 +92,7 @@ export const MATRIX_ROLES: readonly AppRole[] = [
   "technical_approver",
   "executive_readonly",
   "auditor_readonly",
+  "it_support",
   "admin",
 ];
 
@@ -105,6 +106,9 @@ type Cells = Record<AppRole, AccessLevel>;
  * person moved from one role to the other loses nothing but the clinical
  * decision. The two rows that tell them apart, `permitClinical` and
  * `permitTechnical`, name the new role's level explicitly below.
+ *
+ * RULE (ADR-0041, owner decision 29/12/2026): IT is NONE whatever `rest` is.
+ * Its one row, `mailConnection`, names it.
  */
 function row(rest: AccessLevel, named: Partial<Cells> = {}): Cells {
   const cells: Cells = {
@@ -117,6 +121,7 @@ function row(rest: AccessLevel, named: Partial<Cells> = {}): Cells {
     technical_approver: rest,
     executive_readonly: rest,
     auditor_readonly: rest,
+    it_support: "NONE",
     ...named,
   };
   if (named.technical_approver === undefined) cells.technical_approver = cells.clinical_approver;
@@ -214,6 +219,9 @@ export const ROLE_MATRIX: Record<MatrixArea, Cells> = {
   // engineer picks from it when writing a contract.
   contractors: row("NONE", { admin: "MANAGE", estates_head: "MANAGE", project_engineer: "READ" }),
   efinance: row("NONE", { admin: "MANAGE" }),
+  // RULE (ADR-0041): IT enters the Microsoft 365 values; switching the queue
+  // on and the queue itself are the administrator's (MANAGE).
+  mailConnection: row("NONE", { admin: "MANAGE", it_support: "WRITE" }),
 
   // The whole log (`GET /audit-log`). Each record's own history is shown to
   // whoever reads the record.
@@ -250,6 +258,8 @@ export const RoleNoteKey = z.enum([
   "adminBudget",
   "adminApprovers",
   "adminAuditor",
+  "itMailOnly",
+  "itNoQueue",
 ]);
 export type RoleNoteKey = z.infer<typeof RoleNoteKey>;
 
@@ -266,6 +276,7 @@ export const ROLE_NOTES: Record<AppRole, readonly RoleNoteKey[]> = {
   executive_readonly: ["executiveReads"],
   auditor_readonly: ["auditorTrail", "auditorServer"],
   admin: ["adminPhaseBack", "adminBudget", "adminApprovers", "adminAuditor"],
+  it_support: ["itMailOnly", "itNoQueue"],
 };
 
 /** One role's level on one row of the default matrix. */
@@ -302,8 +313,22 @@ export type RoleColumn = Record<MatrixArea, AccessLevel>;
  *                   identity, not to the matrix (a role that could hand out
  *                   roles could hand itself `admin`), so the row stays NONE
  *                   for every other role rather than promise what it cannot do
+ *   itSupportMailOnly     IT is NONE on every row but `mailConnection`, and
+ *                         never above WRITE there: the queue is not IT's
+ *                         (ADR-0041)
+ *   mailConnectionOwners  that row belongs to the administrator and IT; the
+ *                         database functions underneath answer to those two
+ *                         roles, so it stays NONE for everybody else
  */
-export const GuardrailKey = z.enum(["readOnlyRoles", "adminUsers", "adminReads", "auditTrailRead", "usersAdminOnly"]);
+export const GuardrailKey = z.enum([
+  "readOnlyRoles",
+  "adminUsers",
+  "adminReads",
+  "auditTrailRead",
+  "usersAdminOnly",
+  "itSupportMailOnly",
+  "mailConnectionOwners",
+]);
 export type GuardrailKey = z.infer<typeof GuardrailKey>;
 
 export const GUARDRAILS: readonly GuardrailKey[] = GuardrailKey.options;
@@ -345,6 +370,14 @@ export function levelBounds(role: AppRole, area: MatrixArea): LevelBounds {
   if (role !== "admin" && area === "users") {
     max = 0;
     guardrails.push("usersAdminOnly");
+  }
+  if (role === "it_support") {
+    max = Math.min(max, area === "mailConnection" ? 2 : 0);
+    guardrails.push("itSupportMailOnly");
+  }
+  if (area === "mailConnection" && role !== "admin" && role !== "it_support") {
+    max = 0;
+    guardrails.push("mailConnectionOwners");
   }
   return { min: LEVELS_LOW_FIRST[min], max: LEVELS_LOW_FIRST[max], guardrails };
 }

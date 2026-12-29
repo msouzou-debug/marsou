@@ -68,6 +68,7 @@ export const MatrixArea = z.enum([
   "users",
   "contractors",
   "efinance",
+  "mailConnection",
   // Ίχνος ελέγχου
   "auditTrail",
 ]);
