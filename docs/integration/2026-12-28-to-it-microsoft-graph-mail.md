@@ -1,6 +1,8 @@
 # To IT: a Microsoft 365 mailbox and Graph access for eCapital to send e-mail
 
-28 December 2026. A request from the eCapital side.
+28 December 2026, revised 29 December 2026: you now enter the details in
+eCapital yourself. This replaces the earlier version. A request from the
+eCapital side.
 
 ## What this is for
 
@@ -57,30 +59,51 @@ Outbound HTTPS (port 443) from the eCapital server, `10.227.56.22`, to:
 If this server must go through a proxy to reach the internet, please give us
 the proxy address and port. eCapital can use it for these two hosts only.
 
-## What we need back
+## How you enter the details
 
-| Item | Secret | How to send it |
-|---|---|---|
-| Directory (tenant) ID | No | E-mail is fine |
-| Application (client) ID | No | E-mail is fine |
-| Sender mailbox address | No | E-mail is fine |
-| Client secret expiry date | No | E-mail is fine |
-| Proxy address and port, if any | No | E-mail is fine |
-| **Client secret** | **Yes** | **Not by e-mail, Teams or chat.** Please arrange with Marios to enter it directly on the eCapital server. |
+You enter them yourself, in eCapital. Marios creates an account for you with
+the role «Πληροφορική» and gives you the password in person or by phone. That
+account opens one page, «E-mail (Microsoft 365)», and nothing else: no
+projects, contracts, costs or user accounts.
+
+On that page you fill in:
+
+| Field | Secret |
+|---|---|
+| Directory (tenant) ID | No |
+| Application (client) ID | No |
+| Sender mailbox address | No |
+| Client secret: the **Value**, not the Secret ID | **Yes** |
+| Client secret expiry date | No |
+| Proxy address and port, if the server needs one | No |
+
+Then press «Δοκιμή». eCapital sends one test e-mail to your own address and
+shows Microsoft's answer, so you can see at once whether the permission and
+the network openings work. Your eCapital account therefore needs your real
+e-mail address.
+
+**Please do not send the client secret by e-mail, Teams or chat**, to Marios
+or to anyone. Copy it straight from Entra ID into the page.
 
 ## What eCapital does with them
 
-- The values go in the server's own configuration file
-  (`/etc/ecapital/api.env`). The secret never passes through a browser, is not
-  stored in eCapital's database, does not appear on any screen and is not
-  written to any log.
-- Sending stays switched off until the administrator has sent a test message
-  from «Ρυθμίσεις» and switched the queue on.
+- The secret is stored encrypted. The page never shows it again, to anyone,
+  and it is not written to any log. To change it, you enter a new one.
+- eCapital is published through Cloudflare over HTTPS, so what you type
+  passes through that connection, as every sign-in does. If your policy does
+  not allow a secret to be entered that way, tell us before you start and we
+  will place it on the server together instead.
+- You can test, but you cannot switch the sending of alerts on. The eCapital
+  administrator does that, after your test has succeeded.
 - Each message is saved in the shared mailbox's Sent Items, so you keep a
   record of what eCapital sent.
 
+When you have finished, Marios can switch your account off. It is needed again
+only when the secret is renewed.
+
 ## Contact
 
-Reply through Marios. A short "set up, these are the IDs" is enough. If your
+Reply through Marios. Tell Marios who will do the set-up and
+their e-mail address, so the account can be created. If your
 tenant uses different naming or a different scoping method, tell us and we
 will follow it.
