@@ -872,61 +872,55 @@ to test the route — it carries no token and no real document.
 
 ---
 
-## 12. E-mail through Microsoft 365 (ADR-0040)
+## 12. E-mail through Microsoft 365 (ADR-0040, ADR-0041)
 
 eCapital queues its system e-mails (the cost warnings, the permit overruns
 and clashes, eArchive's refusals) in the database and, with this section
 done, sends them through Microsoft Graph from one shared mailbox. Until then
-they wait in the queue; none is lost.
+they wait in the queue.
 
-### 12.1 What IT gives, and what goes where
+Three people, three steps, nothing in a file and no restart:
 
-IT registers one application in Entra ID with the `Mail.Send` **application**
-permission (admin consent granted), creates a client secret for it, and
-limits it to one shared mailbox with an Exchange Online Application Access
-Policy. The request to IT lists this in full. From IT come five values; four
-go into `/etc/ecapital/api.env`, under the block the template ships
-(`deploy/env/api.env.example`, «e-mail through Microsoft 365»):
+1. The **administrator** creates an account for the IT person (§12.1).
+2. **IT** signs in, fills in the connection and tests it (§12.3).
+3. The **administrator** switches the sending of the queue on (§12.4).
 
-| Line | Value | Secret? |
-|---|---|---|
-| `MSGRAPH_TENANT_ID` | The directory (tenant) ID, a GUID. | No |
-| `MSGRAPH_CLIENT_ID` | The application (client) ID, a GUID. | No |
-| `MSGRAPH_CLIENT_SECRET` | The client secret's **value** (not its secret ID). | **Yes** |
-| `MSGRAPH_SENDER` | The shared mailbox's address. | No |
-| `MSGRAPH_SECRET_EXPIRES` | The secret's expiry, `YYYY-MM-DD`. Optional; the settings page warns from 30 days before. | No |
-| `MSGRAPH_SEND_ENABLED` | `0` for now. See §12.4. | No |
-| `MSGRAPH_PROXY_URL` | Empty, unless §12.2 says otherwise. | No |
+### 12.1 The IT person's account
 
-**Marios types the values into the file on the server himself**, with
-`sudoedit /etc/ecapital/api.env`. The secret is never sent by e-mail, never
-pasted into a chat or a ticket, never committed and never written into a
-deployment note — including this one. If IT offers to send it in a message,
-decline and arrange to enter it on the server together. A
-server installed before this release has no `MSGRAPH_*` lines yet: paste the
-block from the template at the end of the file and fill it in there.
-
-Then restart and check the API saw it, without showing any value:
+First check that the server has a `SESSION_SECRET`; the connection's secret is
+encrypted with a key made from it, and without one the page refuses to save:
 
 ```bash
-sudo systemctl restart ecapital-api
-journalctl -u ecapital-api --since -2min | grep -i "graph mail"
+sudo grep -c '^SESSION_SECRET=.\{16,\}' /etc/ecapital/api.env    # 1
 ```
 
-A line «configured; MSGRAPH_SEND_ENABLED is off, so the queue is held» is
-the expected state. «not configured» means one of the four values is still
-empty or `CHANGE-ME`; «settings to check: …» names a value that is there but
-malformed (a tenant ID that is not a GUID, a sender that is not an address).
-None of these stops the API from starting.
+In **Διαχείριση › Χρήστες**, press **Προσθήκη**:
+
+- the account name and the person's name;
+- **a real e-mail address**. «Δοκιμή» sends to this address and to no other,
+  and it cannot be changed on the screen after the account is created. Left
+  empty, it becomes `<account>@ihcis.local`;
+- the role **Πληροφορική** and nothing else. It needs no unit.
+
+While the server signs people in with eCapital passwords (`AUTH_MODE=local`,
+§5.0), save, open the person's row again and set a password under **Κωδικός
+eCapital**. Give it to them in person or by phone. There is no screen where
+they can change it, so set a new one the same way if it has to change. With
+`AUTH_MODE=ldap` they sign in with their Active Directory password and there
+is nothing to give.
+
+The person sees one page, «E-mail (Microsoft 365)», and the guides. When the
+work is done you may switch the account off, and on again for the next
+renewal (§12.5).
 
 ### 12.2 The two outbound hosts
 
 The API must reach `login.microsoftonline.com` and `graph.microsoft.com` on
 443. The systemd unit does not read `/etc/environment`, so it has no
 `http_proxy`: if this server reaches the internet only through Squid, put
-the proxy in `MSGRAPH_PROXY_URL` (for example `http://<squid host>:3128`)
-and the API uses it for those two hosts only — the loopback calls to
-eFinance and eArchive never go near it.
+its address in the page's proxy field (for example `http://<squid host>:3128`,
+without a user name or password). The API uses it for those two hosts only;
+the loopback calls to eFinance and eArchive never go near it.
 
 Direct, with no proxy:
 
@@ -935,10 +929,10 @@ curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' https://login.microsofto
 curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' https://graph.microsoft.com/v1.0/
 ```
 
-Through the proxy set in `MSGRAPH_PROXY_URL` (read from the file, not typed):
+Through the proxy, with the address that goes in the page's field:
 
 ```bash
-P=$(sudo grep -m1 '^MSGRAPH_PROXY_URL=' /etc/ecapital/api.env | cut -d= -f2-)
+P=http://<squid host>:3128
 curl -x "$P" -sS -o /dev/null -w '%{http_code}\n' https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration
 curl -x "$P" -sS -o /dev/null -w '%{http_code}\n' https://graph.microsoft.com/v1.0/
 unset P
@@ -949,59 +943,89 @@ answers; Graph refuses a request with no token, which is what a working path
 looks like. `000` or a timeout means the path is closed: ask IT to open 443
 to both hosts from 10.227.56.22, or for the proxy to use.
 
-### 12.3 Testing with «Δοκιμή»
+### 12.3 IT fills in the page and tests
 
-Sign in as an administrator and open **Διαχείριση › E-mail**. The page shows
-the tenant ID, the application ID and the sender as the server has them,
-«Μυστικό κλειδί: ορίστηκε», the expiry, and «Αποστολή της ουράς: Ανενεργή».
-Press **Δοκιμή**: one e-mail goes to your own address, and only yours. It
-works with sending of the queue off; that is what it is for.
+IT signs in and lands on **E-mail (Microsoft 365)**. The page lists what is
+needed from Microsoft 365: the shared mailbox, the app registration (single
+tenant, no redirect URI), a client secret, permission to send from that one
+mailbox only, and §12.2. They fill in:
 
-- «Το Microsoft 365 δέχτηκε το μήνυμα» and the e-mail in your inbox, from
-  the shared mailbox: the connection works.
-- `TOKEN_invalid_client`: the secret is wrong, or its ID was pasted instead
-  of its value, or it has expired. `TOKEN_unauthorized_client` or
-  `TOKEN_invalid_request` with AADSTS700016: the application ID or the tenant
-  is wrong.
-- `ErrorAccessDenied` (403): the Application Access Policy does not include
-  the sender mailbox, or admin consent was not granted.
-  `ErrorInvalidUser` or `MailboxNotEnabledForRESTAPI` (404): the sender is
-  not a mailbox Graph can send from.
-- `TOKEN_NETWORK` or `TOKEN_TIMEOUT`: §12.2.
+| Field | Value |
+|---|---|
+| Αναγνωριστικό οργανισμού | The directory (tenant) ID |
+| Αναγνωριστικό εφαρμογής | The application (client) ID |
+| Γραμματοκιβώτιο αποστολής | The shared mailbox's address |
+| Μυστικό κλειδί | The client secret's **Value**, not its Secret ID |
+| Λήξη μυστικού κλειδιού | Optional; the page warns from 30 days before |
+| Διακομιστής μεσολάβησης | Empty, unless §12.2 says otherwise |
 
-Every message is shown redacted: no secret and no token ever reaches the
-page or the journal.
+**IT types the secret into the page themselves.** It is never sent by e-mail,
+pasted into a chat or a ticket, or written into a deployment note. The page
+never shows it again; it is stored encrypted, and the audit trail records only
+that it changed, when and by whom.
 
-### 12.4 Switching the queue on
+After **Αποθήκευση**, **Δοκιμή** sends one e-mail to their own address. It
+works with the queue switched off; that is what it is for.
 
-Only after a test e-mail has arrived. First look at **Ουρά μηνυμάτων ›
-Σε αναμονή** on the same page: that is every system e-mail queued since
-go-live. Once the switch is on, those up to seven days old go out, oldest
-first, ten a minute. Older ones are skipped (0038), counted under
-«Παραλείφθηκαν» and listed; **Επανάληψη** sends one after all.
+- «Το Microsoft 365 δέχτηκε το μήνυμα» and the e-mail in their inbox, from the
+  shared mailbox: the connection works.
+- Anything else is explained in a sentence, with Microsoft's code beside it.
+  `TOKEN_invalid_client`: the secret. `TOKEN_unauthorized_client` or
+  AADSTS700016: the application or the tenant ID. `ErrorAccessDenied`: the
+  permission or the policy on the mailbox. `ErrorInvalidUser` or
+  `MailboxNotEnabledForRESTAPI`: the sender is not a mailbox Graph can send
+  from. `TOKEN_NETWORK`, `TOKEN_TIMEOUT`: §12.2.
+
+Every message is shown redacted: no secret and no token reaches the page or
+the journal.
+
+### 12.4 The administrator switches the queue on
+
+Once the test e-mail has arrived, open **Διαχείριση › E-mail** as an
+administrator and turn on **Αποστολή της ουράς**. If it cannot be turned on,
+the reason is written under it: nothing saved, no secret, or no successful
+test since the values last changed.
+
+It asks first, and says how many messages will go. Those up to seven days old
+go out, oldest first, ten a minute. Older ones are skipped (0038), counted
+under «Παραλείφθηκαν» and listed; **Επανάληψη** sends one after all.
 
 ```bash
-sudoedit /etc/ecapital/api.env      # MSGRAPH_SEND_ENABLED=1
-sudo systemctl restart ecapital-api
 journalctl -u ecapital-api -f | grep -i "mail outbox"
 ```
 
-The page then reads «Αποστολή της ουράς: Ενεργή», and «Στάλθηκαν» grows. An
-e-mail Microsoft refuses for good (a recipient that does not exist) appears
-under «Μηνύματα που δεν στάλθηκαν» with Graph's code and is not tried again; press
-**Επανάληψη** once the cause is dealt with. Anything else (Microsoft not
-answering, throttling, an expired secret) waits and is tried again on its
-own — 1, 5, 15, 60 minutes, then hourly, or as long as Microsoft's
-`Retry-After` says — until it has waited seven days and is skipped.
+An e-mail Microsoft refuses for good (a recipient that does not exist)
+appears under «Μηνύματα που δεν στάλθηκαν» with Graph's code and is not tried
+again; press **Επανάληψη** once the cause is dealt with. Anything else
+(Microsoft not answering, throttling, an expired secret) waits and is tried
+again on its own, after 1, 5, 15 and 60 minutes and then hourly, or as long as
+Microsoft's `Retry-After` says, until it has waited seven days and is skipped.
 
-To stop sending at any time, set `MSGRAPH_SEND_ENABLED=0` and restart: the
-queue holds again and keeps filling.
+To stop sending, turn the switch off: the queue holds and keeps filling.
+Changing the tenant, the application, the sender or the proxy turns it off by
+itself; test again and turn it back on.
 
 ### 12.5 When the secret expires
 
-IT issues a new secret before the date in `MSGRAPH_SECRET_EXPIRES`; the
-settings page warns from 30 days before. Marios replaces
-`MSGRAPH_CLIENT_SECRET` and `MSGRAPH_SECRET_EXPIRES` with `sudoedit`,
-restarts `ecapital-api`, and presses «Δοκιμή». Messages queued while the old
-secret was refused were waiting, not failed, and go out by themselves if
-they are up to seven days old.
+The page warns from 30 days before. IT issues a new secret, enters it on the
+page with its new date, and presses **Δοκιμή**. The queue stays on. Messages
+refused with the old secret were waiting, not failed, and go out by themselves
+if they are up to seven days old.
+
+### 12.6 If `SESSION_SECRET` changes
+
+The stored client secret can no longer be opened: after a new `SESSION_SECRET`
+in `api.env`, or when the database is restored on another server. The API
+starts as usual, the page says «Το αποθηκευμένο μυστικό κλειδί δεν διαβάζεται
+πια», and the queue waits. IT enters the secret again. If it has not been kept
+anywhere, which it should not have been, IT issues a new one.
+
+A copy of the database alone does not reveal the secret. The database together
+with `api.env` does, so do not keep copies of the two in the same place.
+
+### 12.7 The `MSGRAPH_*` lines are a fallback
+
+`/etc/ecapital/api.env` may still hold the seven `MSGRAPH_*` lines of ADR-0040.
+They count only while nothing has been saved on the page, and need a restart
+to be read. Leave them as `CHANGE-ME`. If a secret was ever placed there,
+remove it once the page has its own.

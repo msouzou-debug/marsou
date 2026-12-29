@@ -1,6 +1,7 @@
 # ADR-0040 — The e-mail queue is sent through Microsoft Graph, from one mailbox
 
-**Status:** accepted · 28/12/2026
+**Status:** accepted · 28/12/2026 · points 3, 5 and 7 superseded by
+[ADR-0041](ADR-0041-mail-connection-in-ecapital.md) (29/12/2026)
 
 ## Context
 
@@ -41,7 +42,10 @@ queue is being sent, and sends one test e-mail.
    administrator's own address, so «Δοκιμή» cannot be used to mail anybody
    else.
 
-3. **The secret is placed file to file on the server, like every other
+3. *(Superseded by ADR-0041: IT enters the values on the page and the
+   secret is stored encrypted in the database. The lines below are the
+   fallback while nothing is saved.)*
+   **The secret is placed file to file on the server, like every other
    one.** Seven lines in `/etc/ecapital/api.env`: `MSGRAPH_TENANT_ID`,
    `MSGRAPH_CLIENT_ID`, `MSGRAPH_CLIENT_SECRET`, `MSGRAPH_SENDER`,
    `MSGRAPH_SECRET_EXPIRES`, `MSGRAPH_SEND_ENABLED`, `MSGRAPH_PROXY_URL`.
@@ -67,7 +71,8 @@ queue is being sent, and sends one test e-mail.
    the three routes through the same-origin proxy (ADR-0013), so the API
    token never reaches page JavaScript either.
 
-5. **`MSGRAPH_SEND_ENABLED` defaults off.** The queue has held every
+5. *(Superseded by ADR-0041: the switch is on the page, off by default, and
+   needs a successful test.)* **`MSGRAPH_SEND_ENABLED` defaults off.** The queue has held every
    system e-mail since go-live. Placing the four values and restarting must
    not send that backlog to forty people at once, some of it months old.
    With the switch off the connection works for «Δοκιμή» and the sender
@@ -104,7 +109,9 @@ queue is being sent, and sends one test e-mail.
 
    The access token is cached until five minutes before it expires.
 
-7. **Access is the administrator's.** The three routes ask for the role
+7. *(Superseded by ADR-0041: the page is the administrator's and IT's,
+   through a matrix row of its own; the queue stays the administrator's.)*
+   **Access is the administrator's.** The three routes ask for the role
    matrix's `efinance` row at MANAGE, the row of the server's connections
    to other systems, which only the administrator holds by default, and the
    page is gated with `isAdmin` as «eFinance» is. Underneath, the outbox's
@@ -125,8 +132,8 @@ queue is being sent, and sends one test e-mail.
   mailbox reaches whoever IT gives that mailbox to.
 - No per-person language or opt-out, and no digest. Each queued row is one
   e-mail.
-- The secret is not rotated by eCapital. IT issues a new one before
-  `MSGRAPH_SECRET_EXPIRES`; Marios replaces the line and restarts.
+- The secret is not rotated by eCapital. IT issues a new one before the
+  expiry date and enters it on the page (ADR-0041).
 
 ## Consequences
 

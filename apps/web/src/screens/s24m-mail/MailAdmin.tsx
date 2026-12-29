@@ -47,7 +47,7 @@
  */
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, CircleCheck, LoaderCircle } from "lucide-react";
+import { AlertTriangle, ChevronRight, CircleCheck, LoaderCircle } from "lucide-react";
 import {
   MAIL_MAX_AGE_DAYS,
   mailTestHint,
@@ -216,8 +216,11 @@ export function MailAdmin({
       </div>
 
       {/* Open until the connection works, then out of the way. */}
-      <details open={!data.configured} data-testid="mail-checklist" className="rounded-k border border-k-grey p-s-3 text-fs-14">
-        <summary className="flex min-h-[44px] cursor-pointer items-center font-bold text-k-ink">{t("checklistTitle")}</summary>
+      <details open={!data.configured} data-testid="mail-checklist" className="group rounded-k border border-k-grey p-s-3 text-fs-14">
+        <summary className="flex min-h-[44px] cursor-pointer items-center gap-s-2 font-bold text-k-ink">
+          <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-90" />
+          {t("checklistTitle")}
+        </summary>
         <ol className="mt-s-2 grid list-decimal gap-s-2 pl-s-5 text-k-text">
           {CHECKLIST.map((item) => (
             <li key={item}>{t(`checklist.${item}`)}</li>

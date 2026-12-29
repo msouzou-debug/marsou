@@ -12,7 +12,8 @@
       "technical_approver",
       "executive_readonly",
       "admin",
-      "auditor_readonly"
+      "auditor_readonly",
+      "it_support"
     ]
   },
   "S01": {
@@ -297,7 +298,8 @@
     "section": "S24-email",
     "tier": "optional",
     "persona": [
-      "admin"
+      "admin",
+      "it_support"
     ]
   },
   "S04": {
@@ -491,7 +493,8 @@
       "clinical_approver",
       "technical_approver",
       "executive_readonly",
-      "auditor_readonly"
+      "auditor_readonly",
+      "it_support"
     ]
   },
   "S16a": {
