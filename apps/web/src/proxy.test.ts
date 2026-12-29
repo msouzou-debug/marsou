@@ -57,4 +57,27 @@ describe("proxy", () => {
   it("does not bounce a signed-out visitor who is already on sign-in", () => {
     expect(proxy(request("/sign-in?next=/units/x/areas")).headers.get("location")).toBeNull();
   });
+
+  // ADR-0041: one gate for every page, before any of them renders.
+  describe("an account that is IT and nothing else", () => {
+    const tokenOf = (roles: string[]) => `x.${Buffer.from(JSON.stringify({ roles })).toString("base64url")}.y`;
+
+    it.each(["/", "/projects", "/projects/p-1?tab=cost", "/admin/users", "/admin/efinance", "/approvals", "/reports"])(
+      "is sent from %s to its own page",
+      (path) => {
+        const response = proxy(request(path, tokenOf(["it_support"])));
+        expect(response.status).toBe(307);
+        const location = new URL(response.headers.get("location")!);
+        expect(`${location.pathname}${location.search}`).toBe("/admin/mail");
+      },
+    );
+
+    it.each(["/admin/mail", "/help", "/guides/it_support.el.pdf", "/_next/webpack-hmr", "/fonts/a.woff2"])("may open %s", (path) => {
+      expect(proxy(request(path, tokenOf(["it_support"]))).headers.get("location")).toBeNull();
+    });
+
+    it("is not somebody who holds another role as well", () => {
+      expect(proxy(request("/projects", tokenOf(["it_support", "project_engineer"]))).headers.get("location")).toBeNull();
+    });
+  });
 });

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { OrgUnit } from "@ecapital/shared";
 import { renderWithIntl } from "@/test/render";
 import { orgUnits } from "@/mocks/org-units";
-import { NAV_ITEMS } from "./nav-items";
+import { BottomTabBar } from "./BottomTabBar";
+import { NAV_ITEMS, moreSheetItemsFor } from "./nav-items";
 import { NavRail } from "./NavRail";
 import { UnitSwitcher } from "./UnitSwitcher";
 
@@ -101,6 +102,23 @@ describe("NavRail", () => {
   it("hides «Αναφορές» from a project engineer", () => {
     renderWithIntl(<NavRail roles={["project_engineer"]} />, { locale: "el" });
     expect(document.body.textContent).not.toContain("Αναφορές");
+  });
+
+  // ADR-0041: one page, the guides, and nothing that would come back 403.
+  it("offers an IT account its page and the guides only, on the rail and on the phone", () => {
+    const { unmount } = renderWithIntl(<NavRail roles={["it_support"]} />, { locale: "el" });
+    const hrefs = () => Array.from(document.querySelectorAll("nav a")).map((a) => a.getAttribute("href"));
+    expect(hrefs()).toEqual(["/admin/mail", "/help"]);
+    unmount();
+    renderWithIntl(<BottomTabBar roles={["it_support"]} />, { locale: "el" });
+    expect(hrefs()).toEqual(["/admin/mail", "/help"]);
+    expect(moreSheetItemsFor(["it_support"])).toEqual([]);
+  });
+
+  it("offers an IT account that also holds another role that role's menu", () => {
+    renderWithIntl(<NavRail roles={["it_support", "project_engineer"]} />, { locale: "el" });
+    expect(document.body.textContent).toContain("Έργα");
+    expect(document.querySelector('a[href="/admin/mail"]')).toBeNull();
   });
 
   it("shows the approvals count as a badge", () => {

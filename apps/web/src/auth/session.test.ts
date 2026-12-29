@@ -151,7 +151,7 @@ describe("startSession", () => {
       jsonResponse({ token: "fresh-token", claims: me }, 201),
     );
     const result = await startSession("estates.nicosia@ecapital.test");
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, roles: ["estates_head"] });
     expect(jar.values.get(SESSION_COOKIE)).toBe("fresh-token");
     // RULE (ADR-0013): the token must not be reachable from client JavaScript.
     expect(jar.options.get(SESSION_COOKIE)).toMatchObject({
@@ -202,7 +202,7 @@ describe("startSessionWithPassword", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(jsonResponse({ token: "ldap-token", claims: me }, 201));
 
-    expect(await startSessionWithPassword("apapadopoulos", "correct horse")).toEqual({ ok: true });
+    expect(await startSessionWithPassword("apapadopoulos", "correct horse")).toEqual({ ok: true, roles: ["estates_head"] });
     expect(jar.values.get(SESSION_COOKIE)).toBe("ldap-token");
 
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];

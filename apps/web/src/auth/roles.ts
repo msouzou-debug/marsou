@@ -22,9 +22,10 @@
 // matrix (the user and role screens answer to the administrator's identity),
 // and `canManageDefect` keeps ADR-0017's split between a field defect and a
 // handover one.
-import { ProjectPhase, type AppRole, type DefectSource } from "@ecapital/shared";
+import { ProjectPhase, isItSupportOnly, type AppRole, type DefectSource } from "@ecapital/shared";
 import { levelAtLeast } from "./role-matrix-store";
 
+export { isItSupportOnly };
 export { getRoleMatrix, levelAtLeast, setRoleMatrix } from "./role-matrix-store";
 
 // RULE (ADR-0010, migration 0002 `can_manage_project`): the project register
@@ -279,4 +280,16 @@ export function canViewReports(roles: AppRole[]): boolean {
  */
 export function canViewRoleMatrix(roles: AppRole[]): boolean {
   return isAdmin(roles) || roles.includes("estates_head");
+}
+
+// ------------------------------------------------------------ S24m (ADR-0041)
+
+/** S24m «E-mail (Microsoft 365)»: the administrator and IT. The API asks the same row. */
+export function canViewMailConnection(roles: AppRole[]): boolean {
+  return levelAtLeast(roles, "mailConnection", "READ");
+}
+
+/** Its form, «Δοκιμή» and deleting the secret. The queue and its switch are `isAdmin`. */
+export function canEditMailConnection(roles: AppRole[]): boolean {
+  return levelAtLeast(roles, "mailConnection", "WRITE");
 }

@@ -30,6 +30,14 @@ export function coversAllUnits(catalogue: RoleCatalogueEntry[], roles: AppRole[]
   return roles.some((role) => catalogue.find((entry) => entry.role === role)?.scope === "all");
 }
 
+/**
+ * RULE (ADR-0041): IT has nothing to do with units. An account whose every
+ * role is like that carries none, so the list is switched off for it too.
+ */
+export function carriesNoUnits(catalogue: RoleCatalogueEntry[], roles: AppRole[]): boolean {
+  return roles.length > 0 && roles.every((role) => catalogue.find((entry) => entry.role === role)?.scope === "none");
+}
+
 /** RULE (ADR-0020): a unit role with no unit grants nothing, so it is refused. */
 export function needsAUnit(catalogue: RoleCatalogueEntry[], roles: AppRole[]): boolean {
   if (coversAllUnits(catalogue, roles)) return false;

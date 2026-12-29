@@ -14,6 +14,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { UNIT_COOKIE } from "./cookies";
+import { landingFor } from "./it-support";
 import {
   endSession,
   startSession,
@@ -42,7 +43,8 @@ export async function signIn(
     ? await startSession(username)
     : await startSessionWithPassword(username, password);
   if (!result.ok) return { error: result.error };
-  redirect(safeNext(next));
+  // ADR-0041: an IT account has one page, whatever `next` says.
+  redirect(landingFor(result.roles, safeNext(next)));
 }
 
 export async function signOut(): Promise<void> {

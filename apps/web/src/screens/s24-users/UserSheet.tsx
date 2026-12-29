@@ -46,7 +46,7 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ApproverScopesEditor } from "./ApproverScopesEditor";
 import { PasswordEditor } from "./PasswordEditor";
-import { coversAllUnits, needsAUnit, type UserFormValues } from "./schema";
+import { carriesNoUnits, coversAllUnits, needsAUnit, type UserFormValues } from "./schema";
 import { SideSheet } from "@/components/side-sheet";
 
 export interface UserSheetProps {
@@ -91,6 +91,7 @@ export function UserSheet({
   if (!open) return null;
 
   const allUnits = coversAllUnits(catalogue, roles);
+  const noUnits = carriesNoUnits(catalogue, roles);
   const unitRequired = needsAUnit(catalogue, roles);
 
   function toggleRole(role: AppRole, checked: boolean) {
@@ -99,7 +100,7 @@ export function UserSheet({
   }
 
   function values(): UserFormValues {
-    return { name, username, email, roles, orgUnitIds, active, ...(approverScopes ? { approverScopes } : {}) };
+    return { name, username, email, roles, orgUnitIds: noUnits ? [] : orgUnitIds, active, ...(approverScopes ? { approverScopes } : {}) };
   }
 
   function submit(event: FormEvent) {
@@ -223,13 +224,14 @@ export function UserSheet({
             </label>
             {/* RULE (ADR-0020): roles that reach every unit ignore this list,
                 so it is switched off rather than left to collect a choice the
-                API would throw away. */}
+                API would throw away. The same for a role that has no units at
+                all (ADR-0041). */}
             <select
               id="us-units"
               multiple
               size={6}
-              disabled={allUnits}
-              value={orgUnitIds}
+              disabled={allUnits || noUnits}
+              value={noUnits ? [] : orgUnitIds}
               onChange={(event) => {
                 setUnitError(false);
                 setOrgUnitIds(Array.from(event.target.selectedOptions).map((option) => option.value));
@@ -243,7 +245,7 @@ export function UserSheet({
               ))}
             </select>
             <p className="text-fs-14 text-k-text">
-              {allUnits ? ts("unitsAllHint") : ts("unitsHint")}
+              {allUnits ? ts("unitsAllHint") : noUnits ? ts("unitsNoneHint") : ts("unitsHint")}
             </p>
             {unitError && (
               <p role="alert" className="text-fs-14 text-k-red">

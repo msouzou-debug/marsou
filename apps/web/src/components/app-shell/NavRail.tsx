@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { AppRole } from "@ecapital/shared";
-import { NAV_ITEMS } from "./nav-items";
+import { navItemsFor } from "./nav-items";
 
 export interface NavRailProps {
   /** Count for the Εγκρίσεις (approvals) badge. 0 hides the badge. */
@@ -30,7 +30,7 @@ export function NavRail({ approvalsCount = 0, roles = [] }: NavRailProps) {
       aria-label={t("shell.primaryNav")}
       className="hidden w-14 shrink-0 flex-col gap-s-1 border-r border-k-grey bg-k-white py-s-4 tablet:flex desktop:w-60"
     >
-      {NAV_ITEMS.filter((item) => !item.visibleFor || item.visibleFor(roles)).map((item) => {
+      {navItemsFor(roles).map((item) => {
         const Icon = item.icon;
         const active = item.href === "/" ? pathname === "/" : (pathname ?? "").startsWith(item.href);
         const label = t(item.labelKey);

@@ -115,6 +115,8 @@ export function Users({
       cell: (row) =>
         coversAllUnits(catalogue, row.roles) ? (
           <span>{ts("allUnits")}</span>
+        ) : row.orgUnitIds.length === 0 ? (
+          <span>{t("common.notAvailable")}</span>
         ) : (
           <span className="font-k-mono">{row.orgUnitIds.map(unitCode).join(", ")}</span>
         ),

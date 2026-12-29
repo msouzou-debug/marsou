@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/render";
 import { isAdmin } from "@/auth/roles";
 import { Users, type UsersFilters } from "./Users";
-import { coversAllUnits, needsAUnit } from "./schema";
+import { carriesNoUnits, coversAllUnits, needsAUnit } from "./schema";
 import { orgUnits, roleCatalogue, users } from "./fixture";
 import el from "@/i18n/el.json";
 
@@ -82,6 +82,20 @@ describe("S24 Χρήστες — the sheet (ADR-0020)", () => {
     await user.click(screen.getByRole("checkbox", { name: "Οικονομική Διεύθυνση" }));
     expect(screen.getByRole("listbox", { name: "Μονάδες" })).toBeDisabled();
     expect(screen.getByText("Οι ρόλοι που επιλέξατε ισχύουν για όλες τις μονάδες.")).toBeInTheDocument();
+  });
+
+  it("RULE (ADR-0041): IT asks for no unit, and the list is switched off with the reason", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    renderWithIntl(
+      <Users {...shared} data={users} state="default" selectedId="user-2" onSelect={vi.fn()} onSave={onSave} />,
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Μηχανικός έργου" }));
+    await user.click(screen.getByRole("checkbox", { name: "Πληροφορική" }));
+    expect(screen.getByRole("listbox", { name: "Μονάδες" })).toBeDisabled();
+    expect(screen.getByText("Ο ρόλος που επιλέξατε δεν έχει μονάδες.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Αποθήκευση" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ roles: ["it_support"], orgUnitIds: [] }));
   });
 
   it("RULE: a unit role with no unit is refused before the request is made", async () => {
@@ -186,5 +200,9 @@ describe("role scope helpers (ADR-0020)", () => {
     expect(needsAUnit(roleCatalogue, ["project_engineer"])).toBe(true);
     expect(needsAUnit(roleCatalogue, ["project_engineer", "admin"])).toBe(false);
     expect(needsAUnit(roleCatalogue, [])).toBe(false);
+    expect(needsAUnit(roleCatalogue, ["it_support"])).toBe(false);
+    expect(carriesNoUnits(roleCatalogue, ["it_support"])).toBe(true);
+    expect(carriesNoUnits(roleCatalogue, ["it_support", "project_engineer"])).toBe(false);
+    expect(needsAUnit(roleCatalogue, ["it_support", "project_engineer"])).toBe(true);
   });
 });

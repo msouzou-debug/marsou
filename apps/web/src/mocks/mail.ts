@@ -1,5 +1,5 @@
-// S24m, ADR-0040 — fixtures shared by the unit tests and the /preview gallery,
-// one builder per response shape of the three mail routes. Obviously fake
+// S24m, ADR-0040, ADR-0041 — fixtures shared by the unit tests and the /preview gallery,
+// one builder per response shape of the mail routes. Obviously fake
 // identifiers and addresses; never a real tenant, application or secret
 // (there is no field for a secret in these shapes at all).
 import type { MailOutboxFailure, MailSettings, MailTestResult } from "@ecapital/shared";
@@ -22,21 +22,31 @@ export function buildMailFailure(overrides: Partial<MailOutboxFailure> = {}): Ma
   };
 }
 
-/** GET /admin/mail, configured, sending on. */
+/** GET /admin/mail for the administrator: saved on the page, tested, sending on. */
 export function buildMailSettings(overrides: Partial<MailSettings> = {}): MailSettings {
   return {
+    source: "database",
     configured: true,
     tenantId: "00000000-0000-4000-8000-000000000001",
     clientId: "00000000-0000-4000-8000-000000000002",
     sender: "ecapital-noreply@ecapital.test",
     secretSet: true,
+    secretUnreadable: false,
+    secretUpdatedAt: "2026-12-29T09:00:00.000Z",
     secretExpires: "2027-12-01",
     secretExpiresInDays: 338,
     secretExpiryWarning: false,
+    canStoreSecret: true,
     sendEnabled: true,
+    sendBlockedBy: null,
     proxySet: false,
+    proxyUrl: null,
     issues: [],
-    counts: { pending: 3, sent: 128, failed: 1, skipped: 1 },
+    lastTest: { at: "2026-12-29T09:05:00.000Z", ok: true, code: null },
+    testedSinceChange: true,
+    updatedAt: "2026-12-29T09:00:00.000Z",
+    updatedBy: "Σωτήρης Ιακώβου",
+    counts: { pending: 3, pendingStale: 0, sent: 128, failed: 1, skipped: 1 },
     failures: [
       buildMailFailure(),
       buildMailFailure({
@@ -66,21 +76,33 @@ export function buildMailSettings(overrides: Partial<MailSettings> = {}): MailSe
   };
 }
 
-/** GET /admin/mail before anything is placed on the server. */
+/** GET /admin/mail before anybody has entered anything. */
 export function buildMailSettingsNotConfigured(overrides: Partial<MailSettings> = {}): MailSettings {
   return buildMailSettings({
+    source: "none",
     configured: false,
     tenantId: null,
     clientId: null,
     sender: null,
     secretSet: false,
+    secretUpdatedAt: null,
     secretExpires: null,
     secretExpiresInDays: null,
     sendEnabled: false,
-    counts: { pending: 42, sent: 0, failed: 0, skipped: 0 },
+    sendBlockedBy: "notStored",
+    lastTest: null,
+    testedSinceChange: false,
+    updatedAt: null,
+    updatedBy: null,
+    counts: { pending: 42, pendingStale: 30, sent: 0, failed: 0, skipped: 0 },
     failures: [],
     ...overrides,
   });
+}
+
+/** The same answer as IT gets it: no queue at all. */
+export function buildMailSettingsForIt(overrides: Partial<MailSettings> = {}): MailSettings {
+  return buildMailSettings({ counts: null, failures: null, ...overrides });
 }
 
 /** POST /admin/mail/test. */

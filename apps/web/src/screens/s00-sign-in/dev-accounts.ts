@@ -26,4 +26,5 @@ export const DEV_ACCOUNTS: DevAccount[] = [
   { email: "estates.larnaca@ecapital.test", roleKey: "estatesHead" },
   { email: "nursing.nicosia@ecapital.test", roleKey: "clinicalApprover" },
   { email: "director.nicosia@ecapital.test", roleKey: "clinicalApprover" },
+  { email: "it@ecapital.test", roleKey: "itSupport" },
 ];
