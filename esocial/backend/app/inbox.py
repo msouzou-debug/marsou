@@ -49,6 +49,19 @@ def keywords() -> list[str]:
     return list(dict.fromkeys(k for k in (fold(x.strip()) for x in words) if len(k) >= 3))
 
 
+# Folded stems that place a headline in health care or with the Organisation. A news search answers loosely: asked for the
+# Organisation on the TV channels' sites it returned Sigmalive's article on a US bill on microchip exports (29/12/2026).
+HEALTH = ("οκυπυ", "okypy", "shso", "οργανισμοσ κρατικων", "υγει", "νοσοκομ", "νοσηλ", "ιατρ", "γιατρ", "ασθεν", "κλινικ", "φαρμακ", "χειρουργ",
+          "επειγοντ", "ταεπ", "γεσυ", "οαυ", "εμβολ", "θεραπ", "καρκιν", "ογκολογ", "μαιευτ", "παιδιατρ", "καρδιολογ", "ψυχικ", "αιμοδοσ", "αιμοκαθαρ",
+          "διαγνωσ", "τομογραφ", "εφημερ", "μεταμοσχ", "εντατικ", "μακαρει", "αθαλασσ", "health", "hospital", "patient", "doctor", "nurse")
+
+
+def relevant(text: str, kws: list[str]) -> bool:
+    """Does the headline concern health care or the Organisation, or hold one of the listening words whole?"""
+    t = fold(text)
+    return any(s in t for s in HEALTH) or bool(found(text, kws))
+
+
 def topics() -> list[str]:
     """Words the listening screen can filter by. They do not bring items in; they sort what the keywords brought."""
     return list(dict.fromkeys(t.strip() for t in settings.listen_topics.split(",") if len(t.strip()) >= 3))[:40]
@@ -81,6 +94,23 @@ TV_SITES = ("riknews.com.cy", "rik.cy", "cybc.com.cy", "ant1live.com", "alphanew
 
 def outlets() -> list[str]:
     return list(TV_SITES) + [o for o in (re.sub(r"^(https?://)?(www\.)?", "", x.strip().lower()).split("/")[0] for x in settings.listen_outlets.split(",")) if "." in o]
+
+
+# Folded word starts that place a headline outside Cyprus. A Cypriot outlet also carries news from Greece and the world:
+# Sigmalive's «Ελλάδα: Υποχρεωτική χρήση μάσκας σε νοσοκομεία» was kept as if it were about our hospitals (29/12/2026).
+ABROAD = ("ελλαδ", "ελλην", "αθην", "θεσσαλονικ", "αττικ", "κρητ", "πειραι", "ηπα", "αμερικ", "τραμπ", "βρεταν", "αγγλι", "γερμαν", "γαλλι", "ιταλι",
+          "ισπανι", "τουρκ", "ρωσι", "ουκραν", "ισραηλ", "γαζα", "λιβαν", "συρια", "ιραν", "κινα", "κινεζ", "ινδια", "ιαπων", "αιγυπτ", "ευρωπαικη ενωση",
+          "κομισιον", "που:", "παγκοσμι", "διεθν")
+SECTIONS = ("/greece/", "/ellada/", "/international/", "/world/", "/kosmos/", "/diethni/")   # in a publisher's own link
+
+
+def foreign(text: str, url: str = "") -> bool:
+    """Published in Cyprus, yet about somewhere else: the link sits in a foreign-news section, or the headline names a place
+    abroad and neither the Organisation nor a place in Cyprus."""
+    head = fold(text)[:160]
+    if any(s in head for s in CYPRUS):
+        return False
+    return any(s in (url or "").lower() for s in SECTIONS) or any(re.search(r"(?<!\w)" + re.escape(s), head) for s in ABROAD)
 
 
 def cypriot(text: str, host: str) -> bool:
@@ -337,7 +367,7 @@ def parse_feed(data: bytes) -> list[dict]:
 
 
 def collect_feeds(db: Session) -> dict:
-    kws, added, errors, asked, reads, abroad = keywords(), 0, [], 0, 0, 0
+    kws, added, errors, asked, reads, abroad, other = keywords(), 0, [], 0, 0, 0, 0
     proxy = settings.net_proxy or settings.ai_proxy or None
     for feed in feed_list():
         host = re.sub(r"^https?://([^/]+).*$", r"\1", feed)
@@ -384,12 +414,18 @@ def collect_feeds(db: Session) -> dict:
                 body = x["title"] + ". " + around(text, hit[0])
             # Every entry is checked, also those of a search that asked for the Organisation by name: the search service answers
             # loosely and returned a Vietnamese site's article on health stations for «"ΟΚΥπΥ" Κέντρα Υγείας» (28/12/2026).
-            if settings.listen_cyprus_only and not cypriot(body, x.get("source") or ("" if searched else host)):
+            # A search made only of exact names in quotes ("ΟΚΥπΥ" OR "Γενικό Νοσοκομείο Πάφου") is answered on the article's text and
+            # is taken at its word, so an article that names us only in its text stays. Any other search is answered loosely.
+            exact = bool(re.fullmatch(r'\s*"[^"]+"(\s+OR\s+"[^"]+")*\s*', query))
+            if searched and not exact and settings.listen_relevant and not relevant(body, kws):
+                other += 1   # the search returned it, yet its headline has nothing on health care or the Organisation
+                continue
+            if settings.listen_cyprus_only and (not cypriot(body, x.get("source") or ("" if searched else host)) or foreign(x["title"], x["url"])):
                 abroad += 1   # published outside Cyprus and names neither the Organisation nor a place in Cyprus
                 continue
             if add(db, kind="news", source="rss", external_id=key, text=body, url=x["url"], author=host, received_at=x["at"]):
                 added += 1
-    return {"added": added, "errors": errors, "abroad": abroad}
+    return {"added": added, "errors": errors, "abroad": abroad, "other": other}
 
 
 # ---------------- Meta: comments under our posts, and posts that tag us (NOT TESTED) ----------------

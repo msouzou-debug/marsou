@@ -117,7 +117,7 @@ def test_keywords_and_feed(db, monkeypatch):
     monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: calls.append(url) or R())
     monkeypatch.setattr(settings, "listen_feeds", "https://news.example.cy/rss https://down.example.cy/rss")
     first = inbox.collect(db, meta=False)
-    assert first["feeds"] == {"added": 2, "errors": [], "abroad": 0} and len(calls) == 2  # the weather item does not match; the second feed repeats the first
+    assert first["feeds"] == {"added": 2, "errors": [], "abroad": 0, "other": 0} and len(calls) == 2  # the weather item does not match; the second feed repeats the first
     assert inbox.collect(db, meta=False)["feeds"]["added"] == 0  # nothing is stored twice
     monkeypatch.setattr(inbox.httpx, "get", lambda url, **kw: (_ for _ in ()).throw(httpx.ConnectError("down")))
     assert inbox.collect(db, meta=False)["feeds"]["errors"] == ["news.example.cy: ConnectError", "down.example.cy: ConnectError"]
@@ -344,7 +344,7 @@ def test_refused_search_is_asked_again_and_named(db, monkeypatch):
     monkeypatch.setattr(inbox.time, "sleep", lambda s: None)
     monkeypatch.setattr(inbox, "feed_list", lambda: ["https://news.google.com/rss/search?q=%22SHSO%22&hl=el"])
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: (calls.append(1), R(429 if len(calls) == 1 else 200))[1])
-    assert inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 0} and len(calls) == 2
+    assert inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 0, "other": 0} and len(calls) == 2
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R(429))
     assert inbox.collect_feeds(db)["errors"] == ['news.google.com ["SHSO"]: HTTP 429']
 
@@ -404,7 +404,7 @@ def test_a_search_that_names_us_is_still_checked(db, monkeypatch):
     monkeypatch.setattr(settings, "spokesperson_name", "")
     monkeypatch.setattr(settings, "listen_feeds", "")
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
-    assert inbox.searches() == ['"ΟΚΥπΥ" Κέντρα Υγείας'] and inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 1}
+    assert inbox.searches() == ['"ΟΚΥπΥ" Κέντρα Υγείας'] and inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 1, "other": 0}
 
 
 def test_same_article_is_kept_once_and_doubles_are_tidied(db):
@@ -449,3 +449,28 @@ def test_tv_and_radio_mentions_are_logged_by_hand(login, db):
         assert any("site:ant1live.com" in f.replace("%3A", ":") for f in inbox.feed_list())
     finally:
         settings.listen_tv_sites = False
+
+
+def test_loose_search_results_must_be_about_health(db, monkeypatch):
+    """Asked for the Organisation on the TV channels' sites, the search returned Sigmalive's article on a US bill on microchips."""
+    feed = ('<rss><channel><item><guid>tr1</guid><title>Ο Τραμπ δεν θα υπογράψει νομοσχέδιο για τις εξαγωγές μικροτσίπ - SigmaLive</title><link>https://news.google.com/tr1</link>'
+            '<source url="https://www.sigmalive.com">SigmaLive</source></item><item><guid>tr2</guid><title>Νέος αξονικός τομογράφος στην Πάφο από τον Φεβρουάριο - SigmaLive</title>'
+            '<link>https://news.google.com/tr2</link><source url="https://www.sigmalive.com">SigmaLive</source></item></channel></rss>').encode()
+
+    class R:
+        status_code, content = 200, feed
+        def raise_for_status(self): pass
+    monkeypatch.setattr(settings, "listen_keywords", "Κέντρα Υγείας ΟΚΥπΥ")
+    monkeypatch.setattr(settings, "spokesperson_name", "")
+    monkeypatch.setattr(settings, "listen_feeds", "")
+    monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
+    assert inbox.collect_feeds(db) == {"added": 1, "errors": [], "abroad": 0, "other": 1}
+    db.rollback()
+
+
+def test_cypriot_outlet_news_from_abroad_is_left_out():
+    """A Cypriot outlet also carries Greek and world news."""
+    assert inbox.foreign("Ελλάδα: Υποχρεωτική χρήση μάσκας σε νοσοκομεία λόγω έξαρσης Covid και γρίπης - SigmaLive")
+    assert inbox.foreign("Νέα μέτρα στα νοσοκομεία", "https://www.sigmalive.com/news/greece/1343580/x") and inbox.foreign("ΗΠΑ: Ελλείψεις φαρμάκων στα νοσοκομεία")
+    assert not inbox.foreign("Υποχρεωτική χρήση μάσκας στα νοσοκομεία του ΟΚΥπΥ, όπως και στην Ελλάδα") and not inbox.foreign("Ασθενής από την Πάφο μεταφέρθηκε στην Αθήνα")
+    assert not inbox.foreign("Επαναρχίζουν οι εμφυτεύσεις βηματοδοτών", "https://www.sigmalive.com/news/dimosia-igeia/1/x") and not inbox.foreign("Ελλείψεις νοσηλευτών στα ΤΑΕΠ")

@@ -305,7 +305,7 @@ function Board({ listen, arg }: { listen: boolean; arg?: string }) {
   const tabs: [string, string, number][] = [["open", L("Ανοιχτά", "Open"), open], ["new", L("Νέα", "New"), c.new], ["referred", L("Παραπομπές", "Referred"), c.referred],
     ["answered", L("Απαντημένα", "Answered"), c.answered], ["closed", L("Κλειστά", "Closed"), c.closed], ["all", L("Όλα", "All"), all]];
   const sp = data.spokesperson, hh = sp ? String(sp.hour).padStart(2, "0") + ":00" : "";
-  const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.abroad ? L(`, ${x.abroad} εκτός Κύπρου δεν κρατήθηκαν`, `, ${x.abroad} from outside Cyprus not kept`) : "") + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
+  const run = data.run, part = (x: any) => !x ? L("ανενεργή", "off") : L(`${x.added} νέα`, `${x.added} new`) + (x.abroad ? L(`, ${x.abroad} εκτός Κύπρου δεν κρατήθηκαν`, `, ${x.abroad} from outside Cyprus not kept`) : "") + (x.other ? L(`, ${x.other} άσχετα με την υγεία δεν κρατήθηκαν`, `, ${x.other} not about health were left out`) : "") + (x.errors.length ? L(`, ${x.errors.length} σφάλματα`, `, ${x.errors.length} errors`) : "");
   return <div className="stack">
     {link && <LinkCheck canSave={data.can_add} onClose={() => setLink(false)} onSaved={load} />}
     <div className="card stack">

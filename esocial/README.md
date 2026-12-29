@@ -339,9 +339,12 @@ guidelines are stored, shown and fed to the assistant; keep "Κεντρικά" a
   «Άνοιγμα του δημοσιεύματος»). The user saw 3 articles in the PDF against 9 in Word: the PDF had three pages of three.
 - **v1.51 (29/12/2026).** Listening keeps one article once: `inbox.story()` keys it by headline, `inbox.twin()` refuses a second copy,
   `inbox.tidy()` closes copies stored earlier (note, same tone, nothing deleted).
-- **v1.52 (29/12/2026).** Documents only: manual and UAT (241 scenarios) cover v1.48 to v1.51.
+- **v1.52 (29/12/2026).** Documents only: manual and UAT (242 scenarios) cover v1.48 to v1.51.
 - **v1.53 (29/12/2026).** TV and radio: `POST /api/inbox/broadcast` logs a mention heard on air (kind `news`, source `tv`/`radio`,
   channel and programme in `author`); `inbox.TV_SITES` (from memory, unverified) always count as Cypriot outlets and get one search (`LISTEN_TV_SITES`).
+- **v1.54 (29/12/2026).** `inbox.relevant()`: a result of a search that is not made only of quoted names is kept only when its headline
+  holds a health stem (`inbox.HEALTH`) or a listening word (`LISTEN_RELEVANT`); the run reports `other`.
+  `inbox.foreign()` drops a Cypriot outlet's story about Greece or abroad (headline place or link section).
 
 
 ## Decisions taken during the build (confirmed by the owner on 30/11/2026)
@@ -460,8 +463,8 @@ Docker Compose files remain for a developer's machine (`docker compose up --buil
 
 | File | What it is | Rebuild |
 |---|---|---|
-| `backend/app/static/docs/eSocial_Manual_v1.53.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.53.docx`, then convert to PDF |
-| `backend/app/static/docs/eSocial_UAT_v1.53.xlsx` | 241 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.53.xlsx` |
+| `backend/app/static/docs/eSocial_Manual_v1.54.docx` / `.pdf` | User manual, Greek then English, 19 figures per language from the real app | `python docs/build_manual.py docs/brand_assets docs/screenshots backend/app/static/docs/eSocial_Manual_v1.54.docx`, then convert to PDF |
+| `backend/app/static/docs/eSocial_UAT_v1.54.xlsx` | 242 scenarios, defect log, summary with live formulas, sign-off | `python docs/build_uat.py backend/app/static/docs/eSocial_UAT_v1.54.xlsx` |
 | `docs/eSocial_Erotimata_Pliroforikis.docx` | Six questions for the IT Department about the installation, in Greek, with a box for each answer and a table of what is already decided | `python docs/build_it_questions.py docs/brand_assets docs/eSocial_Erotimata_Pliroforikis.docx` |
 | `docs/eSocial_Email_Pliroforikis.docx` | Cover e-mail text for the questions | `python docs/build_it_email.py docs/brand_assets docs/eSocial_Email_Pliroforikis.docx` |
 | `docs/screenshots/` | The manual's figures | start the app with sample data, then `node docs/screenshots.js http://localhost:8000 docs/screenshots docs/sample_meta_export.csv` |

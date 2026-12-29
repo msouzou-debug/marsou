@@ -1,6 +1,11 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.54", "date": "2026-12-29",
+     "el": ["Παρακολούθηση αναφορών: αποτέλεσμα γενικής αναζήτησης κρατιέται μόνο αν ο τίτλος του αφορά την υγεία ή τον Οργανισμό. Η γραμμή συλλογής δείχνει πόσα άσχετα δεν κρατήθηκαν.",
+            "Ειδήσεις κυπριακών μέσων για την Ελλάδα ή το εξωτερικό δεν κρατιούνται, εκτός αν ο τίτλος αναφέρει τον Οργανισμό ή τόπο της Κύπρου."],
+     "en": ["Listening: a result of a general search is kept only when its headline is about health care or the Organisation. The collection line shows how many unrelated ones were left out.",
+            "News from Cypriot outlets about Greece or abroad is not kept, unless the headline names the Organisation or a place in Cyprus."]},
     {"v": "1.53", "date": "2026-12-29",
      "el": ["Παρακολούθηση αναφορών: κουμπί «Τηλεόραση / ραδιόφωνο» για να καταγράφετε ό,τι ακούσατε σε κανάλι ή σταθμό (κανάλι, εκπομπή, ώρα μετάδοσης, τόνος). Μπαίνει στην ενημέρωση και στο Σημείωμα ΔΣ.",
             "Οι ειδησεογραφικές σελίδες των κυπριακών καναλιών (ΡΙΚ, ΑΝΤ1, Alpha, Omega, Sigma, TVOne) ψάχνονται με δική τους αναζήτηση."],
