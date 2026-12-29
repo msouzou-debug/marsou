@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.52", "date": "2026-12-29",
+     "el": ["Εγχειρίδιο και σενάρια UAT ενημερωμένα για το Σημείωμα ΔΣ και το «ίδιο άρθρο μία φορά» (238 σενάρια)."],
+     "en": ["Manual and UAT scenarios updated for the Board note and “the same article once” (238 scenarios)."]},
     {"v": "1.51", "date": "2026-12-29",
      "el": ["Παρακολούθηση αναφορών: το ίδιο άρθρο κρατιέται μία φορά, όποια αναζήτηση κι αν το έφερε. Όσα είχαν ήδη μπει διπλά, το ένα αντίγραφο κλείνει με σημείωση και παίρνει τον ίδιο τόνο."],
      "en": ["Listening: the same article is kept once, whichever search brought it. Where one is already in twice, one copy is closed with a note and takes the same tone."]},
