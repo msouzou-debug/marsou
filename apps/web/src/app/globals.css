@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "../styles/tokens.css";
 
+/* Tailwind's reset clears the margin the browser centres an open <dialog>
+   with, and every confirm dialog opened in the top-left corner. */
+@layer base {
+  dialog {
+    margin: auto;
+  }
+}
+
 /* Expose the tokens to Tailwind so utilities like bg-k-blue, p-s-4 and
    text-fs-14 resolve to the same variables the components use. */
 @theme inline {
