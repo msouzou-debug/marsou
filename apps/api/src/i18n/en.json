@@ -135,10 +135,16 @@
     "variationNotApproved": "Only approved variations are filed with eArchive. Approve the variation and try again.",
     "dmsOutboxNotFound": "That eArchive queue entry was not found. Refresh the list and try again.",
     "dmsAlreadyFiled": "That document already has an eArchive protocol number. It is not sent a second time.",
-    "mailNotConfigured": "The Microsoft 365 e-mail connection is not configured on this server. The MSGRAPH_* values go in the server's settings file.",
+    "mailNotConfigured": "The Microsoft 365 e-mail connection is not configured. Fill in its values and save them.",
     "mailOutboxNotFound": "That e-mail was not found in the queue. Refresh the page and try again.",
     "mailAlreadySent": "That e-mail has already been sent. It is not sent a second time.",
     "mailNoOwnAddress": "Your account has no e-mail address, so there is nowhere to send the test message.",
+    "itSupportOnlyMail": "The IT role opens only the “E-mail (Microsoft 365)” page. If you need anything else, ask the system administrator.",
+    "mailNoSessionSecret": "The server has no key to encrypt the secret with (SESSION_SECRET), so nothing was saved. Tell the server's administrator.",
+    "mailSecretNotStored": "There is no stored client secret to delete. If one from the server file is in use, it is removed there.",
+    "mailSendingNotStored": "Sending did not change. Save the connection on this page first.",
+    "mailSendingNotConfigured": "Sending was not switched on because the client secret is missing. Save it and run a test.",
+    "mailSendingNotTested": "Sending was not switched on. It needs a successful test with the values in force now.",
     "dmsEventNotValid": "The message from eArchive is not valid. Check the event, the protocol id and the date.",
     "dmsTokenNotAccepted": "The bearer token was not accepted. Check the token eArchive was given.",
     "dmsLoopbackOnly": "This route accepts calls from the same server only. The request was refused.",
@@ -286,6 +292,21 @@
     "tableExportNotValid": "The export is incomplete or goes over the 20,000-row limit. Narrow the table with the screen's filters and try again.",
     "bodyTooLarge": "You sent more than the system takes in one request. Narrow it down with the screen's filters and try again.",
     "permitDecisionRoleMissing": "Your role does not let you decide this approval line. Ask an administrator to assign it to someone else."
+  },
+  "mailConnection": {
+    "tenantIdRequired": "Fill in the directory (tenant) ID.",
+    "tenantIdNotGuid": "The directory (tenant) ID is not in the right form. Copy “Directory (tenant) ID” from the application's page in Entra ID.",
+    "clientIdRequired": "Fill in the application (client) ID.",
+    "clientIdNotGuid": "The application (client) ID is not in the right form. Copy “Application (client) ID” from the application's page in Entra ID.",
+    "senderRequired": "Fill in the sender mailbox.",
+    "senderNotEmail": "The sender mailbox is not a valid e-mail address.",
+    "secretRequired": "Fill in the client secret.",
+    "secretLooksLikeId": "This is the secret's identifier (Secret ID), not the secret itself. Copy the “Value” column from Entra ID.",
+    "secretNotValid": "The client secret cannot contain spaces and is at most 500 characters long. Copy the whole “Value” column again.",
+    "secretExpiresNotDate": "The expiry date is not valid.",
+    "secretExpiresNotFuture": "The expiry date must be after today.",
+    "proxyUrlNotValid": "The proxy is not a valid address. Write it as http://name:port or https://name:port.",
+    "proxyUrlHasCredentials": "The proxy address cannot contain a user name or a password. Write only the name and the port."
   },
   "exceptions": {
     "milestoneSlip": "Milestone {milestone} on {project} ({unit}) is {days} days behind its baseline date.",
@@ -967,7 +988,9 @@
     "adminUsers": "the Administrator always keeps full control of users, so nobody is locked out.",
     "adminReads": "the Administrator always sees every area.",
     "auditTrailRead": "the audit trail is only ever read.",
-    "usersAdminOnly": "only the Administrator manages users and their roles."
+    "usersAdminOnly": "only the Administrator manages users and their roles.",
+    "itSupportMailOnly": "IT has only the e-mail connection, up to Write.",
+    "mailConnectionOwners": "only the Administrator and IT have the e-mail connection."
   },
   "roleAreas": {
     "portfolio": "Portfolio",
@@ -1006,6 +1029,7 @@
     "users": "Users, roles and shutdown approvers",
     "contractors": "Contractor register",
     "efinance": "eFinance link",
+    "mailConnection": "E-mail connection",
     "auditTrail": "Audit trail of every change"
   },
   "roles": {
@@ -1017,7 +1041,8 @@
     "clinical_approver": "Clinical approver",
     "technical_approver": "Technical and safety approver",
     "executive_readonly": "Executive, read-only",
-    "auditor_readonly": "Auditor, read-only"
+    "auditor_readonly": "Auditor, read-only",
+    "it_support": "IT"
   },
   "tableExport": {
     "dataSheet": "Data",

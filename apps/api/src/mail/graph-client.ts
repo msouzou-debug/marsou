@@ -27,7 +27,7 @@
  *    message that does leave — to the outbox row, to the settings page, to
  *    the log — has gone through `redact`, which removes both values and
  *    anything shaped like a bearer token or a form-encoded secret.
- *  - MSGRAPH_PROXY_URL, when set, carries these two hosts' requests and no
+ *  - The proxy, when one is set, carries these two hosts' requests and no
  *    others: the dispatcher is this client's own, not a global one, so the
  *    loopback calls to eFinance and eArchive never meet it.
  */
@@ -117,18 +117,10 @@ export class GraphMailClient {
     this.dispatcher = settings.proxyUrl ? new ProxyAgent(settings.proxyUrl) : undefined;
   }
 
-  get sender(): string | null {
-    return this.settings.sender;
-  }
-
-  get sendEnabled(): boolean {
-    return this.settings.sendEnabled;
-  }
-
   /** Send one message. Never throws: every outcome is a result. */
   async send(message: MailMessage): Promise<GraphSendResult> {
     if (!this.configured) {
-      return failed(false, null, "NOT_CONFIGURED", "Microsoft Graph is not configured on this server");
+      return failed(false, null, "NOT_CONFIGURED", "Microsoft Graph is not configured");
     }
     try {
       let token = await this.token();

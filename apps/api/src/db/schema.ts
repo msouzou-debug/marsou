@@ -75,6 +75,7 @@ export const appRole = ecapital.enum("app_role", [
   "technical_approver",
   "executive_readonly",
   "auditor_readonly",
+  "it_support",
 ]);
 export const auditAction = ecapital.enum("audit_action", ["INSERT", "UPDATE", "DELETE"]);
 

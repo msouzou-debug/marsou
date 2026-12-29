@@ -66,7 +66,8 @@ describe("migrations", () => {
     expect(result.applied).toContain("0036_approver_eligibility");
     expect(result.applied).toContain("0037_email_outbox_delivery");
     expect(result.applied).toContain("0038_email_outbox_skip_stale");
-    expect(result.lastMigrationId).toBe("0038_email_outbox_skip_stale");
+    expect(result.applied).toContain("0039_mail_connection");
+    expect(result.lastMigrationId).toBe("0039_mail_connection");
 
     const client = new Client({ connectionString: targetUrl });
     await client.connect();
@@ -118,6 +119,7 @@ describe("migrations", () => {
       "import_exception",
       "inbox_read",
       "issue",
+      "mail_connection",
       "maintenance_contract",
       "milestone",
       "org_unit",
@@ -1248,6 +1250,106 @@ describe("migrations", () => {
       await client.query("begin");
       await client.query(technical!.sql);
       await client.query("commit");
+      expect(await snapshot()).toEqual(first);
+    } finally {
+      await client.end();
+      const cleanup = new Client({ connectionString: adminUrl });
+      await cleanup.connect();
+      await cleanup.query(`drop database if exists ${legacyDb}`);
+      await cleanup.end();
+    }
+  }, 180_000);
+
+  it("0039 adds the IT role and the connection to a database at 0038, keeps the administrator's choices, and is idempotent", async () => {
+    const legacyDb = "ecapital_migration_0039_test";
+    const legacyUrl = adminUrl.replace(/\/postgres$/, `/${legacyDb}`);
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`drop database if exists ${legacyDb}`);
+    await admin.query(`create database ${legacyDb}`);
+    await admin.end();
+
+    const client = new Client({ connectionString: legacyUrl });
+    await client.connect();
+    try {
+      const files = readMigrations();
+      const connection = files.find((m) => m.id === "0039_mail_connection");
+      expect(connection).toBeDefined();
+      await client.query("create schema if not exists ecapital");
+      for (const migration of files.filter((m) => m.id < "0039")) await client.query(migration.sql);
+
+      await client.query(`update ecapital.role_permission set level = 'READ', updated_at = now()
+                           where role = 'estates_head' and area_key = 'permitRequest'`);
+      const policies = async () =>
+        (await client.query("select tablename, policyname, cmd, qual, with_check from pg_policies where schemaname = 'ecapital' order by 1, 2")).rows;
+      const policiesBefore = await policies();
+
+      // As the runner applies it: one transaction for the whole file.
+      const apply = async () => {
+        await client.query("begin");
+        await client.query(connection!.sql);
+        await client.query("commit");
+      };
+      await apply();
+      expect(await policies()).toEqual(policiesBefore);
+
+      const { rows: cells } = await client.query<{ role: string; area_key: string; level: string }>(
+        "select role, area_key, level from ecapital.role_permission",
+      );
+      expect(cells).toHaveLength(10 * 38);
+      const cell = (role: string, area: string) => cells.find((c) => c.role === role && c.area_key === area)?.level;
+      expect(cell("estates_head", "permitRequest")).toBe("READ");
+      expect(cell("admin", "mailConnection")).toBe("MANAGE");
+      expect(cells.filter((c) => c.role === "it_support" && c.level !== "NONE")).toEqual([
+        { role: "it_support", area_key: "mailConnection", level: "WRITE" },
+      ]);
+      expect(cells.filter((c) => c.area_key === "mailConnection" && c.level !== "NONE").map((c) => c.role).sort()).toEqual(["admin", "it_support"]);
+
+      // Usable once committed.
+      const U = "00000000-0000-4000-8000-0000000039a1";
+      await client.query(`insert into ecapital.app_user (id, subject, name, email) values ('${U}', 'it', 'IT', 'it@example.test')`);
+      await client.query(`insert into ecapital.app_user_role (app_user_id, role) values ('${U}', 'it_support')`);
+
+      // On, with no policy and no grant: only the functions reach it.
+      const { rows: [table] } = await client.query(
+        `select c.relrowsecurity as rls,
+                has_table_privilege('ecapital_app', c.oid, 'select, insert, update, delete') as granted
+           from pg_class c join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'ecapital' and c.relname = 'mail_connection'`,
+      );
+      expect(table).toEqual({ rls: true, granted: false });
+      const { rows: fns } = await client.query<{ name: string; definer: boolean }>(
+        `select p.proname as name, p.prosecdef as definer from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'ecapital' and p.proname like 'mail\\_connection\\_%' order by 1`,
+      );
+      expect(fns.map((f) => f.name)).toEqual([
+        "mail_connection_clear_secret",
+        "mail_connection_record_test",
+        "mail_connection_runtime",
+        "mail_connection_save",
+        "mail_connection_set_sending",
+        "mail_connection_view",
+      ]);
+      expect(fns.every((f) => f.definer)).toBe(true);
+
+      // A saved connection survives a second run, and nothing else moves.
+      const G = "00000000-0000-4000-8000-000000000001";
+      await client.query(
+        `insert into ecapital.mail_connection (tenant_id, client_id, sender) values ('${G}', '${G}', 'a@example.test')`,
+      );
+      await expect(
+        client.query(`insert into ecapital.mail_connection (id, tenant_id, client_id, sender) values (2, '${G}', '${G}', 'a@example.test')`),
+      ).rejects.toThrow(/mail_connection_single/);
+      const snapshot = async () =>
+        (
+          await client.query(`
+          select (select json_agg(r order by r.role, r.area_key)
+                    from (select role, area_key, level from ecapital.role_permission) r)::text as r,
+                 (select json_agg(m) from ecapital.mail_connection m)::text as m,
+                 (select count(*) from ecapital.audit_log)::text as audit`)
+        ).rows[0];
+      const first = await snapshot();
+      await apply();
       expect(await snapshot()).toEqual(first);
     } finally {
       await client.end();

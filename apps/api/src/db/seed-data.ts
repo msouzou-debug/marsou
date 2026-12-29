@@ -335,6 +335,15 @@ export const seedUsers: SeedUser[] = [
     // without access to the audit log.
     orgUnitIds: [],
   },
+  {
+    // ADR-0041 (owner decision 29/12/2026): the IT person who enters the
+    // Microsoft 365 connection and reaches nothing else. No units.
+    subject: "dev-it",
+    name: "Σωτήρης Ιακώβου",
+    email: "it@ecapital.test",
+    roles: ["it_support"],
+    orgUnitIds: [],
+  },
 ];
 
 // Groups→roles is a config table, not code (ADR-0009). These are placeholder

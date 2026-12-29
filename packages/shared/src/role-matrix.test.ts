@@ -24,7 +24,7 @@ import {
   RolePermissionsWrite,
   withinBounds,
 } from "./role-matrix";
-import { ROLE_SCOPE } from "./roles";
+import { ROLE_SCOPE, carriesNoUnits, isItSupportOnly, needsOrgUnits } from "./roles";
 
 const ROLES = AppRole.options;
 const AREAS = MatrixArea.options;
@@ -58,6 +58,18 @@ describe("the matrix's shape", () => {
     expect(MATRIX_UNITS).toEqual(ROLE_SCOPE);
     expect(MATRIX_UNITS.finance).toBe("all");
     expect(MATRIX_UNITS.technician).toBe("unit");
+  });
+
+  it("gives IT no units (ADR-0041)", () => {
+    expect(ROLE_SCOPE.it_support).toBe("none");
+    expect(needsOrgUnits(["it_support"])).toBe(false);
+    expect(needsOrgUnits(["it_support", "technician"])).toBe(true);
+    expect(carriesNoUnits(["it_support"])).toBe(true);
+    expect(carriesNoUnits(["it_support", "finance"])).toBe(false);
+    expect(carriesNoUnits([])).toBe(false);
+    expect(isItSupportOnly(["it_support"])).toBe(true);
+    expect(isItSupportOnly(["it_support", "admin"])).toBe(false);
+    expect(isItSupportOnly([])).toBe(false);
   });
 
   it("orders the levels NONE < READ < WRITE < APPROVE < MANAGE", () => {
@@ -98,6 +110,13 @@ describe("the rules the matrix states", () => {
     }
   });
 
+  it("RULE (ADR-0041): IT has the e-mail connection and nothing else, and nobody but the administrator shares it", () => {
+    for (const area of AREAS) expect(accessOf(area, "it_support")).toBe(area === "mailConnection" ? "WRITE" : "NONE");
+    expect(ROLES.filter((role) => accessOf("mailConnection", role) !== "NONE").sort()).toEqual(["admin", "it_support"]);
+    expect(accessOf("mailConnection", "admin")).toBe("MANAGE");
+    expect(MATRIX_GROUPS.find((g) => g.group === "admin")?.areas).toContain("mailConnection");
+  });
+
   it("the whole audit trail is read by the auditor and the administrator only", () => {
     expect(ROLES.filter((role) => accessOf("auditTrail", role) !== "NONE").sort()).toEqual(["admin", "auditor_readonly"]);
   });
@@ -109,7 +128,7 @@ describe("the rules the matrix states", () => {
   it("ADR-0039: the technical row is the new role's, the estates head's and the administrator's", () => {
     const deciders = ["admin", "estates_head", "technical_approver"];
     expect(ROLES.filter((role) => atLeast(accessOf("permitTechnical", role), "APPROVE")).sort()).toEqual(deciders);
-    for (const role of ROLES.filter((r) => !deciders.includes(r))) {
+    for (const role of ROLES.filter((r) => !deciders.includes(r) && r !== "it_support")) {
       expect(accessOf("permitTechnical", role)).toBe("READ");
     }
     expect(MATRIX_GROUPS.find((g) => g.group === "permits")?.areas).toContain("permitTechnical");
@@ -172,6 +191,15 @@ describe("ADR-0033: the editable matrix", () => {
 
   it("keeps the users row NONE for every role but the administrator", () => {
     for (const role of ROLES.filter((r) => r !== "admin")) expect(allowedLevels(role, "users")).toEqual(["NONE"]);
+  });
+
+  it("locks IT out of every other row, and every other role out of IT's (ADR-0041)", () => {
+    for (const area of AREAS.filter((a) => a !== "mailConnection")) expect(allowedLevels("it_support", area)).toEqual(["NONE"]);
+    expect(allowedLevels("it_support", "mailConnection")).toEqual(["NONE", "READ", "WRITE"]);
+    for (const role of ROLES.filter((r) => r !== "admin" && r !== "it_support")) {
+      expect(allowedLevels(role, "mailConnection")).toEqual(["NONE"]);
+    }
+    expect(allowedLevels("admin", "mailConnection")).toEqual(["READ", "WRITE", "APPROVE", "MANAGE"]);
   });
 
   it("leaves an ordinary cell free", () => {

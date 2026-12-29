@@ -28,6 +28,7 @@ import { LinksModule } from "./links/links.module";
 import { MailModule } from "./mail/mail.module";
 import { MaintenanceModule } from "./maintenance/maintenance.module";
 import { OrgUnitsModule } from "./org-units/org-units.module";
+import { ItSupportGuard } from "./permissions/it-support.guard";
 import { NeedsGuard } from "./permissions/needs.guard";
 import { PermissionsModule } from "./permissions/permissions.module";
 import { PermitsModule } from "./permits/permits.module";
@@ -101,6 +102,9 @@ import { SystemFeedsModule } from "./system-feeds/system-feeds.module";
     // opens the transaction that carries the caller's identity, and only then
     // does the mutation interceptor get to check that it is inside one.
     { provide: APP_GUARD, useClass: AuthGuard },
+    // ADR-0041: an account that is IT and nothing else is refused every route
+    // that is not on its short list, before any other question is asked.
+    { provide: APP_GUARD, useClass: ItSupportGuard },
     // ADR-0033: after the token is verified, the route's `@Needs` row of the
     // role matrix, read from PermissionsService.
     { provide: APP_GUARD, useClass: NeedsGuard },

@@ -40,11 +40,11 @@ export class AdminUsersController {
   ) {}
 
   /**
-   * The eight roles with their scope, so the screen does not hardcode which
+   * The roles with their scope, so the screen does not hardcode which
    * of them carry units and which reach every unit anyway.
    */
   @Get("roles")
-  @ApiOperation({ summary: "The eight roles and whether each is scoped to units" })
+  @ApiOperation({ summary: "The roles, and whether each carries units, reaches them all or has none" })
   @ApiZodResponse(200, RoleCatalogue, "The role catalogue")
   @ApiZodError(403, "The caller is not an administrator")
   roles(): RoleCatalogue {

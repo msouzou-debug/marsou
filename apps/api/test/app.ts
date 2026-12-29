@@ -12,7 +12,7 @@ import { ProjectSummary, TokenClaims } from "@ecapital/shared";
 
 export { DEV_AUDIENCE, DEV_ISSUER };
 
-/** The eight seeded development users, by the address they sign in with. */
+/** The seeded development users, one per role that needs one, by the address they sign in with. */
 export const USERS = {
   admin: "admin@ecapital.test",
   estatesNicosia: "estates.nicosia@ecapital.test",
@@ -22,6 +22,7 @@ export const USERS = {
   finance: "finance@ecapital.test",
   auditor: "auditor@ecapital.test",
   executive: "executive@ecapital.test",
+  it: "it@ecapital.test",
 } as const;
 
 export async function createTestApp(): Promise<INestApplication> {

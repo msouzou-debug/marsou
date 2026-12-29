@@ -1,9 +1,11 @@
 /**
  * ADR-0040 — what the seven MSGRAPH_* lines of /etc/ecapital/api.env mean.
+ * Since ADR-0041 they are the fallback: they count while nothing has been
+ * saved on the e-mail page (mail-connection.ts).
  *
  * config.ts reads them as plain strings and never refuses a boot over them:
  * the server is meant to run, and to keep queueing e-mails, before IT has
- * made the app registration and before Marios has typed the secret in. This
+ * made the app registration and before anybody has entered the secret. This
  * file is where «unset», «blank» and the template's CHANGE-ME all become
  * «not placed», and where a value that is present but unusable (a tenant ID
  * that is not a GUID) becomes an issue the settings page names, instead of a
@@ -13,14 +15,22 @@
  * Graph client takes and nothing else does. `publicView` is what may be
  * shown, and it has no field the secret could ride in.
  */
-import { MAIL_SECRET_WARNING_DAYS, type MailSettingsIssue, nicosiaToday } from "@ecapital/shared";
+import {
+  MAIL_SECRET_WARNING_DAYS,
+  type MailConnectionSource,
+  type MailSettingsIssue,
+  calendarDaysBetween,
+  checkProxyUrl,
+  isCalendarDate,
+  isGuid,
+  isMailAddress,
+  nicosiaToday,
+} from "@ecapital/shared";
 import type { AppConfig } from "../config";
 
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 export interface MailSettingsResolved {
+  /** Saved on the page, the server's env file, or neither. */
+  source: MailConnectionSource;
   /** All four connection values placed and well-formed. */
   configured: boolean;
   tenantId: string | null;
@@ -28,10 +38,15 @@ export interface MailSettingsResolved {
   sender: string | null;
   /** The secret itself. Read by GraphMailClient only. */
   clientSecret: string | null;
+  secretSet: boolean;
+  /** One is stored and this server's key does not open it. */
+  secretUnreadable: boolean;
   secretExpires: string | null;
   sendEnabled: boolean;
   proxyUrl: string | null;
   issues: MailSettingsIssue[];
+  /** `mail_connection.connection_revision`: what a test proves. Null for the env file's values. */
+  revision: number | null;
 }
 
 /** Unset, blank and CHANGE-ME are the same thing: not placed yet. */
@@ -44,12 +59,6 @@ export function placed(value: string | undefined): string | null {
 function switchedOn(value: string | undefined): boolean {
   const v = value?.trim().toLowerCase();
   return v === "1" || v === "true";
-}
-
-function validDate(value: string): boolean {
-  if (!DATE.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 type MailEnv = Pick<
@@ -70,12 +79,12 @@ export function resolveMailSettings(env: MailEnv): MailSettingsResolved {
   const sender = placed(env.MSGRAPH_SENDER);
   const clientSecret = placed(env.MSGRAPH_CLIENT_SECRET);
 
-  if (tenantId && !GUID.test(tenantId)) issues.push("tenantIdNotGuid");
-  if (clientId && !GUID.test(clientId)) issues.push("clientIdNotGuid");
-  if (sender && !EMAIL.test(sender)) issues.push("senderNotEmail");
+  if (tenantId && !isGuid(tenantId)) issues.push("tenantIdNotGuid");
+  if (clientId && !isGuid(clientId)) issues.push("clientIdNotGuid");
+  if (sender && !isMailAddress(sender)) issues.push("senderNotEmail");
 
   let secretExpires = placed(env.MSGRAPH_SECRET_EXPIRES);
-  if (secretExpires && !validDate(secretExpires)) {
+  if (secretExpires && !isCalendarDate(secretExpires)) {
     issues.push("secretExpiresNotDate");
     secretExpires = null;
   }
@@ -91,43 +100,47 @@ export function resolveMailSettings(env: MailEnv): MailSettingsResolved {
     }
   }
 
+  const placedAny = Boolean(tenantId || clientId || sender || clientSecret);
   const connectionIssues = issues.filter((i) => i !== "secretExpiresNotDate");
   const configured = Boolean(tenantId && clientId && sender && clientSecret) && connectionIssues.length === 0;
 
   return {
+    source: placedAny ? "server" : "none",
     configured,
     tenantId,
     clientId,
     sender,
     clientSecret,
+    secretSet: clientSecret !== null,
+    secretUnreadable: false,
     secretExpires,
     sendEnabled: switchedOn(env.MSGRAPH_SEND_ENABLED),
     proxyUrl,
     issues,
+    revision: null,
   };
 }
 
-/** Whole days from `today` to `date`, both YYYY-MM-DD. */
-export function daysBetween(today: string, date: string): number {
-  const a = Date.parse(`${today}T00:00:00Z`);
-  const b = Date.parse(`${date}T00:00:00Z`);
-  return Math.round((b - a) / 86_400_000);
-}
-
-/** The part of the settings the page may show. No secret, no proxy address. */
+/**
+ * The part of the settings the page may show. No secret, and no proxy address
+ * with a user name or a password in it, which only the env file can hold.
+ */
 export function publicView(settings: MailSettingsResolved, now: Date = new Date()) {
-  const days = settings.secretExpires ? daysBetween(nicosiaToday(now), settings.secretExpires) : null;
+  const days = settings.secretExpires ? calendarDaysBetween(nicosiaToday(now), settings.secretExpires) : null;
   return {
+    source: settings.source,
     configured: settings.configured,
     tenantId: settings.tenantId,
     clientId: settings.clientId,
     sender: settings.sender,
-    secretSet: settings.clientSecret !== null,
+    secretSet: settings.secretSet,
+    secretUnreadable: settings.secretUnreadable,
     secretExpires: settings.secretExpires,
     secretExpiresInDays: days,
     secretExpiryWarning: days !== null && days <= MAIL_SECRET_WARNING_DAYS,
     sendEnabled: settings.sendEnabled,
     proxySet: settings.proxyUrl !== null,
+    proxyUrl: settings.proxyUrl && "origin" in checkProxyUrl(settings.proxyUrl) ? settings.proxyUrl : null,
     issues: settings.issues,
   };
 }

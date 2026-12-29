@@ -105,7 +105,8 @@ describe("/admin/users", () => {
     const response = await request(app.getHttpServer()).get("/admin/roles").set(bearer(token));
     expect(response.status).toBe(200);
     const catalogue = RoleCatalogue.parse(response.body);
-    expect(catalogue).toHaveLength(9);
+    expect(catalogue).toHaveLength(10);
+    expect(catalogue.find((r) => r.role === "it_support")?.scope).toBe("none");
     expect(catalogue.find((r) => r.role === "technical_approver")?.scope).toBe("unit");
     expect(catalogue.find((r) => r.role === "admin")?.scope).toBe("all");
     expect(catalogue.find((r) => r.role === "finance")?.scope).toBe("all");

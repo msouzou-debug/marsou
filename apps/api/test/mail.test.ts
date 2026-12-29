@@ -7,8 +7,8 @@ import { AppModule } from "../src/app.module";
 import { CONFIG, loadConfig } from "../src/config";
 import { GraphMailClient } from "../src/mail/graph-client";
 import { MailService } from "../src/mail/mail.service";
-import { resolveMailSettings } from "../src/mail/mail-settings";
-import { GRAPH_MAIL_CLIENT } from "../src/mail/mail-tokens";
+import { type MailSettingsResolved, resolveMailSettings } from "../src/mail/mail-settings";
+import { GRAPH_CLIENT_FACTORY } from "../src/mail/mail-tokens";
 import { USERS, bearer, tokenFor, withoutTimers } from "./app";
 import {
   FAKE_CLIENT_ID,
@@ -22,7 +22,9 @@ import {
 
 /**
  * ADR-0040 — the Microsoft Graph connection, the outbox sender and the
- * settings page's three routes, against a fake Microsoft on the loopback.
+ * settings page's read, test and retry, against a fake Microsoft on the
+ * loopback. The connection here comes from the MSGRAPH_* variables, which is
+ * ADR-0041's fallback; mail-connection.test.ts has the one saved on the page.
  * Nothing here is a real tenant, application or secret.
  */
 
@@ -45,26 +47,30 @@ const NOT_CONFIGURED = {
 interface Built {
   app: INestApplication;
   mail: MailService;
-  client: GraphMailClient;
+  tokenRequests(): number;
 }
 
 async function build(env: Record<string, string>, graph: FakeGraph): Promise<Built> {
   const config = loadConfig({ ...process.env, ...env });
-  const client = new GraphMailClient(resolveMailSettings(config), {
-    loginBaseUrl: graph.url,
-    graphBaseUrl: graph.url,
-    sendTimeoutMs: 500,
-  });
+  let client: GraphMailClient | undefined;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CONFIG)
     .useValue(config)
-    .overrideProvider(GRAPH_MAIL_CLIENT)
-    .useValue(client)
+    .overrideProvider(GRAPH_CLIENT_FACTORY)
+    .useValue((settings: MailSettingsResolved) => {
+      client = new GraphMailClient(settings, { loginBaseUrl: graph.url, graphBaseUrl: graph.url, sendTimeoutMs: 500 });
+      return client;
+    })
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
   withoutTimers(app);
-  return { app, mail: app.get(MailService), client };
+  return {
+    app,
+    mail: app.get(MailService),
+    /** Token requests of the client in use; none before anything has been sent. */
+    tokenRequests: () => client?.tokenRequests ?? 0,
+  };
 }
 
 describe("e-mail through Microsoft Graph (ADR-0040)", () => {
@@ -77,6 +83,8 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
     graph = await startFakeGraph();
     owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
     await owner.connect();
+    // Nothing saved on the page: the variables count (ADR-0041).
+    await owner.query("delete from ecapital.mail_connection");
     // Every line any logger writes, for the «never in the logs» test.
     for (const level of ["log", "warn", "error", "debug", "verbose"] as const) {
       vi.spyOn(Logger.prototype, level).mockImplementation(function (...args: unknown[]) {
@@ -133,8 +141,10 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
         tenantId: null,
         clientId: null,
         sender: null,
+        source: "none",
         secretSet: false,
         sendEnabled: false,
+        sendBlockedBy: "notStored",
       });
       expect(res.body.counts.pending).toBeGreaterThanOrEqual(0);
     });
@@ -173,6 +183,7 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       const res = await request(built.app.getHttpServer()).get("/admin/mail").set(bearer(token));
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
+        source: "server",
         configured: true,
         tenantId: FAKE_TENANT,
         clientId: FAKE_CLIENT_ID,
@@ -211,7 +222,7 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       expect(await row(id)).toEqual(before);
     });
 
-    it("is the administrator's only", async () => {
+    it("is closed to every role but the administrator and IT", async () => {
       const server = built.app.getHttpServer();
       for (const user of [USERS.estatesNicosia, USERS.auditor, USERS.engineerLarnaca, USERS.finance]) {
         const token = await tokenFor(built.app, user);
@@ -237,10 +248,10 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
     it("sends in Greek, marks it sent, and asks for one token for several e-mails", async () => {
       const a = await queue("one@ecapital.test", "a");
       const b = await queue("two@ecapital.test", "b");
-      const tokensBefore = built.client.tokenRequests;
+      const tokensBefore = built.tokenRequests();
       const pass = await built.mail.drain({ ids: [a, b] });
       expect(pass).toEqual({ claimed: 2, sent: 2, failed: 0, skipped: 0, retrying: 0 });
-      expect(built.client.tokenRequests - tokensBefore).toBeLessThanOrEqual(1);
+      expect(built.tokenRequests() - tokensBefore).toBeLessThanOrEqual(1);
       const mail = graph.sent.find((m) => m.body.message.toRecipients[0].emailAddress.address === "one@ecapital.test");
       expect(mail?.body.message.subject).toBe("Θέμα a");
       expect(mail?.body.message.body.content).toBe("Κείμενο στα ελληνικά.");
@@ -255,10 +266,10 @@ describe("e-mail through Microsoft Graph (ADR-0040)", () => {
       const id = await queue("after-revoke@ecapital.test", "revoke");
       await built.mail.drain({ ids: [await queue("warm@ecapital.test", "warm")] });
       graph.revoke();
-      const tokensBefore = built.client.tokenRequests;
+      const tokensBefore = built.tokenRequests();
       const pass = await built.mail.drain({ ids: [id] });
       expect(pass.sent).toBe(1);
-      expect(built.client.tokenRequests - tokensBefore).toBe(1);
+      expect(built.tokenRequests() - tokensBefore).toBe(1);
       expect((await row(id)).sent_at).not.toBeNull();
     });
 
