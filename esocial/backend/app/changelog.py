@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.55", "date": "2026-12-29",
+     "el": ["Ό,τι κλείνετε στην Παρακολούθηση αναφορών φεύγει και από την οθόνη του Εκπροσώπου Τύπου: από τις λίστες, τους αριθμούς του τόνου, την ημερήσια ενημέρωση, την εβδομαδιαία σύνοψη και την προβολή θέματος."],
+     "en": ["Whatever you close in Listening also leaves the Spokesperson's screen: the lists, the tone figures, the daily briefing, the weekly summary and the subject view."]},
     {"v": "1.54", "date": "2026-12-29",
      "el": ["Παρακολούθηση αναφορών: αποτέλεσμα γενικής αναζήτησης κρατιέται μόνο αν ο τίτλος του αφορά την υγεία ή τον Οργανισμό. Η γραμμή συλλογής δείχνει πόσα άσχετα δεν κρατήθηκαν.",
             "Ειδήσεις κυπριακών μέσων για την Ελλάδα ή το εξωτερικό δεν κρατιούνται, εκτός αν ο τίτλος αναφέρει τον Οργανισμό ή τόπο της Κύπρου."],

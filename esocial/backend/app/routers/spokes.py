@@ -387,7 +387,7 @@ def topic_view(q: str, days: int = 30, user: User = Depends(view), db: Session =
     can = bool(auth.grant(user, "spokes.edit"))
     at = now()
     since = at - timedelta(days=days)
-    items = [r for r in db.scalars(select(InboxItem).where(InboxItem.received_at >= since).order_by(InboxItem.received_at.desc()).limit(3000)) if needle in inbox.fold(r.text or "")]
+    items = [r for r in db.scalars(select(InboxItem).where(InboxItem.received_at >= since).order_by(InboxItem.received_at.desc()).limit(3000)) if needle in inbox.fold(r.text or "") and not (r.status == "closed" and r.kind != "comment")]
     tone = {k: sum(1 for r in items if (r.tone or "") == k) for k in ("neg", "neu", "pos", "")}
     enq = [e for e in db.scalars(select(Enquiry).where((Enquiry.status == "open") | (Enquiry.received_at >= since)).order_by(Enquiry.received_at.desc()).limit(1000))
            if needle in inbox.fold(e.topic + " " + e.question)] if can else []

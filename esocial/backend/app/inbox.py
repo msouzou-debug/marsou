@@ -587,7 +587,7 @@ def send_brief(db: Session, at: datetime | None = None, force: bool = False) -> 
     day = local.date().isoformat()
     if not force and mark and mark.value == day:
         return None
-    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.received_at >= at - timedelta(hours=24))
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.status != "closed", InboxItem.received_at >= at - timedelta(hours=24))
                       .order_by(InboxItem.received_at.desc()).limit(200)).all()
     rows.sort(key=lambda r: {"neg": 0, "": 1, "neu": 2, "pos": 3}.get(r.tone, 1))
     n = {k: sum(1 for r in rows if r.tone == k) for k in ("neg", "neu", "pos")}
@@ -613,7 +613,7 @@ def send_alerts(db: Session) -> int:
 
     if not (settings.alert_negative and settings.spokesperson_email):
         return 0
-    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.tone == "neg", InboxItem.alerted_at.is_(None),
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.status != "closed", InboxItem.tone == "neg", InboxItem.alerted_at.is_(None),
                                               InboxItem.received_at >= now() - timedelta(days=2)).order_by(InboxItem.received_at).limit(30)).all()
     if not rows:
         return 0

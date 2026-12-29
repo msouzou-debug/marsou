@@ -395,7 +395,7 @@ def coverage(eid: int, user: User = Depends(view), db: Session = Depends(get_db)
     words = [listen.fold(w.strip()) for w in e.keywords.split(",") if len(w.strip()) >= 3]
     hits = []
     if words:
-        for r in db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.received_at >= start, InboxItem.received_at < end)
+        for r in db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.status != "closed", InboxItem.received_at >= start, InboxItem.received_at < end)
                             .order_by(InboxItem.received_at.desc()).limit(3000)):
             t = listen.fold(r.text or "")
             if any(w in t for w in words):

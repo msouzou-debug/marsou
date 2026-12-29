@@ -20,7 +20,7 @@ def _dmy(d: datetime) -> str:
 
 
 def _count(db: Session, start: datetime, end: datetime) -> dict:
-    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.received_at >= start, InboxItem.received_at < end)).all()
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind.in_(("mention", "news")), InboxItem.status != "closed", InboxItem.received_at >= start, InboxItem.received_at < end)).all()
     tone = {k: sum(1 for r in rows if (r.tone or "") == k) for k in ("neg", "neu", "pos", "")}
     topics = [{"topic": t, "n": n} for t, n in ((t, sum(1 for r in rows if inbox.needle(t) in inbox.fold(r.text))) for t in inbox.topics()) if n]
     src: dict[str, int] = {}

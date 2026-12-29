@@ -114,3 +114,21 @@ def test_topics_and_name_feed(login, db, monkeypatch):
     feeds = inbox.feed_list()
     assert feeds[0] == "https://news.example.cy/rss" and feeds[1].startswith("https://news.google.com/rss/search?q=%22") and feeds[-1].endswith("%22&hl=el&gl=CY&ceid=CY:el")
     assert "%CE%94%CE%BF%CE%BA%CE%B9%CE%BC%CE%AF%CE%B4%CE%B7%CF%82" in feeds[-1]   # the spokesperson's name is searched too, after the keywords
+
+
+def test_item_closed_in_listening_leaves_the_spokesperson_screen(login, db):
+    """Closed in Listening means not relevant: it is not listed or counted for the spokesperson."""
+    from app import inbox
+    from app.models import InboxItem
+    from .conftest import ADMIN
+    it = InboxItem(kind="news", source="rss", external_id="cl-1", text="ΟΚΥπΥ: δοκιμαστικό άρθρο QQCLOSED για το κλείσιμο", author="sigmalive.com", tone="neg", tone_by="ai", notes=[])
+    db.add(it)
+    db.commit()
+    c = login(ADMIN)
+    ids = lambda: [r["id"] for r in c.get("/api/spokes/summary?days=1").json()["items"]]   # noqa: E731
+    assert it.id in ids() and c.get("/api/spokes/topic?days=7&q=QQCLOSED").json()["tone"]["neg"] == 1
+    assert c.put(f"/api/inbox/{it.id}", json={"status": "closed"}).status_code == 200
+    assert it.id not in ids() and c.get("/api/spokes/topic?days=7&q=QQCLOSED").json()["tone"]["neg"] == 0
+    assert it.id in [r["id"] for r in c.get("/api/inbox?view=listen&status=closed").json()["items"]]   # still there in Listening, under Closed
+    db.delete(db.get(InboxItem, it.id))
+    db.commit()
