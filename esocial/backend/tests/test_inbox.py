@@ -404,3 +404,21 @@ def test_a_search_that_names_us_is_still_checked(db, monkeypatch):
     monkeypatch.setattr(settings, "listen_feeds", "")
     monkeypatch.setattr(inbox.httpx, "get", lambda *a, **k: R())
     assert inbox.searches() == ['"ΟΚΥπΥ" Κέντρα Υγείας'] and inbox.collect_feeds(db) == {"added": 0, "errors": [], "abroad": 1}
+
+
+def test_same_article_is_kept_once_and_doubles_are_tidied(db):
+    """One article reached us by two searches under two ids and links, and each copy got its own tone."""
+    from app.models import InboxItem
+    head = "ΟΚΥπΥ: Επαναρχίζουν εμφυτεύσεις μόνιμων βηματοδοτών και ICD στο ΓΝ Πάφου"
+    a = inbox.add(db, kind="news", source="rss", external_id="dup-1", text=head + " - SigmaLive", url="https://news.google.com/rss/articles/AAA", author="news.google.com")
+    assert a and inbox.add(db, kind="news", source="rss", external_id="dup-2", text=head + " - Sigmalive. " + head, url="https://news.google.com/rss/articles/BBB", author="news.google.com") is None
+    assert inbox.add(db, kind="news", source="manual", external_id="dup-3", text=head + " | SigmaLive. …κείμενο του άρθρου", url="https://www.sigmalive.com/news/1", author="sigmalive.com") is None
+    assert inbox.add(db, kind="news", source="rss", external_id="dup-4", text="ΟΚΥπΥ: Νέος αξονικός τομογράφος στο ΓΝ Πάφου από τον Ιανουάριο - SigmaLive", author="news.google.com")
+    b = InboxItem(kind="news", source="rss", external_id="dup-5", text=head + " - Sigmalive", url="https://www.sigmalive.com/news/1", author="sigmalive.com", tone="pos", tone_by="ai", notes=[])
+    a.tone, a.tone_by = "neu", "ai"
+    db.add(b)
+    db.flush()
+    assert inbox.tidy(db) == 1   # stored before the check: the copy with the publisher's link stays, the other is closed with its tone
+    assert (b.status, b.tone) == ("new", "pos") and (a.status, a.tone) == ("closed", "pos") and "Διπλή εγγραφή" in a.notes[-1]["text"]
+    assert inbox.tidy(db) == 0
+    db.rollback()

@@ -254,6 +254,9 @@ def check_link(body: LinkIn, user: User = Depends(auth.require("stats.view")), d
     hit = inbox.found(title + ". " + text, words)
     key = "rss:" + hashlib.sha256(body.url.split("#")[0].encode()).hexdigest()[:40]
     known = db.scalar(select(InboxItem.id).where(InboxItem.url == body.url[:800]).limit(1))
+    if not known and title:
+        same = inbox.twin(db, title, inbox.now())   # found earlier by a search, under the search service's link
+        known = same.id if same else None
     res = {"title": title, "host": host, "found": hit, "chars": len(text), "extract": inbox.around(text, hit[0]) if hit else text[:320], "known": known, "saved": None,
            "searches": [inbox.search_query(w) for w in hit][:5]}
     if body.save and not known:

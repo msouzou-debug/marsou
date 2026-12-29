@@ -1,6 +1,9 @@
 """What changed in each release, newest first. The first entry is the version the app shows.
 Add an entry here with every release; keep each line to what a user would notice."""
 LOG = [
+    {"v": "1.51", "date": "2026-12-29",
+     "el": ["Παρακολούθηση αναφορών: το ίδιο άρθρο κρατιέται μία φορά, όποια αναζήτηση κι αν το έφερε. Όσα είχαν ήδη μπει διπλά, το ένα αντίγραφο κλείνει με σημείωση και παίρνει τον ίδιο τόνο."],
+     "en": ["Listening: the same article is kept once, whichever search brought it. Where one is already in twice, one copy is closed with a note and takes the same tone."]},
     {"v": "1.50", "date": "2026-12-28",
      "el": ["Σημείωμα ΔΣ σε PDF: κάθε σελίδα γράφει «Σελίδα 1 από 3», και οι μακριοί σύνδεσμοι της αναζήτησης ειδήσεων φαίνονται ως «Άνοιγμα του δημοσιεύματος», ώστε να χωρούν περισσότερα άρθρα ανά σελίδα."],
      "en": ["Board note as PDF: every page reads “Page 1 of 3”, and the long news-search links show as “Άνοιγμα του δημοσιεύματος”, so more articles fit on a page."]},

@@ -223,6 +223,57 @@ def _when(value: str | None) -> datetime:
     return now()
 
 
+def story(text: str) -> str:
+    """One key per article, whichever way it reached us: the headline without the « - outlet» a news search adds, letters and
+    digits only. The same article comes from several searches, from the outlet's own feed and from «Έλεγχος άρθρου», each
+    under another id and link, so the id alone let it in twice and each copy got its own tone (Sigmalive, 29/12/2026)."""
+    from .boardnote import headline
+    head = headline(text)
+    m = re.match(r"^(.*\S)\s+[-–|]\s+([^-–|]{2,40})$", head)
+    if m and len(m.group(1)) >= 15:
+        head = m.group(1)
+    key = re.sub(r"[^0-9a-zα-ω]+", "", fold(head))
+    return key[:90] if len(key) >= 20 else ""
+
+
+def twin(db: Session, text: str, at: datetime, skip: int = 0) -> InboxItem | None:
+    """The same article already stored, within ten days either side."""
+    key = story(text)
+    if not key:
+        return None
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.received_at >= at - timedelta(days=10),
+                                              InboxItem.received_at <= at + timedelta(days=10)).order_by(InboxItem.id).limit(1500)).unique().all()
+    return next((r for r in rows if r.id != skip and story(r.text) == key), None)
+
+
+def tidy(db: Session) -> int:
+    """Doubles stored before this check existed: one copy stays, the others are closed with a note and take its tone. Nothing is deleted.
+    The copy a person has worked on stays; else the one with the publisher's own link; else the first."""
+    since = now() - timedelta(days=45)
+    rows = db.scalars(select(InboxItem).where(InboxItem.kind == "news", InboxItem.received_at >= since).order_by(InboxItem.id).limit(3000)).unique().all()
+    groups: dict[str, list[InboxItem]] = {}
+    for r in rows:
+        k = story(r.text)
+        if k and not any("Διπλή εγγραφή" in (n.get("text") or "") for n in r.notes or []):   # a copy closed earlier is out of it
+            groups.setdefault(k, []).append(r)
+    done = 0
+    for same in groups.values():
+        if len(same) < 2:
+            continue
+        same.sort(key=lambda r: (r.status == "new" and r.tone_by != "user", "news.google." in (r.url or ""), r.id))
+        keep = same[0]
+        if not keep.tone:
+            keep.tone, keep.tone_by = next(((r.tone, r.tone_by) for r in same[1:] if r.tone), ("", keep.tone_by))
+        for r in same[1:]:
+            if r.status != "new":
+                continue   # someone worked on this copy too: leave it to them
+            r.status, r.tone, r.tone_by = "closed", keep.tone, keep.tone_by
+            r.notes = [*(r.notes or []), {"at": now().isoformat(), "by": "eSocial", "text": f"Διπλή εγγραφή του ίδιου άρθρου (#{keep.id}) / Duplicate of the same article (#{keep.id})"}]
+            done += 1
+    db.flush()
+    return done
+
+
 def add(db: Session, *, kind: str, source: str, external_id: str | None, text: str, url: str = "", author: str = "",
         network: str | None = None, account: Account | None = None, received_at: datetime | None = None) -> InboxItem | None:
     """Stores one item, once. Returns None when it is already there or has no text."""
@@ -233,6 +284,8 @@ def add(db: Session, *, kind: str, source: str, external_id: str | None, text: s
         external_id = external_id[:200]
         if db.scalar(select(InboxItem.id).where(InboxItem.source == source, InboxItem.external_id == external_id)):
             return None
+    if kind == "news" and twin(db, text, received_at or now()):
+        return None   # the same article is here already, under another id
     it = InboxItem(kind=kind, source=source, external_id=external_id, text=text[:4000], url=(url or "")[:800], author=(author or "")[:200],
                    network=network, account_id=account.id if account else None, unit_key=account.unit_key if account else "central",
                    received_at=received_at or now(), notes=[])
@@ -436,6 +489,7 @@ def collect(db: Session, feeds: bool = True, meta: bool = True) -> dict:
     out = {"at": now().isoformat(), "feeds": prev.get("feeds"), "meta": prev.get("meta")}
     if feeds:
         out["feeds"] = collect_feeds(db) if feed_list() else None
+        tidy(db)
     if meta:
         out["meta"] = collect_meta(db) if settings.meta_collect else None
     row = db.get(AppSetting, RUN_KEY)
