@@ -1,6 +1,9 @@
 /** The version this front end was built as, and what changed in each release. The server's VERSION must match the
  *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
 export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.6.0", date: "30/12/2026",
+    el: ["Αυτόματη αποστολή αναφορών στις «Αναφορές»: το ePulse ετοιμάζει την αναφορά και τη στέλνει με email σε χρήστες του, κάθε μήνα ή κάθε εβδομάδα.", "Η μηνιαία φεύγει μόλις φορτωθούν τα στοιχεία του μήνα. Η εβδομαδιαία χρειάζεται σύνδεση με το Google Analytics.", "Κάθε αυτόματη αποστολή δείχνει την κατάστασή της και έχει κουμπί «Αποστολή τώρα»."],
+    en: ["Reports sent automatically, under Reports: ePulse prepares the report and e-mails it to its users, every month or every week.", "The monthly one leaves as soon as the month's figures are loaded. The weekly one needs the Google Analytics connection.", "Each automatic report shows its status and has a Send now button."] },
   { v: "1.5.3", date: "30/12/2026",
     el: ["Όταν τα στοιχεία προέρχονται μόνο από μηνιαία αρχεία, περίοδοι όπως «Τελευταίες 90 ημέρες» και «Από την αρχή του έτους» δείχνουν τους ολόκληρους μήνες που περιέχουν, με σημείωση για το ποιοι είναι.", "Σαφές μήνυμα όταν η περίοδος δεν περιέχει ολόκληρο μήνα με αρχείο."],
     en: ["When the figures come from monthly files only, periods such as Last 90 days and Year to date show the whole months they contain, with a note saying which.", "A clear message when the period holds no whole month with a file."] },

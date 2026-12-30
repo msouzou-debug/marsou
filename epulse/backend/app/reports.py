@@ -198,6 +198,8 @@ def bi_report_pdf(payload: dict, narrative: dict, lang: str, kind: str, user: st
     title = "Μηνιαία Έκθεση Ψηφιακής Επιχειρηματικής Ευφυΐας ΟΚΥπΥ" if el else "SHSO Monthly Digital Business Intelligence Report"
     if kind == "quarterly":
         title = "Τριμηνιαία Έκθεση Ψηφιακής Επιχειρηματικής Ευφυΐας ΟΚΥπΥ" if el else "SHSO Quarterly Digital Business Intelligence Report"
+    if kind == "weekly":
+        title = "Εβδομαδιαία Έκθεση Ψηφιακής Επιχειρηματικής Ευφυΐας ΟΚΥπΥ" if el else "SHSO Weekly Digital Business Intelligence Report"
     demo = payload["demo"]
 
     def page(canvas, doc):

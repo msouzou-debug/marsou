@@ -10,17 +10,17 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import ai, analytics, audit, demo, insights, mail, reports, sync, vault
+from . import ai, analytics, audit, demo, insights, mail, reports, schedules, sync, vault
 from . import catalog as C
 from .auth import can, current_user, hash_password, require, user_out
 from .common import iso, today
 from .config import settings
 from .db import get_db
-from .models import AdStat, Annotation, AuditLog, Page, Report, SyncRun, Target, Totals, Traffic, User, UserRole
+from .models import AdStat, Annotation, AuditLog, Page, Report, ReportSchedule, SyncRun, Target, Totals, Traffic, User, UserRole
 from .users import temp_password
 
 router = APIRouter(prefix="/api")
-VERSION = "1.5.3"
+VERSION = "1.6.0"
 MODULES = {"a": ("Συνοπτική εικόνα", "Executive dashboard"), "b": ("Κοινό", "Audience"), "c": ("Υπηρεσίες υγείας", "Healthcare services"),
            "d": ("Ραντεβού και επικοινωνία", "Appointments and contact"), "e": ("Αναζήτηση Google", "Google search"),
            "f": ("Περιεχόμενο και επικοινωνία", "Content and communication"), "g": ("Διαφήμιση", "Advertising"),
@@ -130,13 +130,7 @@ def _report_out(r: Report, full: bool = False) -> dict:
 def create_report(body: NewReport, user: User = Depends(require("report")), db: Session = Depends(get_db)):
     if body.kind not in ("monthly", "quarterly", "insights") or body.lang not in ("el", "en") or body.end < body.start:
         raise HTTPException(422, "Check the kind, language and dates")
-    payload = insights.build(db, analytics.F(body.start, body.end, ui=body.lang))
-    narrative = ai.narrate(db, payload, body.lang) if body.use_ai else {"engine": "rules", "summary": payload["summary"][body.lang], "implications": {}, "rejected": []}
-    import json
-    r = Report(kind=body.kind, start=body.start, end=body.end, lang=body.lang, engine=narrative["engine"], demo=payload["demo"],
-               payload=json.loads(json.dumps({"insights": payload, "narrative": narrative}, default=str)), created_by=user.name)
-    db.add(r)
-    db.flush()
+    r = schedules.build(db, body.kind, body.start, body.end, body.lang, body.use_ai, user.name)
     audit.log(db, user, "report.create", "report", r.id, {"kind": r.kind, "start": str(r.start), "end": str(r.end), "engine": r.engine, "demo": r.demo})
     return _report_out(r, True)
 
@@ -182,19 +176,8 @@ def email_report(rid: int, body: MailAsk, user: User = Depends(require("export")
     to = list(db.scalars(select(User).where(User.id.in_(body.user_ids[:200]), User.active)))
     if not to:
         raise HTTPException(422, "Choose at least one recipient")
-    el = r.lang == "el"
-    fd = lambda d: d.strftime("%d/%m/%Y")
-    kind = {"monthly": ("Μηνιαία αναφορά", "Monthly report"), "quarterly": ("Τριμηνιαία αναφορά", "Quarterly report")}.get(r.kind, ("Αναφορά", "Report"))[0 if el else 1]
-    demo = ("ΔΟΚΙΜΑΣΤΙΚΑ ΔΕΔΟΜΕΝΑ · " if el else "DEMO DATA · ") if r.demo else ""
-    subject = f"{demo}ePulse: {kind} {'ιστοσελίδας' if el else 'for the website'} {fd(r.start)} – {fd(r.end)}"
-    text = ((f"Επισυνάπτεται η {kind.lower()} του ePulse για την ιστοσελίδα www.shso.org.cy, περίοδος {fd(r.start)} – {fd(r.end)}.\nΤην έστειλε: {user.name}."
-             + ("\n\nΠΡΟΣΟΧΗ: η αναφορά βασίζεται σε δοκιμαστικά δεδομένα. Δεν είναι μετρήσεις της ιστοσελίδας." if r.demo else ""))
-            if el else
-            (f"Attached is the ePulse {kind.lower()} for the website www.shso.org.cy, period {fd(r.start)} – {fd(r.end)}.\nSent by: {user.name}."
-             + ("\n\nNOTE: this report is based on demo data. These are not measurements of the website." if r.demo else ""))) + mail.FOOT[r.lang]
-    pdf = reports.bi_report_pdf(r.payload["insights"], r.payload["narrative"], r.lang, r.kind, r.created_by)
     try:
-        n = mail.send(db, [u.email for u in to], subject, text, [(f"ePulse_report_{r.start}_{r.end}_{r.lang}.pdf", pdf, "application/pdf")])
+        n = schedules.deliver(db, r, to, user.name)
     except Exception as e:
         raise HTTPException(502, f"The e-mail was not sent: {type(e).__name__}: {e}"[:300])
     audit.log(db, user, "report.email", "report", r.id, {"to_user_ids": sorted(u.id for u in to), "sent": n})
@@ -208,6 +191,81 @@ def delete_report(rid: int, user: User = Depends(require("report")), db: Session
         raise HTTPException(404)
     audit.log(db, user, "report.delete", "report", r.id, {"kind": r.kind, "start": str(r.start), "end": str(r.end)})
     db.delete(r)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ reports sent by ePulse itself
+class ScheduleIn(BaseModel):
+    name: str
+    freq: str = "monthly"
+    day: int = 3
+    lang: str = "el"
+    use_ai: bool = True
+    user_ids: list[int] = []
+    active: bool = True
+
+
+def _schedule_out(db: Session, s: ReportSchedule) -> dict:
+    start, end = schedules.period(s.freq, today())
+    return {"id": s.id, "name": s.name, "freq": s.freq, "day": s.day, "lang": s.lang, "use_ai": s.use_ai, "active": s.active, "user_ids": s.user_ids or [],
+            "recipients": [u.name for u in schedules.recipients(db, s)], "status": s.status, "message": s.message, "checked_at": iso(s.checked_at),
+            "sent_end": s.sent_end.isoformat() if s.sent_end else None, "next": {"start": start.isoformat(), "end": end.isoformat()},
+            "created_by": s.created_by}
+
+
+def _schedule_check(body: ScheduleIn) -> None:
+    ok_day = 0 <= body.day <= 6 if body.freq == "weekly" else 1 <= body.day <= 28
+    if body.freq not in ("weekly", "monthly") or not ok_day or body.lang not in ("el", "en") or not body.name.strip() or not body.user_ids:
+        raise HTTPException(422, "Give a name, at least one recipient, and a day: Monday to Sunday for a weekly report, 1 to 28 for a monthly one")
+
+
+@router.get("/report-schedules")
+def list_schedules(user: User = Depends(require("view")), db: Session = Depends(get_db)):
+    return [_schedule_out(db, s) for s in db.scalars(select(ReportSchedule).order_by(ReportSchedule.id))]
+
+
+@router.post("/report-schedules")
+def create_schedule(body: ScheduleIn, user: User = Depends(require("report")), db: Session = Depends(get_db)):
+    _schedule_check(body)
+    s = ReportSchedule(name=body.name.strip()[:120], freq=body.freq, day=body.day, lang=body.lang, use_ai=body.use_ai, user_ids=sorted(set(body.user_ids))[:200],
+                       active=body.active, created_by=user.name)
+    db.add(s)
+    db.flush()
+    audit.log(db, user, "schedule.create", "report_schedule", s.id, {"name": s.name, "freq": s.freq, "day": s.day, "to_user_ids": s.user_ids})
+    return _schedule_out(db, s)
+
+
+@router.put("/report-schedules/{sid}")
+def update_schedule(sid: int, body: ScheduleIn, user: User = Depends(require("report")), db: Session = Depends(get_db)):
+    s = db.get(ReportSchedule, sid)
+    if not s:
+        raise HTTPException(404)
+    _schedule_check(body)
+    if s.freq != body.freq:  # another rhythm is another series of periods
+        s.sent_end, s.status, s.message = None, "new", ""
+    s.name, s.freq, s.day, s.lang, s.use_ai, s.active = body.name.strip()[:120], body.freq, body.day, body.lang, body.use_ai, body.active
+    s.user_ids = sorted(set(body.user_ids))[:200]
+    audit.log(db, user, "schedule.update", "report_schedule", s.id, {"name": s.name, "freq": s.freq, "day": s.day, "active": s.active, "to_user_ids": s.user_ids})
+    return _schedule_out(db, s)
+
+
+@router.post("/report-schedules/{sid}/run")
+def run_schedule(sid: int, user: User = Depends(require("report")), db: Session = Depends(get_db)):
+    """Send now: the latest closed period, whatever the day, even if it was sent before. The same checks apply."""
+    s = db.get(ReportSchedule, sid)
+    if not s:
+        raise HTTPException(404)
+    schedules.run_one(db, s, actor=user.name)
+    return _schedule_out(db, s)
+
+
+@router.delete("/report-schedules/{sid}")
+def delete_schedule(sid: int, user: User = Depends(require("report")), db: Session = Depends(get_db)):
+    s = db.get(ReportSchedule, sid)
+    if not s:
+        raise HTTPException(404)
+    audit.log(db, user, "schedule.delete", "report_schedule", s.id, {"name": s.name})
+    db.delete(s)
     return {"ok": True}
 
 

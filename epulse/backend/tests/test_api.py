@@ -289,3 +289,56 @@ def test_ga4_files_by_month_and_by_channel(login):
     a = c.get("/api/module/a?start=2026-12-01&end=2026-12-29").json()
     assert a["period"]["fit"] == "none" and {x["key"]: x["value"] for x in a["kpis"]}["views"] is None
     assert c.get("/api/module/a?" + nov).json()["period"]["fit"] is None
+
+
+def test_automatic_reports_wait_for_data_and_mail_and_send_once(monkeypatch, login):
+    """Runs after the file tests: November 2026 is loaded from files and there is no daily figure."""
+    from datetime import date as D
+    from app import api as _api, mail as _mail, schedules
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=0, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, context=None): pass
+        def login(self, u, p): pass
+        def send_message(self, m): sent.append(m)
+    monkeypatch.setattr(_mail.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(schedules, "today", lambda: D(2026, 12, 5))
+    monkeypatch.setattr(_api, "today", lambda: D(2026, 12, 5))
+    assert schedules.period("monthly", D(2026, 12, 5)) == (D(2026, 11, 1), D(2026, 11, 30))
+    assert schedules.period("weekly", D(2026, 12, 5)) == (D(2026, 11, 23), D(2026, 11, 29))  # Monday to Sunday
+    assert schedules.period("weekly", D(2026, 12, 7)) == (D(2026, 11, 30), D(2026, 12, 6))
+
+    c = login("admin")
+    uid = next(u["id"] for u in c.get("/api/users").json() if u["username"] == "mailto")
+    body = {"name": "Μηνιαία για το Μάρκετινγκ", "freq": "monthly", "day": 3, "lang": "el", "use_ai": False, "user_ids": [uid]}
+    assert login("management").post("/api/report-schedules", json=body).status_code == 403
+    assert c.post("/api/report-schedules", json={**body, "user_ids": []}).status_code == 422
+    assert c.post("/api/report-schedules", json={**body, "day": 31}).status_code == 422
+    m = c.post("/api/report-schedules", json=body).json()
+    w = c.post("/api/report-schedules", json={**body, "name": "Εβδομαδιαία", "freq": "weekly", "day": 0}).json()
+    assert m["status"] == "new" and m["recipients"] == ["Παραλήπτης"] and m["next"] == {"start": "2026-11-01", "end": "2026-11-30"}
+    assert len(login("management").get("/api/report-schedules").json()) == 2
+
+    n0 = len(c.get("/api/reports").json())
+    assert schedules.run_due(D(2026, 12, 2)) == 0 and c.get("/api/report-schedules").json()[0]["status"] == "new"  # before day 3: not due
+    assert schedules.run_due(D(2026, 12, 5)) == 0                                                                   # e-mail is not set up
+    st = {s["name"]: s["status"] for s in c.get("/api/report-schedules").json()}
+    assert st == {"Μηνιαία για το Μάρκετινγκ": "wait_mail", "Εβδομαδιαία": "wait_daily"} and len(c.get("/api/reports").json()) == n0 and not sent
+
+    c.put("/api/sources/settings", json={"mail_host": "smtp.test", "mail_from": "epulse@shso.test"})
+    assert schedules.run_due(D(2026, 12, 5)) == 1 and len(sent) == 1
+    assert sent[0]["To"] == "p@shso.test" and "Μηνιαία αναφορά" in sent[0]["Subject"] and "01/11/2026 – 30/11/2026" in sent[0]["Subject"] and "ΔΟΚΙΜΑΣΤΙΚΑ" not in sent[0]["Subject"]
+    assert [p.get_content_type() for p in sent[0].iter_attachments()] == ["application/pdf"]
+    s = c.get("/api/report-schedules").json()[0]
+    assert s["status"] == "sent" and s["sent_end"] == "2026-11-30" and len(c.get("/api/reports").json()) == n0 + 1
+    assert c.get("/api/reports").json()[0]["created_by"] == schedules.ROBOT
+    assert schedules.run_due(D(2026, 12, 6)) == 0 and len(sent) == 1                    # the same month is never sent twice
+    assert schedules.run_due(D(2027, 1, 4)) == 0 and len(sent) == 1                     # December has no figures: it waits, nothing leaves
+    assert c.get("/api/report-schedules").json()[0]["status"] == "wait_data"
+    assert c.post(f"/api/report-schedules/{m['id']}/run").json()["status"] == "sent" and len(sent) == 2   # Send now repeats the last closed period
+    assert c.put(f"/api/report-schedules/{w['id']}", json={**body, "name": "Εβδομαδιαία", "freq": "weekly", "day": 0, "active": False}).json()["active"] is False
+    assert c.delete(f"/api/report-schedules/{w['id']}").status_code == 200 and len(c.get("/api/report-schedules").json()) == 1
+    c.put("/api/sources/settings", json={"mail_host": "", "mail_from": ""})

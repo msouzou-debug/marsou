@@ -66,12 +66,12 @@ export function Reports() {
   const [people, setPeople] = useState<any[] | null>(null); const [pick2, setPick2] = useState<number[]>([]); const [sent, setSent] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => { setPeople(null); setPick2([]); setSent(null); }, [open?.id]);
   const mailIt = () => api.post(`/reports/${open.id}/email`, { user_ids: pick2 }).then((r) => { setSent({ ok: true, text: T(`Στάλθηκε. Παραλήπτες: ${r.sent}.`, `Sent. Recipients: ${r.sent}.`) }); setPeople(null); }).catch((e) => setSent({ ok: false, text: e.message }));
-  const kinds: Record<string, [string, string]> = { monthly: ["Μηνιαία", "Monthly"], quarterly: ["Τριμηνιαία", "Quarterly"], insights: ["Άλλη περίοδος", "Other period"] };
+  const kinds: Record<string, [string, string]> = { weekly: ["Εβδομαδιαία", "Weekly"], monthly: ["Μηνιαία", "Monthly"], quarterly: ["Τριμηνιαία", "Quarterly"], insights: ["Άλλη περίοδος", "Other period"] };
   return (<>
     {user.perms.report && (
       <Panel title={T("Νέα αναφορά", "New report")} sub={T("Η μηνιαία αναφορά της ιστοσελίδας για τη Διοίκηση.", "SHSO Monthly Digital Business Intelligence Report")}>
         <div className="row">
-          <Seg value={kind} onChange={setKind} options={Object.entries(kinds).map(([k, v]) => [k, T(...v)])} />
+          <Seg value={kind} onChange={setKind} options={Object.entries(kinds).filter(([k]) => k !== "weekly").map(([k, v]) => [k, T(...v)])} />
           <input type="date" className="in" style={{ width: 160 }} value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} aria-label={T("Από", "From")} />
           <input type="date" className="in" style={{ width: 160 }} value={range[1]} onChange={(e) => setRange([range[0], e.target.value])} aria-label={T("Έως", "To")} />
           <Seg value={rl} onChange={setRl} options={[["el", "Ελληνικά"], ["en", "English"]]} />
@@ -98,6 +98,7 @@ export function Reports() {
         <div className="grid" style={{ marginTop: 14 }}>{SEC.map(([k, el, en]) => open.sections[k].length > 0 && <div key={k} className="grid" style={{ gap: 10 }}><h3>{T(el, en)}</h3>{open.sections[k].map((it: any, i: number) => <Item key={i} it={it} />)}</div>)}</div>
       </Panel>
     )}
+    <Schedules onSent={load} />
     <Panel title={T("Αναφορές που έχουν δημιουργηθεί", "Reports created")}>
       <Table limit={20} rows={rows} empty={T("Δεν έχει δημιουργηθεί αναφορά ακόμη.", "No report has been created yet.")} cols={[
         { k: "start", label: T("Περίοδος", "Period"), fmt: (_v, r) => <button className="btn link" onClick={() => api.get(`/reports/${r.id}`).then(setOpen)}>{f.date(r.start)} – {f.date(r.end)}</button> },
@@ -107,4 +108,65 @@ export function Reports() {
         { k: "id", label: "", sort: false, fmt: (v, r) => <div className="row">{user.perms.export && <a className="btn" href={`/api/reports/${v}/pdf`}>PDF</a>}{user.perms.report && <button className="btn" onClick={() => confirm(T("Να διαγραφεί η αναφορά;", "Delete this report?")) && api.del(`/reports/${r.id}`).then(load)}>{T("Διαγραφή", "Delete")}</button>}</div> }]} />
     </Panel>
   </>);
+}
+
+
+const DAYS: [string, string][] = [["Δευτέρα", "Monday"], ["Τρίτη", "Tuesday"], ["Τετάρτη", "Wednesday"], ["Πέμπτη", "Thursday"], ["Παρασκευή", "Friday"], ["Σάββατο", "Saturday"], ["Κυριακή", "Sunday"]];
+const BLANK = { id: 0, name: "", freq: "monthly", day: 3, lang: "el", use_ai: true, user_ids: [] as number[], active: true };
+
+/** Reports that ePulse sends by itself, weekly or monthly, to ePulse users. */
+function Schedules({ onSent }: { onSent: () => void }) {
+  const T = useT(); const f = useFmt(); const { user, meta } = useApp();
+  const [rows, setRows] = useState<any[]>([]); const [ed, setEd] = useState<any | null>(null); const [people, setPeople] = useState<any[]>([]);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(0);
+  const load = () => api.get("/report-schedules").then(setRows);
+  useEffect(() => { load(); }, []);
+  const can = user.perms.report;
+  const edit = (s: any) => { setErr(""); setEd({ ...s }); if (!people.length) api.get("/reports-recipients").then(setPeople); };
+  const save = () => { const b = { ...ed, name: ed.name.trim() }; (ed.id ? api.put(`/report-schedules/${ed.id}`, b) : api.post("/report-schedules", b)).then(() => { setEd(null); load(); }).catch((e) => setErr(e.message)); };
+  const now = (s: any) => { setBusy(s.id); api.post(`/report-schedules/${s.id}/run`).then(() => { load(); onSent(); }).catch((e) => alert(e.message)).finally(() => setBusy(0)); };
+  const when = (s: any) => s.freq === "weekly" ? T(`Κάθε ${DAYS[s.day][0]}, για την προηγούμενη εβδομάδα`, `Every ${DAYS[s.day][1]}, for the week before`) : T(`Από τις ${s.day} του μήνα, για τον προηγούμενο μήνα`, `From day ${s.day} of the month, for the month before`);
+  const state = (s: any) => {
+    if (!s.active) return <span className="chip">{T("Σε παύση", "Paused")}</span>;
+    const m: Record<string, [string, string, string]> = {
+      new: ["", "Δεν έχει τρέξει ακόμη", "Not run yet"], sent: ["green", "Στάλθηκε", "Sent"],
+      wait_data: ["medium", "Περιμένει τα στοιχεία της περιόδου", "Waiting for the period's figures"],
+      wait_daily: ["medium", "Περιμένει ημερήσια στοιχεία: χρειάζεται σύνδεση με το Google Analytics", "Waiting for daily figures: Google Analytics must be connected"],
+      wait_mail: ["medium", "Περιμένει τη ρύθμιση της αλληλογραφίας", "Waiting for e-mail to be set up"],
+      no_people: ["high", "Κανένας παραλήπτης με ενεργό λογαριασμό και email", "No recipient with an active account and e-mail"], error: ["high", "Η αποστολή απέτυχε", "Sending failed"] };
+    const [c, el, en] = m[s.status] || m.new;
+    return <><span className={"chip " + c}>{T(el, en)}</span>{s.message && <span className="p">{s.message}{s.status === "sent" ? " " + T("παραλήπτες", "recipients") : ""}</span>}{s.checked_at && <span className="p">{f.stamp(s.checked_at)}</span>}</>;
+  };
+  return (
+    <Panel title={T("Αυτόματη αποστολή αναφορών", "Reports sent automatically")} sub={T("Το ePulse ετοιμάζει την αναφορά και τη στέλνει με email, κάθε εβδομάδα ή κάθε μήνα.", "ePulse prepares the report and e-mails it, every week or every month.")}
+      actions={can && !ed ? <button className="btn pri" onClick={() => edit(BLANK)}>{T("Νέα αυτόματη αποστολή", "New automatic report")}</button> : undefined}>
+      {!meta.mail && <p className="note">{T("Η αλληλογραφία δεν έχει ρυθμιστεί ακόμη. Μπορείτε να ορίσετε αποστολές τώρα. Θα ξεκινήσουν μόλις ρυθμιστεί, στις «Πηγές δεδομένων».", "E-mail is not set up yet. You can define reports now. They start once it is set up, under Data sources.")}</p>}
+      {ed && <div className="panel" style={{ marginBottom: 12 }}>
+        <div className="row" style={{ alignItems: "flex-end", gap: "10px 16px" }}>
+          <label className="small">{T("Όνομα", "Name")}<input className="in" style={{ width: 240, display: "block" }} value={ed.name} maxLength={120} onChange={(e) => setEd({ ...ed, name: e.target.value })} placeholder={T("π.χ. Μηνιαία για το Μάρκετινγκ", "e.g. Monthly for Marketing")} /></label>
+          <Seg value={ed.freq} onChange={(v) => setEd({ ...ed, freq: v, day: v === "weekly" ? 0 : 3 })} options={[["monthly", T("Κάθε μήνα", "Monthly")], ["weekly", T("Κάθε εβδομάδα", "Weekly")]]} />
+          <label className="small">{ed.freq === "weekly" ? T("Ημέρα αποστολής", "Day to send") : T("Από ποια ημέρα του μήνα", "From which day of the month")}
+            <select className="in" style={{ display: "block" }} value={ed.day} onChange={(e) => setEd({ ...ed, day: +e.target.value })}>
+              {ed.freq === "weekly" ? DAYS.map((d, i) => <option key={i} value={i}>{T(...d)}</option>) : Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select></label>
+          <Seg value={ed.lang} onChange={(v) => setEd({ ...ed, lang: v })} options={[["el", "Ελληνικά"], ["en", "English"]]} />
+          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={ed.use_ai} onChange={(e) => setEd({ ...ed, use_ai: e.target.checked })} />{T("Κείμενο από τον ψηφιακό βοηθό, όταν είναι ρυθμισμένος", "Text by the assistant, when it is set up")}</label>
+          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={ed.active} onChange={(e) => setEd({ ...ed, active: e.target.checked })} />{T("Ενεργή", "Active")}</label>
+        </div>
+        <p className="small" style={{ margin: "12px 0 4px" }}><b>{T("Παραλήπτες (χρήστες του ePulse)", "Recipients (ePulse users)")}</b></p>
+        <div className="row" style={{ gap: "6px 16px" }}>{people.map((u) => <label key={u.id} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={ed.user_ids.includes(u.id)} onChange={(e) => setEd({ ...ed, user_ids: e.target.checked ? [...ed.user_ids, u.id] : ed.user_ids.filter((x: number) => x !== u.id) })} />{u.name}</label>)}</div>
+        <p className="note">{ed.freq === "weekly"
+          ? T("Η εβδομαδιαία αναφορά καλύπτει Δευτέρα έως Κυριακή και χρειάζεται ημερήσια στοιχεία. Όσο τα στοιχεία έρχονται μόνο από μηνιαία αρχεία, μένει σε αναμονή και δεν στέλνει τίποτα.", "The weekly report covers Monday to Sunday and needs daily figures. While the figures come from monthly files only, it stays on hold and sends nothing.")
+          : T("Η αναφορά φεύγει το πρώτο βράδυ, από την ημέρα που ορίσατε, που τα στοιχεία του προηγούμενου μήνα έχουν φορτωθεί. Δεν στέλνεται ποτέ κενή.", "The report leaves on the first night, from the day you set, on which the previous month's figures are loaded. It is never sent empty.")}</p>
+        {err && <p className="err small">{err}</p>}
+        <div className="row"><button className="btn pri" disabled={!ed.name.trim() || !ed.user_ids.length} onClick={save}>{T("Αποθήκευση", "Save")}</button><button className="btn" onClick={() => setEd(null)}>{T("Άκυρο", "Cancel")}</button></div>
+      </div>}
+      <Table limit={20} rows={rows} empty={T("Δεν έχει οριστεί αυτόματη αποστολή.", "No automatic report has been set up.")} cols={[
+        { k: "name", label: T("Όνομα", "Name"), fmt: (v, r) => <>{v}<span className="p">{r.lang === "el" ? "Ελληνικά" : "English"}</span></> },
+        { k: "freq", label: T("Πότε", "When"), fmt: (_v, r) => when(r) },
+        { k: "recipients", label: T("Παραλήπτες", "Recipients"), sort: false, fmt: (v) => v.join(", ") || "–" },
+        { k: "status", label: T("Κατάσταση", "Status"), fmt: (_v, r) => state(r) },
+        { k: "id", label: "", sort: false, fmt: (_v, r) => can ? <div className="row"><button className="btn" disabled={busy === r.id} onClick={() => now(r)}>{busy === r.id ? T("Στέλνεται…", "Sending…") : T("Αποστολή τώρα", "Send now")}</button><button className="btn" onClick={() => edit(r)}>{T("Αλλαγή", "Change")}</button><button className="btn" onClick={() => confirm(T("Να διαγραφεί η αυτόματη αποστολή;", "Delete this automatic report?")) && api.del(`/report-schedules/${r.id}`).then(load)}>{T("Διαγραφή", "Delete")}</button></div> : null }]} />
+    </Panel>
+  );
 }

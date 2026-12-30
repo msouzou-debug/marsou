@@ -109,6 +109,8 @@ def nightly() -> None:
     with SessionLocal() as db:
         purge(db)
         db.commit()
+    from . import schedules  # after the data run, so a report leaves the first night its figures are in
+    schedules.run_due()
 
 
 def import_csv(db, table: str, content: bytes) -> tuple[int, str]:

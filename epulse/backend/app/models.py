@@ -257,5 +257,24 @@ class Report(Base):
     created_by: Mapped[str] = mapped_column(String(200))
 
 
+class ReportSchedule(Base):
+    """A report that ePulse builds and e-mails by itself, every week or every month, to chosen ePulse users."""
+    __tablename__ = "report_schedules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    freq: Mapped[str] = mapped_column(String(8))         # weekly | monthly
+    day: Mapped[int] = mapped_column(Integer)            # weekly: 0 Monday … 6 Sunday; monthly: day of the month, 1 to 28
+    lang: Mapped[str] = mapped_column(String(2), default="el")
+    use_ai: Mapped[bool] = mapped_column(Boolean, default=True)
+    user_ids: Mapped[list] = mapped_column(JSON, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sent_end: Mapped[Optional[date]] = mapped_column(Date, nullable=True)   # last day of the latest period that was sent
+    status: Mapped[str] = mapped_column(String(16), default="new")  # new | sent | wait_data | wait_daily | wait_mail | no_people | error
+    message: Mapped[str] = mapped_column(String(400), default="")
+    checked_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
 FACTS = {"totals": Totals, "traffic": Traffic, "page_stats": PageStat, "event_stats": EventStat, "hour_stats": HourStat,
          "tech_stats": TechStat, "search_stats": SearchStat, "site_search": SiteSearch, "ad_stats": AdStat}
