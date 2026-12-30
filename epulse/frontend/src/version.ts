@@ -1,6 +1,9 @@
 /** The version this front end was built as, and what changed in each release. The server's VERSION must match the
  *  first entry (a test checks it). When they differ in a running app, the phone is showing an old copy. */
 export const LOG: { v: string; date: string; el: string[]; en: string[] }[] = [
+  { v: "1.5.3", date: "30/12/2026",
+    el: ["Όταν τα στοιχεία προέρχονται μόνο από μηνιαία αρχεία, περίοδοι όπως «Τελευταίες 90 ημέρες» και «Από την αρχή του έτους» δείχνουν τους ολόκληρους μήνες που περιέχουν, με σημείωση για το ποιοι είναι.", "Σαφές μήνυμα όταν η περίοδος δεν περιέχει ολόκληρο μήνα με αρχείο."],
+    en: ["When the figures come from monthly files only, periods such as Last 90 days and Year to date show the whole months they contain, with a note saying which.", "A clear message when the period holds no whole month with a file."] },
   { v: "1.5.2", date: "22/12/2026",
     el: ["Το αποτέλεσμα της φόρτωσης αρχείων φαίνεται ακριβώς κάτω από το κουμπί «Επιλογή αρχείων», με την πρόοδο όσο φορτώνουν."],
     en: ["The result of a file upload shows right under the Choose files button, with progress while the files load."] },

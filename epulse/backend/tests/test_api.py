@@ -281,3 +281,11 @@ def test_ga4_files_by_month_and_by_channel(login):
     assert c.get("/api/sources").json()["counts"]["channel_months"]["by_origin"] == {"file": 6}
     assert c.post("/api/reports", json={"kind": "monthly", "start": "2026-11-01", "end": "2026-11-30", "lang": "el"}).status_code == 200
     assert c.get("/api/module/a/xlsx?" + nov).status_code == 200
+
+    # a period that cuts through months is moved to the whole months inside it that have a file
+    a = c.get("/api/module/a?start=2026-10-05&end=2026-12-29").json()
+    assert a["period"]["fit"] == "months" and (a["period"]["start"], a["period"]["end"]) == ("2026-11-01", "2026-11-30")
+    assert a["period"]["asked"] == {"start": "2026-10-05", "end": "2026-12-29"} and {x["key"]: x["value"] for x in a["kpis"]}["views"] == 100
+    a = c.get("/api/module/a?start=2026-12-01&end=2026-12-29").json()
+    assert a["period"]["fit"] == "none" and {x["key"]: x["value"] for x in a["kpis"]}["views"] is None
+    assert c.get("/api/module/a?" + nov).json()["period"]["fit"] is None

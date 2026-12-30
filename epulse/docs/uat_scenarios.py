@@ -436,4 +436,8 @@ T = [
   "Ανεβάστε το αρχείο. Ανοίξτε τη «Συνοπτική εικόνα» για τον μήνα αυτόν και συγκρίνετε με το αρχείο.",
   "Οι «Χρήστες», οι «Νέοι χρήστες» και οι «Χρήστες που επέστρεψαν» συμφωνούν με τα αθροίσματα του αρχείου. Το «Από πού έρχονται» δείχνει χρήστες ανά πηγή και το γράφει στον υπότιτλο. Επισκέψεις και συσκευές μένουν με παύλα. Με φίλτρο συσκευής οι πηγές αδειάζουν, δεν δείχνουν μηδέν.",
   "Users per source from a file", "Users, New users and Returning users match the file's sums. Where visits come from shows users per source and says so in its subtitle. Sessions and devices stay a dash. With a device filter the sources empty, they do not show zero.", P),
+ ("C", MK, "v1", Hi, "Μόνο μηνιαία αρχεία, χωρίς σύνδεση με το Google Analytics",
+  "Στη «Συνοπτική εικόνα» διαλέξτε «Από την αρχή του έτους» και μετά «Τελευταίες 7 ημέρες».",
+  "Στην πρώτη περίοδο εμφανίζονται ποσά για τους ολόκληρους μήνες που έχουν αρχείο, και μια σημείωση γράφει τις ημερομηνίες τους. Στη δεύτερη εμφανίζονται παύλες και ένα μήνυμα εξηγεί ότι η περίοδος δεν περιέχει ολόκληρο μήνα.",
+  "Periods that cut through a month, on monthly files", "Year to date shows figures for the whole months that have a file, and a note gives their dates. Last 7 days shows dashes and a message says that the period holds no whole month.", P),
 ]

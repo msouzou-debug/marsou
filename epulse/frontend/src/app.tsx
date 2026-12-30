@@ -254,7 +254,7 @@ function FilterBar() {
 
 /** Wraps a module page: loading, errors, the filters a table could not apply, what is missing, Excel. */
 export function Frame({ m, mkey, children }: { m: { data: any; error: string; loading: boolean; q: string }; mkey: string; children: (d: any) => ReactNode }) {
-  const T = useT(); const { user, meta } = useApp();
+  const T = useT(); const { user, meta } = useApp(); const f = useFmt();
   if (m.error) return <div className="panel err">{m.error}</div>;
   if (!m.data) return <div className="loading">{T("Φόρτωση…", "Loading…")}</div>;
   const lab: Record<string, [string, string]> = { category: ["κατηγορία", "category"], hospital: ["νοσοκομείο", "hospital"], health_centre: ["κέντρο υγείας", "health centre"], district: ["επαρχία", "district"], lang: ["γλώσσα", "language"], device: ["συσκευή", "device"], channel: ["πηγή", "source"], campaign: ["εκστρατεία", "campaign"] };
@@ -267,7 +267,15 @@ export function Frame({ m, mkey, children }: { m: { data: any; error: string; lo
         </div>
         {user.perms.export && <a className="btn" href={`/api/module/${mkey}/xlsx?${m.q}`}>{T("Κατεβάστε σε Excel", "Download as Excel")}</a>}
       </div>
-      {m.data.coverage?.file_months?.length > 0 && <div className="panel note-file" role="note">
+      {m.data.period?.fit === "months" && <div className="panel note-file" role="note">
+        <b>{T("Εμφανίζονται οι ολόκληροι μήνες της περιόδου που έχουν αρχείο", "Showing the whole months of the period that have a file")}: {f.date(m.data.period.start)} – {f.date(m.data.period.end)}.</b>{" "}
+        {T("Τα αρχεία δίνουν ένα σύνολο ανά μήνα, που δεν χωρίζεται σε ημέρες.", "The files hold one total per month, which cannot be split into days.")}
+      </div>}
+      {m.data.period?.fit === "none" && <div className="panel note-file" role="note">
+        <b>{T("Η περίοδος δεν περιέχει ολόκληρο μήνα με αρχείο, γι' αυτό δεν εμφανίζονται ποσά.", "The period holds no whole month with a file, so no figures are shown.")}</b>{" "}
+        {T("Τα αρχεία δίνουν ένα σύνολο ανά μήνα. Διαλέξτε «Τελευταίος πλήρης μήνας», «Τελευταίοι 12 μήνες» ή άλλη περίοδο με ολόκληρους μήνες.", "The files hold one total per month. Pick Last whole month, Last 12 months or another period of whole months.")}
+      </div>}
+      {m.data.period?.fit !== "none" && m.data.coverage?.file_months?.length > 0 && <div className="panel note-file" role="note">
         <b>{T("Στοιχεία από μηνιαίο αρχείο του Google Analytics", "Figures from a monthly Google Analytics file")}: {m.data.coverage.file_months.map((x: string) => `${x.slice(5, 7)}/${x.slice(0, 4)}`).join(", ")}.</b>{" "}
         {m.data.coverage.file_partial.length > 0
           ? T("Το αρχείο δίνει μόνο το σύνολο του μήνα. Διαλέξτε ολόκληρο τον μήνα για να δείτε σωστά ποσά.", "The file holds the month's total only. Pick the whole month to see correct figures.")

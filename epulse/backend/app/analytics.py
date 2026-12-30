@@ -38,6 +38,8 @@ class F:
     campaign: Optional[str] = None
     ui: str = "el"
     ignored: set = field(default_factory=set)
+    asked: Optional[tuple] = None  # the period on screen, when fit() moved this one to whole months
+    fit: Optional[str] = None      # "months": moved to whole months; "none": the period holds no whole month with a file
 
     @property
     def days(self) -> int:
@@ -144,6 +146,24 @@ def month_end(d: date) -> date:
 def file_months(db: Session) -> list[date]:
     """First day of every month whose figures came from a downloaded monthly file (sync.import_ga4_pages)."""
     return sorted(db.scalars(select(PageStat.date).where(PageStat.origin == "file").distinct()))
+
+
+def fit(db: Session, f: F) -> F:
+    """A period that only monthly files cover is moved to the whole months inside it that have a file. A monthly total
+    cannot be split into days, so 'last 90 days' or 'year to date' would otherwise show nothing at all. A period with
+    any daily figure (a connection, or demo data) is left as asked."""
+    from .models import FACTS
+    months = sorted(set(file_months(db)) | set(db.scalars(select(ChannelMonth.date).distinct())))
+    if not months or f.asked or f.fit:
+        return f
+    for M in FACTS.values():
+        if db.scalar(select(M.id).where(M.date >= f.start, M.date <= f.end, M.origin != "file").limit(1)):
+            return f
+    inside = [m for m in months if m >= f.start and month_end(m) <= f.end]
+    if not inside:
+        return replace(f, fit="none", ignored=f.ignored)
+    s, e = inside[0], month_end(inside[-1])
+    return f if (s, e) == (f.start, f.end) else replace(f, start=s, end=e, asked=(f.start, f.end), fit="months", ignored=f.ignored)
 
 
 def coverage(db: Session, f: F) -> dict:
@@ -737,6 +757,7 @@ MODULES = {"a": module_a, "b": module_b, "c": module_c, "d": module_d, "e": modu
 
 def run(db: Session, key: str, f: F, **kw) -> dict:
     _ui[0] = f.ui
+    f = fit(db, f)
     out = MODULES[key](db, f, **kw)
     cov = coverage(db, f)
     if key == "a":
@@ -761,6 +782,7 @@ def run(db: Session, key: str, f: F, **kw) -> dict:
         blank(out, NEED_EVENTS)
     out["coverage"] = cov
     out["ignored"] = sorted(f.ignored)
-    out["period"] = {"start": f.start.isoformat(), "end": f.end.isoformat(), "days": f.days, "compare": f.compare,
+    out["period"] = {"start": f.start.isoformat(), "end": f.end.isoformat(), "days": f.days, "compare": f.compare, "fit": f.fit,
+                     "asked": ({"start": f.asked[0].isoformat(), "end": f.asked[1].isoformat()} if f.asked else None),
                      "prev": ({"start": f.other().start.isoformat(), "end": f.other().end.isoformat()} if f.other() else None)}
     return out
